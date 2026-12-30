@@ -1,4 +1,4 @@
-# ATL Desk — UI Components & Base UI Guide
+# ATL Desk — UI Components, Transitions & Skeletons Guide
 
 ATL Desk uses **`shadcn/ui`** configured with the **`base-mira`** style (`@base-ui/react`) and Tailwind CSS v4.
 
@@ -24,9 +24,6 @@ ATL Desk uses **`shadcn/ui`** configured with the **`base-mira`** style (`@base-
 4. **Icons inside components:**
    - Use `data-icon="inline-start"` or `data-icon="inline-end"` for icons inside `Button`.
    - Do not add manual `size-4` / `w-4 h-4` classes to icons inside shadcn/Base UI components.
-5. **Transitions & Reduced Motion:**
-   - All components use compositor-friendly transitions (`opacity`, `transform`, `colors`) and respect `@media (prefers-reduced-motion: reduce)` and `motion-safe:`.
-   - Theme switching in `components/theme-toggle.tsx` uses `document.startViewTransition()` when supported.
 
 ---
 
@@ -55,12 +52,85 @@ ATL Desk uses **`shadcn/ui`** configured with the **`base-mira`** style (`@base-
 | `Skeleton` | `components/ui/skeleton.tsx` | Base `motion-safe:animate-pulse` placeholder | — |
 | Skeleton Presets | `components/ui/skeleton-presets.tsx` | Composite loading skeletons | `DashboardOverviewSkeleton`, `MobileNavSkeleton` |
 
-### Application Shell & Controls (`components/`)
+---
+
+## Transitions & Motion System
+
+All transitions are designed to stay on the compositor (`opacity`, `transform`) or animate lightweight color/border tokens while respecting `prefers-reduced-motion`.
+
+### 1. Root View Transitions (`app/globals.css` & `components/theme-toggle.tsx`)
+
+- `app/globals.css` configures `::view-transition-old(root)` and `::view-transition-new(root)` with `200ms` `cubic-bezier(0.22, 1, 0.36, 1)` timing.
+- `@media (prefers-reduced-motion: reduce)` disables `::view-transition-group(*)`, `::view-transition-old(*)`, and `::view-transition-new(*)` animations.
+- `ThemeToggle` wraps `setTheme(...)` in `document.startViewTransition()` when supported and when `prefers-reduced-motion` is not active, falling back to an immediate theme update otherwise.
+
+### 2. Per-Component Transition Behavior
+
+| Component | Transition Details |
+| --- | --- |
+| `Button` (`components/ui/button.tsx`) | `transition-all` + `active:not-aria-[haspopup]:translate-y-px` press feedback |
+| `Badge` (`components/ui/badge.tsx`) | `transition-all` for hover/focus ring states |
+| `Card` (`components/ui/card.tsx`) | `transition-[transform,box-shadow,border-color,background-color] duration-200 ease-out` |
+| `TableRow` (`components/ui/table.tsx`) | `transition-colors` on hover and selection |
+| `Avatar` (`components/ui/avatar.tsx`) | `transition-transform` on root, `transition-opacity` on `AvatarImage`, `transition-colors` on `AvatarFallback` |
+| `Input` (`components/ui/input.tsx`) | `transition-colors` on focus/validation states |
+| `Separator` (`components/ui/separator.tsx`) | `transition-colors duration-200` |
+| `Skeleton` (`components/ui/skeleton.tsx`) | `transition-opacity duration-200` + `motion-safe:animate-pulse` |
+| `Sheet` (`components/ui/sheet.tsx`) | Backdrop `transition-opacity duration-150` + drawer `data-starting-style` / `data-ending-style` slide & fade |
+| `DropdownMenu` (`components/ui/dropdown-menu.tsx`) | `data-open:animate-in` / `data-closed:animate-out` with fade, zoom, and directional slide |
+| `Tooltip` (`components/ui/tooltip.tsx`) | `data-open:animate-in` / `data-closed:animate-out` with fade, zoom, and directional slide |
+| `Sidebar` (`components/ui/sidebar.tsx`) | `transition-[left,right,width]` (`200ms ease-linear`) for desktop collapse/expand |
+| `AppShell` (`components/dashboard/app-shell.tsx`) | Header `transition-colors`, `main` `motion-safe:animate-in motion-safe:fade-in-0`, mobile bottom-nav `transition-[color,transform] active:scale-95` |
+
+---
+
+## Skeletons & Loading States
+
+Base `Skeleton` (`components/ui/skeleton.tsx`) uses `motion-safe:animate-pulse` so users with reduced motion enabled do not see continuous pulsing.
+
+### Available Skeleton Presets (`components/ui/skeleton-presets.tsx`)
+
+| Preset | Props | Matches |
+| --- | --- | --- |
+| `ButtonSkeleton` | `size?: "sm" \| "default" \| "lg" \| "icon"`, `className?` | `Button` |
+| `BadgeSkeleton` | `className?` | `Badge` |
+| `AvatarSkeleton` | `size?: "sm" \| "default" \| "lg"`, `className?` | `Avatar` |
+| `InputSkeleton` | `className?` | `Input` |
+| `CardSkeleton` | `showFooter?: boolean`, `lines?: number`, `className?` | `Card` |
+| `TableSkeleton` | `columns?: number`, `rows?: number`, `className?` | `Table` |
+| `SidebarNavSkeleton` | `items?: number` | `SidebarMenu` (via `SidebarMenuSkeleton`) |
+| `MobileNavSkeleton` | `items?: number` | Mobile bottom navigation bar |
+| `DashboardOverviewSkeleton` | — | 4 KPI `CardSkeleton`s + `TableSkeleton` |
+
+### Usage Examples
+
+1. **Route-level loading (`app/loading.tsx`):**
+   ```tsx
+   import { AppShell } from "@/components/dashboard/app-shell"
+   import { DashboardOverviewSkeleton } from "@/components/ui/skeleton-presets"
+
+   export default function DashboardLoading() {
+     return (
+       <AppShell title="Overview" isLoading>
+         <DashboardOverviewSkeleton />
+       </AppShell>
+     )
+   }
+   ```
+2. **Component-level loading:**
+   ```tsx
+   <CardSkeleton showFooter lines={3} />
+   <TableSkeleton columns={5} rows={8} />
+   ```
+
+---
+
+## Application Shell & Controls (`components/`)
 
 - **`AppShell` (`components/dashboard/app-shell.tsx`):**
   - Desktop: Collapsible left `Sidebar` (`collapsible="icon"`) with `SidebarMenuButton` (`render={<Link />}`), footer `DropdownMenu` account switcher, and `SidebarRail`.
   - Mobile: Fixed bottom navigation bar (`md:hidden`) for field users.
-  - Loading: Accepts `isLoading?: boolean` (used automatically by `app/loading.tsx`) to render `SidebarNavSkeleton`, `AvatarSkeleton`, and `MobileNavSkeleton`.
+  - Loading: Accepts `isLoading?: boolean` to render `SidebarNavSkeleton`, `AvatarSkeleton`, and `MobileNavSkeleton`.
 - **`ThemeToggle` (`components/theme-toggle.tsx`):**
   - Composes `Tooltip` + `TooltipTrigger` (`render={<Button />}`) + `next-themes` + `document.startViewTransition()`.
 - **`PwaRegister` (`components/pwa-register.tsx`):**
