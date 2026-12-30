@@ -2,10 +2,25 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LayersIcon, ShieldCheckIcon } from "lucide-react"
+import {
+  ChevronsUpDownIcon,
+  LayersIcon,
+  LogOutIcon,
+  ShieldCheckIcon,
+  UserIcon,
+} from "lucide-react"
 
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Separator } from "@/components/ui/separator"
 import {
   AvatarSkeleton,
@@ -109,17 +124,21 @@ export function AppShell({
         <SidebarFooter>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton size="lg" tooltip="Account & Role">
-                {isLoading ? (
-                  <>
-                    <AvatarSkeleton />
-                    <div className="grid flex-1 gap-1.5">
-                      <Skeleton className="h-3.5 w-24" />
-                      <Skeleton className="h-2.5 w-20" />
-                    </div>
-                  </>
-                ) : (
-                  <>
+              {isLoading ? (
+                <SidebarMenuButton size="lg" tooltip="Account & Role">
+                  <AvatarSkeleton />
+                  <div className="grid flex-1 gap-1.5">
+                    <Skeleton className="h-3.5 w-24" />
+                    <Skeleton className="h-2.5 w-20" />
+                  </div>
+                </SidebarMenuButton>
+              ) : (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <SidebarMenuButton size="lg" tooltip="Account & Role" />
+                    }
+                  >
                     <Avatar>
                       <AvatarFallback>AD</AvatarFallback>
                     </Avatar>
@@ -129,10 +148,29 @@ export function AppShell({
                         Better Auth RBAC
                       </span>
                     </div>
-                    <ShieldCheckIcon className="text-muted-foreground" />
-                  </>
-                )}
-              </SidebarMenuButton>
+                    <ChevronsUpDownIcon className="text-muted-foreground" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent side="top" align="end">
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel>Operator Account</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem>
+                        <UserIcon />
+                        <span>Profile</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem>
+                        <ShieldCheckIcon />
+                        <span>Role &amp; Permissions</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem variant="destructive">
+                        <LogOutIcon />
+                        <span>Sign out</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarFooter>

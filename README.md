@@ -154,4 +154,4 @@ bunx --bun shadcn@latest add <component-name>
    bun run deploy
    ```
 
-See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for details on caching, RBAC permissions, database indexing, and the Backblaze B2 export-archive workflow.
+See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for details on caching, RBAC permissions, database indexing, and the Backblaze B2 export-archive workflow, and [docs/COMPONENTS.md](./docs/COMPONENTS.md) for the Base UI (`base-mira`) component inventory, transitions, and skeleton presets.

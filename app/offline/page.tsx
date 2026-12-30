@@ -32,7 +32,9 @@ export default function OfflinePage() {
           Check your mobile data or Wi-Fi connection and try again.
         </CardContent>
         <CardFooter>
-          <Button render={<Link href="/" />}>Return to Dashboard</Button>
+          <Button render={<Link href="/" />} nativeButton={false}>
+            Return to Dashboard
+          </Button>
         </CardFooter>
       </Card>
     </div>

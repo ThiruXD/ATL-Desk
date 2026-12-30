@@ -4,10 +4,15 @@ import { MoonIcon, SunIcon } from "lucide-react"
 import { useTheme } from "next-themes"
 
 import { Button } from "@/components/ui/button"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 
 /**
  * Toggles between light and dark color schemes using `next-themes`,
- * enhanced with the View Transitions API when supported.
+ * enhanced with the View Transitions API and a Base UI Tooltip.
  */
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme()
@@ -29,15 +34,22 @@ export function ThemeToggle() {
   }
 
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      aria-label="Toggle light and dark theme"
-      onClick={handleToggle}
-    >
-      <SunIcon className="hidden transition-transform duration-200 dark:block" />
-      <MoonIcon className="block transition-transform duration-200 dark:hidden" />
-    </Button>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Toggle light and dark theme"
+            onClick={handleToggle}
+          />
+        }
+      >
+        <SunIcon className="hidden transition-transform duration-200 dark:block" />
+        <MoonIcon className="block transition-transform duration-200 dark:hidden" />
+      </TooltipTrigger>
+      <TooltipContent>Toggle theme (D)</TooltipContent>
+    </Tooltip>
   )
 }
