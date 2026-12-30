@@ -1,0 +1,165 @@
+"use client"
+
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { LayersIcon, ShieldCheckIcon } from "lucide-react"
+
+import { ThemeToggle } from "@/components/theme-toggle"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Separator } from "@/components/ui/separator"
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+} from "@/components/ui/sidebar"
+import { cn } from "@/lib/utils"
+import { DASHBOARD_NAV_ITEMS } from "./nav-config"
+
+interface AppShellProps {
+  children: React.ReactNode
+  title?: string
+}
+
+/**
+ * Responsive dashboard shell:
+ * - Desktop: collapsible left sidebar (`collapsible="icon"`)
+ * - Mobile field users: fixed bottom navigation bar + slide-over sheet trigger
+ */
+export function AppShell({ children, title = "Dashboard" }: AppShellProps) {
+  const pathname = usePathname()
+  const mobileItems = DASHBOARD_NAV_ITEMS.filter((item) => item.mobileNav)
+
+  return (
+    <SidebarProvider>
+      <Sidebar collapsible="icon">
+        <SidebarHeader>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton size="lg" render={<Link href="/" />}>
+                <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                  <LayersIcon />
+                </div>
+                <div className="grid flex-1 text-left text-sm leading-tight">
+                  <span className="truncate font-semibold">ATL Desk</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    ERP &amp; Field Ops
+                  </span>
+                </div>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarHeader>
+
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {DASHBOARD_NAV_ITEMS.map((item) => {
+                  const Icon = item.icon
+                  const isActive =
+                    item.href === "/"
+                      ? pathname === "/"
+                      : pathname.startsWith(item.href)
+
+                  return (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton
+                        isActive={isActive}
+                        tooltip={item.title}
+                        render={<Link href={item.href} />}
+                      >
+                        <Icon />
+                        <span>{item.title}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
+
+        <SidebarFooter>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton size="lg" tooltip="Account & Role">
+                <Avatar>
+                  <AvatarFallback>AD</AvatarFallback>
+                </Avatar>
+                <div className="grid flex-1 text-left text-sm leading-tight">
+                  <span className="truncate font-medium">ATL Operator</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    Better Auth RBAC
+                  </span>
+                </div>
+                <ShieldCheckIcon className="text-muted-foreground" />
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
+
+        <SidebarRail />
+      </Sidebar>
+
+      <SidebarInset>
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-4">
+          <div className="flex items-center gap-2">
+            <SidebarTrigger className="-ml-1" />
+            <Separator orientation="vertical" className="mr-2 h-4" />
+            <h1 className="text-sm font-semibold">{title}</h1>
+          </div>
+          <ThemeToggle />
+        </header>
+
+        <main className="flex flex-1 flex-col gap-6 p-4 pb-20 md:p-6 md:pb-6">
+          {children}
+        </main>
+      </SidebarInset>
+
+      {/* Mobile bottom navigation for field users */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur md:hidden"
+      >
+        <ul className="grid h-16 grid-cols-4 items-center">
+          {mobileItems.map((item) => {
+            const Icon = item.icon
+            const isActive =
+              item.href === "/"
+                ? pathname === "/"
+                : pathname.startsWith(item.href)
+
+            return (
+              <li key={item.title} className="h-full">
+                <Link
+                  href={item.href}
+                  className={cn(
+                    "flex h-full flex-col items-center justify-center gap-1 text-xs transition-colors",
+                    isActive
+                      ? "font-medium text-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Icon className="size-4" />
+                  <span className="truncate">{item.title}</span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      </nav>
+    </SidebarProvider>
+  )
+}

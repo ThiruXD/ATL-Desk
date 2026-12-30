@@ -18,8 +18,23 @@
 # production
 /build
 
+# cloudflare / opennext / wrangler
+/.open-next/
+/.wrangler/
+.dev.vars
+.dev.vars.*
+cloudflare-env.d.ts
+
+# local database / sqlite files
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
 # misc
 .DS_Store
+Thumbs.db
 *.pem
 
 # debug
@@ -27,9 +42,11 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+bun-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files (keep .env.example tracked)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -37,3 +54,8 @@ pnpm-debug.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
