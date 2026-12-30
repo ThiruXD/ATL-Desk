@@ -8,6 +8,12 @@ import { ThemeToggle } from "@/components/theme-toggle"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Separator } from "@/components/ui/separator"
 import {
+  AvatarSkeleton,
+  MobileNavSkeleton,
+  SidebarNavSkeleton,
+} from "@/components/ui/skeleton-presets"
+import { Skeleton } from "@/components/ui/skeleton"
+import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -29,6 +35,7 @@ import { DASHBOARD_NAV_ITEMS } from "./nav-config"
 interface AppShellProps {
   children: React.ReactNode
   title?: string
+  isLoading?: boolean
 }
 
 /**
@@ -36,7 +43,11 @@ interface AppShellProps {
  * - Desktop: collapsible left sidebar (`collapsible="icon"`)
  * - Mobile field users: fixed bottom navigation bar + slide-over sheet trigger
  */
-export function AppShell({ children, title = "Dashboard" }: AppShellProps) {
+export function AppShell({
+  children,
+  title = "Dashboard",
+  isLoading = false,
+}: AppShellProps) {
   const pathname = usePathname()
   const mobileItems = DASHBOARD_NAV_ITEMS.filter((item) => item.mobileNav)
 
@@ -65,28 +76,32 @@ export function AppShell({ children, title = "Dashboard" }: AppShellProps) {
           <SidebarGroup>
             <SidebarGroupLabel>Workspace</SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu>
-                {DASHBOARD_NAV_ITEMS.map((item) => {
-                  const Icon = item.icon
-                  const isActive =
-                    item.href === "/"
-                      ? pathname === "/"
-                      : pathname.startsWith(item.href)
+              {isLoading ? (
+                <SidebarNavSkeleton items={DASHBOARD_NAV_ITEMS.length} />
+              ) : (
+                <SidebarMenu>
+                  {DASHBOARD_NAV_ITEMS.map((item) => {
+                    const Icon = item.icon
+                    const isActive =
+                      item.href === "/"
+                        ? pathname === "/"
+                        : pathname.startsWith(item.href)
 
-                  return (
-                    <SidebarMenuItem key={item.title}>
-                      <SidebarMenuButton
-                        isActive={isActive}
-                        tooltip={item.title}
-                        render={<Link href={item.href} />}
-                      >
-                        <Icon />
-                        <span>{item.title}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  )
-                })}
-              </SidebarMenu>
+                    return (
+                      <SidebarMenuItem key={item.title}>
+                        <SidebarMenuButton
+                          isActive={isActive}
+                          tooltip={item.title}
+                          render={<Link href={item.href} />}
+                        >
+                          <Icon />
+                          <span>{item.title}</span>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    )
+                  })}
+                </SidebarMenu>
+              )}
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
@@ -95,16 +110,28 @@ export function AppShell({ children, title = "Dashboard" }: AppShellProps) {
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" tooltip="Account & Role">
-                <Avatar>
-                  <AvatarFallback>AD</AvatarFallback>
-                </Avatar>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">ATL Operator</span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    Better Auth RBAC
-                  </span>
-                </div>
-                <ShieldCheckIcon className="text-muted-foreground" />
+                {isLoading ? (
+                  <>
+                    <AvatarSkeleton />
+                    <div className="grid flex-1 gap-1.5">
+                      <Skeleton className="h-3.5 w-24" />
+                      <Skeleton className="h-2.5 w-20" />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <Avatar>
+                      <AvatarFallback>AD</AvatarFallback>
+                    </Avatar>
+                    <div className="grid flex-1 text-left text-sm leading-tight">
+                      <span className="truncate font-medium">ATL Operator</span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        Better Auth RBAC
+                      </span>
+                    </div>
+                    <ShieldCheckIcon className="text-muted-foreground" />
+                  </>
+                )}
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -133,32 +160,36 @@ export function AppShell({ children, title = "Dashboard" }: AppShellProps) {
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur md:hidden"
       >
-        <ul className="grid h-16 grid-cols-4 items-center">
-          {mobileItems.map((item) => {
-            const Icon = item.icon
-            const isActive =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href)
+        {isLoading ? (
+          <MobileNavSkeleton items={mobileItems.length} />
+        ) : (
+          <ul className="grid h-16 grid-cols-4 items-center">
+            {mobileItems.map((item) => {
+              const Icon = item.icon
+              const isActive =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname.startsWith(item.href)
 
-            return (
-              <li key={item.title} className="h-full">
-                <Link
-                  href={item.href}
-                  className={cn(
-                    "flex h-full flex-col items-center justify-center gap-1 text-xs transition-[color,transform] duration-150 ease-out active:scale-95",
-                    isActive
-                      ? "font-medium text-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <Icon className="size-4" />
-                  <span className="truncate">{item.title}</span>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
+              return (
+                <li key={item.title} className="h-full">
+                  <Link
+                    href={item.href}
+                    className={cn(
+                      "flex h-full flex-col items-center justify-center gap-1 text-xs transition-[color,transform] duration-150 ease-out active:scale-95",
+                      isActive
+                        ? "font-medium text-foreground"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <Icon className="size-4" />
+                    <span className="truncate">{item.title}</span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </nav>
     </SidebarProvider>
   )
