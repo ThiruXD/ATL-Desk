@@ -66,7 +66,7 @@ export default function DashboardPage() {
   return (
     <AppShell title="Overview">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
+        <Card className="hover:ring-foreground/20">
           <CardHeader>
             <CardDescription className="flex items-center justify-between">
               <span>Database</span>

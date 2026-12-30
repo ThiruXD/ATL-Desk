@@ -114,7 +114,7 @@ export function AppShell({ children, title = "Dashboard" }: AppShellProps) {
       </Sidebar>
 
       <SidebarInset>
-        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-4">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-4 transition-colors duration-200">
           <div className="flex items-center gap-2">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mr-2 h-4" />
@@ -123,7 +123,7 @@ export function AppShell({ children, title = "Dashboard" }: AppShellProps) {
           <ThemeToggle />
         </header>
 
-        <main className="flex flex-1 flex-col gap-6 p-4 pb-20 md:p-6 md:pb-6">
+        <main className="flex flex-1 flex-col gap-6 p-4 pb-20 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200 md:p-6 md:pb-6">
           {children}
         </main>
       </SidebarInset>
@@ -146,7 +146,7 @@ export function AppShell({ children, title = "Dashboard" }: AppShellProps) {
                 <Link
                   href={item.href}
                   className={cn(
-                    "flex h-full flex-col items-center justify-center gap-1 text-xs transition-colors",
+                    "flex h-full flex-col items-center justify-center gap-1 text-xs transition-[color,transform] duration-150 ease-out active:scale-95",
                     isActive
                       ? "font-medium text-foreground"
                       : "text-muted-foreground hover:text-foreground"
