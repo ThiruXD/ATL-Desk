@@ -52,6 +52,18 @@ ATL Desk uses **`shadcn/ui`** configured with the **`base-mira`** style (`@base-
 | `Skeleton` | `components/ui/skeleton.tsx` | Base `motion-safe:animate-pulse` placeholder | — |
 | Skeleton Presets | `components/ui/skeleton-presets.tsx` | Composite loading skeletons | `DashboardOverviewSkeleton`, `MobileNavSkeleton` |
 
+### Semantic Status Badge Variants
+
+`Badge` supports semantic status variants backed by CSS theme tokens in `app/globals.css` (adapting automatically for light and dark themes):
+
+| Variant | Semantic Token | Typical Statuses |
+| --- | --- | --- |
+| `success` | `--status-success` / `--status-success-bg` | Active, Configured, Completed, Paid |
+| `warning` | `--status-warning` / `--status-warning-bg` | Pending, On Hold, Expiring |
+| `info` | `--status-info` / `--status-info-bg` | In Progress, Synced, Draft |
+| `destructive` | `--destructive` | Failed, Overdue, Revoked |
+| `secondary` | `--secondary` | Archived, Inactive, Neutral |
+
 ---
 
 ## Transitions & Motion System

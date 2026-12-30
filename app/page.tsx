@@ -145,7 +145,7 @@ export default function DashboardPage() {
                     {item.location}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Badge variant="secondary">{item.status}</Badge>
+                    <Badge variant="success">{item.status}</Badge>
                   </TableCell>
                 </TableRow>
               ))}
