@@ -108,8 +108,6 @@ export function ProfilesManager() {
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const [isUploadingAvatar, setIsUploadingAvatar] = React.useState(false)
   const submitLockRef = React.useRef(false)
-  const addFileInputRef = React.useRef<HTMLInputElement | null>(null)
-  const editFileInputRef = React.useRef<HTMLInputElement | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [setupRequired, setSetupRequired] = React.useState(false)
   const [roleFilter, setRoleFilter] = React.useState<string>("all")
@@ -163,6 +161,8 @@ export function ProfilesManager() {
           setEditImage(uploadedUrl)
         }
       }
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Avatar upload failed.")
     } finally {
       setIsUploadingAvatar(false)
     }
@@ -268,6 +268,7 @@ export function ProfilesManager() {
   }
 
   function openEditDialog(profile: ProfileRecord) {
+    setFormError(null)
     setEditingProfile(profile)
     setEditName(profile.name)
     setEditEmail(profile.email)
@@ -811,10 +812,11 @@ export function ProfilesManager() {
                     {isAdmin ? (
                       <>
                         <input
-                          ref={addFileInputRef}
+                          id="add-profile-avatar-file"
                           type="file"
                           accept="image/*"
-                          className="hidden"
+                          className="sr-only"
+                          disabled={isUploadingAvatar}
                           onChange={(e) => {
                             void handleAvatarFileSelect(
                               e.target.files?.[0],
@@ -824,11 +826,15 @@ export function ProfilesManager() {
                           }}
                         />
                         <Button
-                          type="button"
+                          nativeButton={false}
+                          render={<label htmlFor="add-profile-avatar-file" />}
                           variant="outline"
                           size="sm"
-                          disabled={isUploadingAvatar}
-                          onClick={() => addFileInputRef.current?.click()}
+                          className={
+                            isUploadingAvatar
+                              ? "pointer-events-none opacity-50"
+                              : "cursor-pointer"
+                          }
                         >
                           <UploadIcon data-icon="inline-start" />
                           {isUploadingAvatar ? "Uploading..." : "Upload"}
@@ -895,10 +901,10 @@ export function ProfilesManager() {
       <Dialog
         open={Boolean(editingProfile)}
         onOpenChange={(open) => {
-          if (!open) setEditingProfile(null)
+          if (!open && !isSubmitting) setEditingProfile(null)
         }}
       >
-        <DialogContent>
+        <DialogContent className="max-h-[90svh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit Profile &amp; Access</DialogTitle>
             <DialogDescription>
@@ -1001,10 +1007,11 @@ export function ProfilesManager() {
                     {isAdmin ? (
                       <>
                         <input
-                          ref={editFileInputRef}
+                          id="edit-profile-avatar-file"
                           type="file"
                           accept="image/*"
-                          className="hidden"
+                          className="sr-only"
+                          disabled={isUploadingAvatar}
                           onChange={(e) => {
                             void handleAvatarFileSelect(
                               e.target.files?.[0],
@@ -1014,11 +1021,15 @@ export function ProfilesManager() {
                           }}
                         />
                         <Button
-                          type="button"
+                          nativeButton={false}
+                          render={<label htmlFor="edit-profile-avatar-file" />}
                           variant="outline"
                           size="sm"
-                          disabled={isUploadingAvatar}
-                          onClick={() => editFileInputRef.current?.click()}
+                          className={
+                            isUploadingAvatar
+                              ? "pointer-events-none opacity-50"
+                              : "cursor-pointer"
+                          }
                         >
                           <UploadIcon data-icon="inline-start" />
                           {isUploadingAvatar ? "Uploading..." : "Upload"}
@@ -1078,6 +1089,12 @@ export function ProfilesManager() {
                 />
               </Field>
             </FieldGroup>
+
+            {formError && (
+              <FieldDescription className="text-destructive">
+                {formError}
+              </FieldDescription>
+            )}
 
             <DialogFooter>
               <Button
