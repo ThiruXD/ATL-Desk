@@ -369,6 +369,39 @@ export function BrickCostsManager() {
     }
   }
 
+  async function handleBulkDelete(
+    category: BrickCostCategory,
+    rowsToDelete: Array<{ id: string }>
+  ) {
+    const ids = rowsToDelete.map((r) => r.id)
+    const results = await Promise.all(
+      ids.map((id) =>
+        fetch(
+          `/api/settings/brick-costs?id=${encodeURIComponent(id)}&category=${category}`,
+          { method: "DELETE" }
+        )
+      )
+    )
+    const deletedIds = new Set(
+      ids.filter((_, idx) => results[idx]?.ok)
+    )
+    if (deletedIds.size === 0) return
+
+    if (category === "day_wage") {
+      setDayWages((prev) => prev.filter((item) => !deletedIds.has(item.id)))
+    } else if (category === "transport_rate") {
+      setTransportRates((prev) =>
+        prev.filter((item) => !deletedIds.has(item.id))
+      )
+    } else if (category === "manufacturing") {
+      setManufacturing((prev) =>
+        prev.filter((item) => !deletedIds.has(item.id))
+      )
+    } else {
+      setDelivery((prev) => prev.filter((item) => !deletedIds.has(item.id)))
+    }
+  }
+
   const avgManufacturing =
     manufacturing.length > 0
       ? manufacturing.reduce((sum, item) => sum + item.costPerBrick, 0) /
@@ -496,6 +529,10 @@ export function BrickCostsManager() {
             label: row.label,
           })
         }
+        onBulkDelete={(selectedRows) =>
+          handleBulkDelete(category, selectedRows)
+        }
+        exportFileName={`atl-settings-${category}`}
       />
     )
   }

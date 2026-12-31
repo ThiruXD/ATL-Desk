@@ -454,6 +454,30 @@ export function ConstructionManager() {
     }
   }
 
+  async function handleBulkDelete(
+    kind: "project" | "mason_token",
+    rowsToDelete: Array<{ id: string }>
+  ) {
+    const ids = rowsToDelete.map((r) => r.id)
+    const results = await Promise.all(
+      ids.map((id) =>
+        fetch(
+          `/api/construction?id=${encodeURIComponent(id)}&kind=${kind}`,
+          { method: "DELETE" }
+        )
+      )
+    )
+    const deletedIds = new Set(ids.filter((_, idx) => results[idx]?.ok))
+    if (deletedIds.size === 0) return
+
+    if (kind === "project") {
+      setProjects((prev) => prev.filter((p) => !deletedIds.has(p.id)))
+      setTokens((prev) => prev.filter((t) => !deletedIds.has(t.projectId)))
+    } else {
+      setTokens((prev) => prev.filter((t) => !deletedIds.has(t.id)))
+    }
+  }
+
   async function exportProjectPdf(project: ProjectRow) {
     const projectTokens = tokens.filter(
       (t) => t.projectId === project.id && t.approvalStatus === "approved"
@@ -734,6 +758,8 @@ export function ConstructionManager() {
                       label: p.name,
                     })
                   }
+                  onBulkDelete={(rows) => handleBulkDelete("project", rows)}
+                  exportFileName="atl-construction-projects"
                 />
               )}
             </CardContent>
@@ -884,6 +910,8 @@ export function ConstructionManager() {
                       label: `${t.masonName} (${t.workDate})`,
                     })
                   }
+                  onBulkDelete={(rows) => handleBulkDelete("mason_token", rows)}
+                  exportFileName="atl-mason-tokens"
                 />
               )}
             </CardContent>

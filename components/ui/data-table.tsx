@@ -6,9 +6,12 @@ import {
   ArrowUpDownIcon,
   ArrowUpIcon,
   CalendarIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  DownloadIcon,
   EyeIcon,
+  FileSpreadsheetIcon,
   FilterIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -16,10 +19,12 @@ import {
   Trash2Icon,
   XIcon,
 } from "lucide-react"
+import * as XLSX from "xlsx"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import {
   Dialog,
   DialogContent,
@@ -65,6 +70,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { generateCsv } from "@/lib/exports/csv"
 import { cn } from "@/lib/utils"
 
 export interface DataTableColumn<T> {
@@ -105,6 +111,8 @@ interface DataTableProps<T> {
   }
   onEdit?: (row: T) => void
   onDelete?: (row: T) => void
+  onBulkDelete?: (rows: T[]) => Promise<void> | void
+  exportFileName?: string
   onPrint?: (row: T) => void
   extraActions?: (row: T) => readonly DataTableExtraAction[]
   /** Kept optional for backwards compatibility; search bar is disabled globally. */
@@ -157,6 +165,8 @@ export function DataTable<T>({
   getViewDetails,
   onEdit,
   onDelete,
+  onBulkDelete,
+  exportFileName = "atl-desk-export",
   onPrint,
   extraActions,
 }: DataTableProps<T>) {
@@ -170,6 +180,8 @@ export function DataTable<T>({
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(
     () => new Set()
   )
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = React.useState(false)
+  const [isBulkDeleting, setIsBulkDeleting] = React.useState(false)
   const [viewingRow, setViewingRow] = React.useState<T | null>(null)
 
   const filteredData = React.useMemo(() => {
@@ -279,6 +291,75 @@ export function DataTable<T>({
 
   const activeFilterCount =
     (categoryFilter !== "all" ? 1 : 0) + (dateFrom || dateTo ? 1 : 0)
+
+  const selectedRows = React.useMemo(
+    () => data.filter((row) => selectedIds.has(getRowId(row))),
+    [data, selectedIds, getRowId]
+  )
+
+  function buildExportTable(rowsToExport: readonly T[]) {
+    if (getViewDetails) {
+      const first = getViewDetails(rowsToExport[0])
+      const headers = first.fields.map((f) => f.label)
+      const body = rowsToExport.map((row) =>
+        getViewDetails(row).fields.map((f) => f.value)
+      )
+      return { headers, body }
+    }
+    const exportCols = columns.filter((c) => Boolean(c.filterValue || c.sortValue))
+    const cols = exportCols.length > 0 ? exportCols : columns
+    const headers = cols.map((c) => c.header)
+    const body = rowsToExport.map((row) =>
+      cols.map((c) =>
+        c.filterValue
+          ? c.filterValue(row)
+          : c.sortValue
+            ? String(c.sortValue(row))
+            : ""
+      )
+    )
+    return { headers, body }
+  }
+
+  function handleBulkExport(format: "csv" | "xlsx") {
+    if (selectedRows.length === 0) return
+    const { headers, body } = buildExportTable(selectedRows)
+    const stamp = new Date().toISOString().slice(0, 10)
+
+    const blob =
+      format === "csv"
+        ? new Blob([generateCsv(headers, body)], {
+            type: "text/csv;charset=utf-8",
+          })
+        : (() => {
+            const ws = XLSX.utils.aoa_to_sheet([headers, ...body])
+            const wb = XLSX.utils.book_new()
+            XLSX.utils.book_append_sheet(wb, ws, "Selected")
+            const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" })
+            return new Blob([new Uint8Array(buf)], {
+              type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            })
+          })()
+
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `${exportFileName}-${stamp}.${format}`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  async function handleConfirmBulkDelete() {
+    if (!onBulkDelete || selectedRows.length === 0) return
+    setIsBulkDeleting(true)
+    try {
+      await onBulkDelete(selectedRows)
+      setSelectedIds(new Set())
+      setIsBulkDeleteOpen(false)
+    } finally {
+      setIsBulkDeleting(false)
+    }
+  }
 
   const viewingDetails =
     viewingRow && getViewDetails ? getViewDetails(viewingRow) : null
@@ -407,14 +488,54 @@ export function DataTable<T>({
         </div>
 
         {selectedIds.size > 0 && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setSelectedIds(new Set())}
-          >
-            {selectedIds.size} selected · Clear
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button type="button" variant="outline" size="sm" />
+                }
+              >
+                <span>Actions ({selectedIds.size})</span>
+                <ChevronDownIcon data-icon="inline-end" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onClick={() => handleBulkExport("csv")}>
+                    <DownloadIcon />
+                    <span>Export CSV</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleBulkExport("xlsx")}>
+                    <FileSpreadsheetIcon />
+                    <span>Export XLSX</span>
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+                {onBulkDelete && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuGroup>
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() => setIsBulkDeleteOpen(true)}
+                      >
+                        <Trash2Icon />
+                        <span>Delete Selected</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Clear selection"
+              onClick={() => setSelectedIds(new Set())}
+            >
+              <XIcon />
+            </Button>
+          </div>
         )}
       </div>
 
@@ -692,6 +813,15 @@ export function DataTable<T>({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDeleteDialog
+        open={isBulkDeleteOpen}
+        onOpenChange={setIsBulkDeleteOpen}
+        title={`Delete ${selectedRows.length} selected record(s)?`}
+        description="All selected records will be permanently removed. This action cannot be undone."
+        isDeleting={isBulkDeleting}
+        onConfirm={handleConfirmBulkDelete}
+      />
     </div>
   )
 }

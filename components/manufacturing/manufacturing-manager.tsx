@@ -477,6 +477,31 @@ export function ManufacturingManager() {
     }
   }
 
+  async function handleBulkDelete(
+    kind: ManufacturingKind,
+    rowsToDelete: Array<{ id: string }>
+  ) {
+    const ids = rowsToDelete.map((r) => r.id)
+    const results = await Promise.all(
+      ids.map((id) =>
+        fetch(
+          `/api/manufacturing?id=${encodeURIComponent(id)}&kind=${kind}`,
+          { method: "DELETE" }
+        )
+      )
+    )
+    const deletedIds = new Set(ids.filter((_, idx) => results[idx]?.ok))
+    if (deletedIds.size === 0) return
+
+    if (kind === "token") {
+      setTokens((prev) => prev.filter((r) => !deletedIds.has(r.id)))
+    } else if (kind === "delivery") {
+      setDeliveries((prev) => prev.filter((r) => !deletedIds.has(r.id)))
+    } else {
+      setLabourWorks((prev) => prev.filter((r) => !deletedIds.has(r.id)))
+    }
+  }
+
   function handleExport(format: "csv" | "xlsx") {
     const items =
       activeTab === "token"
@@ -785,6 +810,8 @@ export function ManufacturingManager() {
                       label: `${row.brickType} (${row.workDate})`,
                     })
                   }
+                  onBulkDelete={(rows) => handleBulkDelete("token", rows)}
+                  exportFileName="atl-manufacturing-tokens"
                 />
               )}
             </CardContent>
@@ -887,6 +914,8 @@ export function ManufacturingManager() {
                       label: `${row.destination} (${row.deliveryDate})`,
                     })
                   }
+                  onBulkDelete={(rows) => handleBulkDelete("delivery", rows)}
+                  exportFileName="atl-manufacturing-deliveries"
                 />
               )}
             </CardContent>
@@ -980,6 +1009,8 @@ export function ManufacturingManager() {
                       label: `${row.workerName} (${row.workDate})`,
                     })
                   }
+                  onBulkDelete={(rows) => handleBulkDelete("labour_work", rows)}
+                  exportFileName="atl-manufacturing-day-wages"
                 />
               )}
             </CardContent>

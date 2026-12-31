@@ -292,6 +292,21 @@ export function ProfilesManager() {
     }
   }
 
+  async function handleBulkDelete(rowsToDelete: ProfileRecord[]) {
+    const ids = rowsToDelete.map((r) => r.id)
+    const results = await Promise.all(
+      ids.map((id) =>
+        fetch(`/api/profiles?id=${encodeURIComponent(id)}`, {
+          method: "DELETE",
+        })
+      )
+    )
+    const deletedIds = new Set(ids.filter((_, idx) => results[idx]?.ok))
+    if (deletedIds.size > 0) {
+      setProfiles((prev) => prev.filter((p) => !deletedIds.has(p.id)))
+    }
+  }
+
   const filteredProfiles =
     roleFilter === "all"
       ? profiles
@@ -541,6 +556,8 @@ export function ProfilesManager() {
                   })}
                   onEdit={(profile) => openEditDialog(profile)}
                   onDelete={(profile) => setDeletingProfile(profile)}
+                  onBulkDelete={handleBulkDelete}
+                  exportFileName="atl-profiles"
                 />
               )}
             </CardContent>

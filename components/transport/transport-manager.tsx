@@ -506,6 +506,32 @@ export function TransportManager() {
     }
   }
 
+  async function handleBulkDelete(
+    kind: "factory" | "driver" | "vehicle" | "load",
+    rowsToDelete: Array<{ id: string }>
+  ) {
+    const ids = rowsToDelete.map((r) => r.id)
+    const results = await Promise.all(
+      ids.map((id) =>
+        fetch(`/api/transport?id=${encodeURIComponent(id)}&kind=${kind}`, {
+          method: "DELETE",
+        })
+      )
+    )
+    const deletedIds = new Set(ids.filter((_, idx) => results[idx]?.ok))
+    if (deletedIds.size === 0) return
+
+    if (kind === "factory") {
+      setFactories((prev) => prev.filter((f) => !deletedIds.has(f.id)))
+    } else if (kind === "driver") {
+      setDrivers((prev) => prev.filter((d) => !deletedIds.has(d.id)))
+    } else if (kind === "vehicle") {
+      setVehicles((prev) => prev.filter((v) => !deletedIds.has(v.id)))
+    } else {
+      setLoads((prev) => prev.filter((l) => !deletedIds.has(l.id)))
+    }
+  }
+
   const visibleLoads =
     factoryFilter === "all"
       ? loads
@@ -824,6 +850,8 @@ export function TransportManager() {
                       label: `${l.loadType} (${l.loadDate})`,
                     })
                   }
+                  onBulkDelete={(rows) => handleBulkDelete("load", rows)}
+                  exportFileName="atl-transport-loads"
                 />
               )}
             </CardContent>
@@ -897,6 +925,8 @@ export function TransportManager() {
                       label: f.name,
                     })
                   }
+                  onBulkDelete={(rows) => handleBulkDelete("factory", rows)}
+                  exportFileName="atl-granite-factories"
                 />
               )}
             </CardContent>
@@ -970,6 +1000,8 @@ export function TransportManager() {
                       label: d.name,
                     })
                   }
+                  onBulkDelete={(rows) => handleBulkDelete("driver", rows)}
+                  exportFileName="atl-drivers"
                 />
               )}
             </CardContent>
@@ -1046,6 +1078,8 @@ export function TransportManager() {
                       label: v.registrationNo,
                     })
                   }
+                  onBulkDelete={(rows) => handleBulkDelete("vehicle", rows)}
+                  exportFileName="atl-vehicles"
                 />
               )}
             </CardContent>
