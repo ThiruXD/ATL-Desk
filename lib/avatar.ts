@@ -3,6 +3,16 @@ export const DICEBEAR_STYLES = [
   { value: "thumbs", label: "Thumbs" },
   { value: "avataaars", label: "Avataaars" },
   { value: "bottts-neutral", label: "Bottts" },
+  { value: "adventurer", label: "Adventurer" },
+  { value: "big-smile", label: "Big Smile" },
+  { value: "fun-emoji", label: "Fun Emoji" },
+  { value: "lorelei", label: "Lorelei" },
+  { value: "micah", label: "Micah" },
+  { value: "notionists", label: "Notionists" },
+  { value: "open-peeps", label: "Open Peeps" },
+  { value: "personas", label: "Personas" },
+  { value: "pixel-art", label: "Pixel Art" },
+  { value: "shapes", label: "Shapes" },
 ] as const
 
 export type DiceBearStyle = (typeof DICEBEAR_STYLES)[number]["value"]

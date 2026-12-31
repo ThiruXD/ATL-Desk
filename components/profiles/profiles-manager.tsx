@@ -6,12 +6,15 @@ import {
   PlusIcon,
   RefreshCwIcon,
   ShieldCheckIcon,
+  SlidersHorizontalIcon,
+  Trash2Icon,
   UploadIcon,
   UserCheckIcon,
   UsersIcon,
 } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { FlippableAvatar } from "@/components/ui/flippable-avatar"
 import { useSession } from "@/lib/auth-client"
 import {
@@ -168,6 +171,12 @@ export function ProfilesManager() {
       setIsUploadingAvatar(false)
     }
   }
+
+  // Avatar configurator popup state
+  const [avatarConfigTarget, setAvatarConfigTarget] = React.useState<
+    "add" | "edit" | null
+  >(null)
+  const [avatarSeedInput, setAvatarSeedInput] = React.useState("")
 
   // Delete confirmation state
   const [deletingProfile, setDeletingProfile] =
@@ -749,99 +758,35 @@ export function ProfilesManager() {
 
               <Field>
                 <FieldLabel>Profile Avatar (DiceBear / UploadThing)</FieldLabel>
-                <div className="flex flex-wrap items-center gap-3 rounded-md border p-2.5">
-                  <FlippableAvatar
-                    size="lg"
-                    image={image}
-                    dicebearUrl={dicebearUrl}
-                    seed={email || name || "ATL"}
-                    name={name || "Avatar preview"}
-                    initials={getInitials(name || "AT")}
-                  />
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                    <div className="w-32">
-                      <Select
-                        items={[...DICEBEAR_STYLES]}
-                        value={diceBearStyle}
-                        onValueChange={(v) => {
-                          if (!v) return
-                          const style = v as DiceBearStyle
-                          setDiceBearStyle(style)
-                          setDicebearUrl(
-                            getDiceBearAvatarUrl(
-                              email || name || "ATL",
-                              style
-                            )
-                          )
-                        }}
-                      >
-                        <SelectTrigger size="sm" className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {DICEBEAR_STYLES.map((s) => (
-                              <SelectItem key={s.value} value={s.value}>
-                                {s.label}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-2.5">
+                  <div className="flex items-center gap-3">
+                    <FlippableAvatar
+                      size="lg"
+                      image={image}
+                      dicebearUrl={dicebearUrl}
+                      seed={email || name || "ATL"}
+                      name={name || "Avatar preview"}
+                      initials={getInitials(name || "AT")}
+                    />
+                    <div className="text-xs text-muted-foreground">
+                      <div className="font-medium text-foreground">
+                        {image ? "Real Photo + DiceBear" : "DiceBear Avatar"}
+                      </div>
+                      <div>Style: {diceBearStyle}</div>
                     </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        setDicebearUrl(
-                          getDiceBearAvatarUrl(
-                            `${email || name || "ATL"}-${Date.now()}`,
-                            diceBearStyle
-                          )
-                        )
-                      }
-                    >
-                      <RefreshCwIcon data-icon="inline-start" />
-                      DiceBear
-                    </Button>
-                    {isAdmin ? (
-                      <>
-                        <input
-                          id="add-profile-avatar-file"
-                          type="file"
-                          accept="image/*"
-                          className="sr-only"
-                          disabled={isUploadingAvatar}
-                          onChange={(e) => {
-                            void handleAvatarFileSelect(
-                              e.target.files?.[0],
-                              "add"
-                            )
-                            e.target.value = ""
-                          }}
-                        />
-                        <Button
-                          nativeButton={false}
-                          render={<label htmlFor="add-profile-avatar-file" />}
-                          variant="outline"
-                          size="sm"
-                          className={
-                            isUploadingAvatar
-                              ? "pointer-events-none opacity-50"
-                              : "cursor-pointer"
-                          }
-                        >
-                          <UploadIcon data-icon="inline-start" />
-                          {isUploadingAvatar ? "Uploading..." : "Upload"}
-                        </Button>
-                      </>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">
-                        Real photo upload: Super Admin only.
-                      </span>
-                    )}
                   </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setAvatarSeedInput(email || name || "ATL")
+                      setAvatarConfigTarget("add")
+                    }}
+                  >
+                    <SlidersHorizontalIcon data-icon="inline-start" />
+                    Configure Avatar
+                  </Button>
                 </div>
               </Field>
 
@@ -939,99 +884,37 @@ export function ProfilesManager() {
               </Field>
               <Field>
                 <FieldLabel>Profile Avatar (DiceBear / UploadThing)</FieldLabel>
-                <div className="flex flex-wrap items-center gap-3 rounded-md border p-2.5">
-                  <FlippableAvatar
-                    size="lg"
-                    image={editImage}
-                    dicebearUrl={editDicebearUrl}
-                    seed={editEmail || editName || "ATL"}
-                    name={editName || "Avatar preview"}
-                    initials={getInitials(editName || "AT")}
-                  />
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                    <div className="w-32">
-                      <Select
-                        items={[...DICEBEAR_STYLES]}
-                        value={editDiceBearStyle}
-                        onValueChange={(v) => {
-                          if (!v) return
-                          const style = v as DiceBearStyle
-                          setEditDiceBearStyle(style)
-                          setEditDicebearUrl(
-                            getDiceBearAvatarUrl(
-                              editEmail || editName || "ATL",
-                              style
-                            )
-                          )
-                        }}
-                      >
-                        <SelectTrigger size="sm" className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {DICEBEAR_STYLES.map((s) => (
-                              <SelectItem key={s.value} value={s.value}>
-                                {s.label}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-2.5">
+                  <div className="flex items-center gap-3">
+                    <FlippableAvatar
+                      size="lg"
+                      image={editImage}
+                      dicebearUrl={editDicebearUrl}
+                      seed={editEmail || editName || "ATL"}
+                      name={editName || "Avatar preview"}
+                      initials={getInitials(editName || "AT")}
+                    />
+                    <div className="text-xs text-muted-foreground">
+                      <div className="font-medium text-foreground">
+                        {editImage
+                          ? "Real Photo + DiceBear"
+                          : "DiceBear Avatar"}
+                      </div>
+                      <div>Style: {editDiceBearStyle}</div>
                     </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        setEditDicebearUrl(
-                          getDiceBearAvatarUrl(
-                            `${editEmail || editName || "ATL"}-${Date.now()}`,
-                            editDiceBearStyle
-                          )
-                        )
-                      }
-                    >
-                      <RefreshCwIcon data-icon="inline-start" />
-                      DiceBear
-                    </Button>
-                    {isAdmin ? (
-                      <>
-                        <input
-                          id="edit-profile-avatar-file"
-                          type="file"
-                          accept="image/*"
-                          className="sr-only"
-                          disabled={isUploadingAvatar}
-                          onChange={(e) => {
-                            void handleAvatarFileSelect(
-                              e.target.files?.[0],
-                              "edit"
-                            )
-                            e.target.value = ""
-                          }}
-                        />
-                        <Button
-                          nativeButton={false}
-                          render={<label htmlFor="edit-profile-avatar-file" />}
-                          variant="outline"
-                          size="sm"
-                          className={
-                            isUploadingAvatar
-                              ? "pointer-events-none opacity-50"
-                              : "cursor-pointer"
-                          }
-                        >
-                          <UploadIcon data-icon="inline-start" />
-                          {isUploadingAvatar ? "Uploading..." : "Upload"}
-                        </Button>
-                      </>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">
-                        Real photo upload: Super Admin only.
-                      </span>
-                    )}
                   </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setAvatarSeedInput(editEmail || editName || "ATL")
+                      setAvatarConfigTarget("edit")
+                    }}
+                  >
+                    <SlidersHorizontalIcon data-icon="inline-start" />
+                    Configure Avatar
+                  </Button>
                 </div>
               </Field>
 
@@ -1100,6 +983,220 @@ export function ProfilesManager() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(avatarConfigTarget)}
+        onOpenChange={(open) => {
+          if (!open && !isUploadingAvatar) setAvatarConfigTarget(null)
+        }}
+      >
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Configure Profile Avatar</DialogTitle>
+            <DialogDescription>
+              Customize the DiceBear avatar style and seed, or upload a real
+              photo (Super Admin only).
+            </DialogDescription>
+          </DialogHeader>
+
+          {avatarConfigTarget && (() => {
+            const isEditTarget = avatarConfigTarget === "edit"
+            const currentImage = isEditTarget ? editImage : image
+            const currentDicebear = isEditTarget ? editDicebearUrl : dicebearUrl
+            const currentStyle = isEditTarget
+              ? editDiceBearStyle
+              : diceBearStyle
+            const currentName = isEditTarget ? editName : name
+            const currentEmail = isEditTarget ? editEmail : email
+            const activeSeed =
+              avatarSeedInput.trim() || currentEmail || currentName || "ATL"
+
+            const applyDicebear = (style: DiceBearStyle, nextSeed: string) => {
+              const url = getDiceBearAvatarUrl(nextSeed, style)
+              if (isEditTarget) {
+                setEditDiceBearStyle(style)
+                setEditDicebearUrl(url)
+              } else {
+                setDiceBearStyle(style)
+                setDicebearUrl(url)
+              }
+            }
+
+            return (
+              <div className="flex flex-col gap-4">
+                <div className="flex items-center justify-between gap-3 rounded-md border p-3">
+                  <div className="flex items-center gap-3">
+                    <FlippableAvatar
+                      size="lg"
+                      image={currentImage}
+                      dicebearUrl={currentDicebear}
+                      seed={activeSeed}
+                      name={currentName || "Avatar"}
+                      initials={getInitials(currentName || "AT")}
+                    />
+                    <div className="text-xs">
+                      <div className="font-medium">Live Flip Preview</div>
+                      <div className="text-muted-foreground">
+                        {currentImage
+                          ? "Flips between Real Photo & DiceBear"
+                          : "DiceBear Avatar (click to flip)"}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <Field>
+                  <FieldLabel htmlFor="avatar-seed-input">
+                    DiceBear Seed
+                  </FieldLabel>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="avatar-seed-input"
+                      value={avatarSeedInput}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setAvatarSeedInput(val)
+                        applyDicebear(
+                          currentStyle,
+                          val.trim() || currentEmail || currentName || "ATL"
+                        )
+                      }}
+                      placeholder="Enter name, email, or custom seed"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const rand = `${currentName || "ATL"}-${Math.random().toString(36).slice(2, 7)}`
+                        setAvatarSeedInput(rand)
+                        applyDicebear(currentStyle, rand)
+                      }}
+                    >
+                      <RefreshCwIcon data-icon="inline-start" />
+                      Randomize
+                    </Button>
+                  </div>
+                </Field>
+
+                <Field>
+                  <FieldLabel>
+                    DiceBear Style ({DICEBEAR_STYLES.length} styles)
+                  </FieldLabel>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {DICEBEAR_STYLES.map((style) => {
+                      const previewUrl = getDiceBearAvatarUrl(
+                        activeSeed,
+                        style.value
+                      )
+                      const isSelected = currentStyle === style.value
+                      return (
+                        <button
+                          key={style.value}
+                          type="button"
+                          onClick={() => applyDicebear(style.value, activeSeed)}
+                          className={`flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-left text-xs transition-colors hover:bg-muted/50 ${
+                            isSelected
+                              ? "border-primary bg-muted font-medium"
+                              : ""
+                          }`}
+                        >
+                          <Avatar size="sm">
+                            <AvatarImage src={previewUrl} alt={style.label} />
+                            <AvatarFallback>
+                              {style.label.slice(0, 2)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="truncate">{style.label}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </Field>
+
+                <Field>
+                  <FieldLabel>Real Photo (UploadThing)</FieldLabel>
+                  {isAdmin ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        id="config-profile-avatar-file"
+                        type="file"
+                        accept="image/*"
+                        className="sr-only"
+                        disabled={isUploadingAvatar}
+                        onChange={(e) => {
+                          void handleAvatarFileSelect(
+                            e.target.files?.[0],
+                            avatarConfigTarget
+                          )
+                          e.target.value = ""
+                        }}
+                      />
+                      <Button
+                        nativeButton={false}
+                        render={<label htmlFor="config-profile-avatar-file" />}
+                        variant="outline"
+                        size="sm"
+                        className={
+                          isUploadingAvatar
+                            ? "pointer-events-none opacity-50"
+                            : "cursor-pointer"
+                        }
+                      >
+                        <UploadIcon data-icon="inline-start" />
+                        {isUploadingAvatar
+                          ? "Uploading..."
+                          : currentImage
+                            ? "Replace Photo"
+                            : "Upload Real Photo"}
+                      </Button>
+                      {currentImage && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            if (isEditTarget) {
+                              setEditImage("")
+                            } else {
+                              setImage("")
+                            }
+                          }}
+                        >
+                          <Trash2Icon data-icon="inline-start" />
+                          Remove Photo
+                        </Button>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Real photo upload via UploadThing is restricted to Super
+                      Admin. You can customize any DiceBear style and seed
+                      above.
+                    </p>
+                  )}
+                </Field>
+
+                {formError && (
+                  <FieldDescription className="text-destructive">
+                    {formError}
+                  </FieldDescription>
+                )}
+              </div>
+            )
+          })()}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              disabled={isUploadingAvatar}
+              onClick={() => setAvatarConfigTarget(null)}
+            >
+              Done
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
