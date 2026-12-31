@@ -90,25 +90,41 @@ export function FlippableAvatar({
       }}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
+      style={{ perspective: "600px" }}
       className={cn(
-        "group/flip relative inline-block shrink-0 cursor-pointer [perspective:600px] select-none",
+        "group/flip relative inline-block shrink-0 cursor-pointer select-none",
         sizeClass,
         className
       )}
     >
       <span
-        className={cn(
-          "relative block size-full transition-transform duration-500 ease-out [transform-style:preserve-3d] motion-reduce:transition-none",
-          flipped && "[transform:rotateY(180deg)]"
-        )}
+        style={{
+          transformStyle: "preserve-3d",
+          transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)",
+        }}
+        className="relative block size-full transition-transform duration-500 ease-out motion-reduce:transition-none"
       >
-        <span className="absolute inset-0 block [backface-visibility:hidden]">
+        <span
+          style={{
+            backfaceVisibility: "hidden",
+            WebkitBackfaceVisibility: "hidden",
+            transform: "rotateY(0deg)",
+          }}
+          className="absolute inset-0 block"
+        >
           <Avatar size={size}>
             <AvatarImage src={frontSrc} alt={name} />
             <AvatarFallback>{initials}</AvatarFallback>
           </Avatar>
         </span>
-        <span className="absolute inset-0 block [transform:rotateY(180deg)] [backface-visibility:hidden]">
+        <span
+          style={{
+            backfaceVisibility: "hidden",
+            WebkitBackfaceVisibility: "hidden",
+            transform: "rotateY(180deg)",
+          }}
+          className="absolute inset-0 block"
+        >
           <Avatar size={size}>
             <AvatarImage src={backSrc} alt={`${name} DiceBear`} />
             <AvatarFallback>{initials}</AvatarFallback>
