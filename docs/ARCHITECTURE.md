@@ -72,3 +72,12 @@ Use `hasPermission(role, permission)` for UI gating, `assertPermission(role, per
 3. Upload to Backblaze B2 with `uploadToB2({ key, body, contentType })`.
 4. Insert a record into `export_archives` with the `b2_key` and `row_count`.
 5. Optionally purge archived raw rows (restricted to `archives:purge` permission) and serve downloads via `getB2SignedDownloadUrl({ key })`.
+
+## 7. Turso Free-Tier Efficiency & Retention Policy
+
+To keep row reads, row writes, and storage well within Turso's free tier indefinitely:
+
+- **Explicit Column Projections:** API routes select only required columns (`db.select({ ... })`) instead of `SELECT *`.
+- **Bounded Pagination (`lib/db/pagination.ts`):** List endpoints use `parsePagination()` (`DEFAULT_PAGE_SIZE = 50`, `MAX_PAGE_SIZE = 100`) and push filters (such as `role`) down to SQL `WHERE` clauses using indexed columns.
+- **Short-Lived HTTP Caching:** Low-churn configuration endpoints (`/api/settings/brick-costs`) return `Cache-Control: private, max-age=30, stale-while-revalidate=60` to avoid redundant Turso reads on repeat navigation.
+- **Archive-Before-Purge (`lib/db/retention.ts`):** `archiveAndPurgeFieldEntries()` exports older operational rows to Backblaze B2 as CSV, logs the `b2_key` in `export_archives`, and purges raw rows from Turso so database size stays compact forever.

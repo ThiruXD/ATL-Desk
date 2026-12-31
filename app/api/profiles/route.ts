@@ -3,10 +3,21 @@ import { NextResponse } from "next/server"
 
 import { getDb } from "@/db"
 import { user } from "@/db/schema"
+import { parsePagination } from "@/lib/db/pagination"
 import { type ProfileRecord, validateProfileInput } from "@/lib/profiles"
 import { isValidRole } from "@/lib/rbac"
 
-function serializeUserRow(row: typeof user.$inferSelect): ProfileRecord {
+function serializeUserRow(row: {
+  id: string
+  name: string
+  email: string
+  phone: string | null
+  role: string
+  linkedEntityId: string | null
+  isActive: boolean
+  createdAt: Date
+  updatedAt: Date
+}): ProfileRecord {
   return {
     id: row.id,
     name: row.name,
@@ -20,13 +31,41 @@ function serializeUserRow(row: typeof user.$inferSelect): ProfileRecord {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const db = getDb()
-    const rows = await db.select().from(user).orderBy(desc(user.createdAt))
+    const { limit, offset } = parsePagination(request.url)
+    const { searchParams } = new URL(request.url)
+    const roleParam = searchParams.get("role")
+
+    const baseQuery = db
+      .select({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        linkedEntityId: user.linkedEntityId,
+        isActive: user.isActive,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+      })
+      .from(user)
+
+    const rows = isValidRole(roleParam)
+      ? await baseQuery
+          .where(eq(user.role, roleParam))
+          .orderBy(desc(user.createdAt))
+          .limit(limit)
+          .offset(offset)
+      : await baseQuery
+          .orderBy(desc(user.createdAt))
+          .limit(limit)
+          .offset(offset)
 
     return NextResponse.json({
       profiles: rows.map(serializeUserRow),
+      pagination: { limit, offset },
     })
   } catch (error) {
     const message =

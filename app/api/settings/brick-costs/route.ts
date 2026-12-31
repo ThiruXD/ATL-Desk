@@ -50,24 +50,49 @@ export async function GET() {
     const db = getDb()
     const [manufacturing, delivery, dayWages] = await Promise.all([
       db
-        .select()
+        .select({
+          id: brickManufacturingCosts.id,
+          brickType: brickManufacturingCosts.brickType,
+          costPerBrick: brickManufacturingCosts.costPerBrick,
+          isActive: brickManufacturingCosts.isActive,
+          updatedAt: brickManufacturingCosts.updatedAt,
+        })
         .from(brickManufacturingCosts)
         .orderBy(asc(brickManufacturingCosts.brickType)),
       db
-        .select()
+        .select({
+          id: brickDeliveryCosts.id,
+          brickType: brickDeliveryCosts.brickType,
+          costPerBrick: brickDeliveryCosts.costPerBrick,
+          isActive: brickDeliveryCosts.isActive,
+          updatedAt: brickDeliveryCosts.updatedAt,
+        })
         .from(brickDeliveryCosts)
         .orderBy(asc(brickDeliveryCosts.brickType)),
       db
-        .select()
+        .select({
+          id: labourDayWages.id,
+          labourRole: labourDayWages.labourRole,
+          costPerDay: labourDayWages.costPerDay,
+          isActive: labourDayWages.isActive,
+          updatedAt: labourDayWages.updatedAt,
+        })
         .from(labourDayWages)
         .orderBy(asc(labourDayWages.labourRole)),
     ])
 
-    return NextResponse.json({
-      manufacturing: manufacturing.map(serializeBrickRow),
-      delivery: delivery.map(serializeBrickRow),
-      dayWages: dayWages.map(serializeWageRow),
-    })
+    return NextResponse.json(
+      {
+        manufacturing: manufacturing.map(serializeBrickRow),
+        delivery: delivery.map(serializeBrickRow),
+        dayWages: dayWages.map(serializeWageRow),
+      },
+      {
+        headers: {
+          "Cache-Control": "private, max-age=30, stale-while-revalidate=60",
+        },
+      }
+    )
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to load cost settings."
