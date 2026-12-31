@@ -337,27 +337,27 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Valid date, labour selection, role, and rate per day are required." }, { status: 400 })
       }
 
-      const totalAmount = Math.round(daysWorked * ratePerDay * 100) / 100
-      const rows = workerNames.map((workerName) => ({
-        id: crypto.randomUUID(),
-        workDate,
-        workerName,
-        project,
-        labourRole,
-        daysWorked,
-        ratePerDay,
-        totalAmount,
-        notes,
-        createdAt: now,
-      }))
-      const createdRows = await db
+      const totalAmount =
+        Math.round(workerNames.length * daysWorked * ratePerDay * 100) / 100
+      const [created] = await db
         .insert(manufacturingLabourWorks)
-        .values(rows)
+        .values({
+          id,
+          workDate,
+          workerName: workerNames.join(", "),
+          project,
+          labourRole,
+          daysWorked,
+          ratePerDay,
+          totalAmount,
+          notes,
+          createdAt: now,
+        })
         .returning()
 
       invalidateCache("mfg:")
       return NextResponse.json(
-        { item: createdRows[0], items: createdRows },
+        { item: created, items: [created] },
         { status: 201 }
       )
     }
@@ -506,9 +506,14 @@ export async function PATCH(request: Request) {
 
     if (kind === "labour_work") {
       const workDate = String(body.workDate ?? "").trim()
-      const workerName = Array.isArray(body.workerNames)
-        ? String(body.workerNames[0] ?? "").trim()
-        : String(body.workerName ?? "").trim()
+      const workerNames = Array.isArray(body.workerNames)
+        ? body.workerNames.map((w) => String(w).trim()).filter(Boolean)
+        : body.workerName
+          ? String(body.workerName)
+              .split(",")
+              .map((w) => w.trim())
+              .filter(Boolean)
+          : []
       const project = body.project ? String(body.project).trim() : null
       const labourRole = String(body.labourRole ?? "").trim()
       const daysWorked = 1
@@ -517,7 +522,7 @@ export async function PATCH(request: Request) {
 
       if (
         !workDate ||
-        !workerName ||
+        workerNames.length === 0 ||
         !labourRole ||
         !Number.isFinite(ratePerDay) ||
         ratePerDay < 0
@@ -528,12 +533,13 @@ export async function PATCH(request: Request) {
         )
       }
 
-      const totalAmount = Math.round(daysWorked * ratePerDay * 100) / 100
+      const totalAmount =
+        Math.round(workerNames.length * daysWorked * ratePerDay * 100) / 100
       const [updated] = await db
         .update(manufacturingLabourWorks)
         .set({
           workDate,
-          workerName,
+          workerName: workerNames.join(", "),
           project,
           labourRole,
           daysWorked,

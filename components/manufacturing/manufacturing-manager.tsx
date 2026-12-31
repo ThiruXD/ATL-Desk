@@ -428,7 +428,14 @@ export function ManufacturingManager() {
     setTypeInput(row.labourRole)
     setQtyOrDaysInput("1")
     setRateInput(String(row.ratePerDay))
-    setTokenLabours([row.workerName])
+    setTokenLabours(
+      row.workerName
+        ? row.workerName
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+        : []
+    )
     setIsRateUnlocked(false)
     setNotesInput(row.notes ?? "")
     setIsAddOpen(true)
@@ -459,44 +466,44 @@ export function ManufacturingManager() {
     const payload =
       activeTab === "token"
         ? {
-            kind: "token",
-            workDate: dateInput,
-            shift: shiftInput,
+          kind: "token",
+          workDate: dateInput,
+          shift: shiftInput,
+          brickType: typeInput.trim(),
+          quantity: qty,
+          ratePerBrick: rate,
+          cementBagsUsed: Number(cementBagsInput || 0),
+          labours: tokenLabours,
+          notes: notesInput.trim() || null,
+        }
+        : activeTab === "delivery"
+          ? {
+            kind: "delivery",
+            deliveryDate: dateInput,
+            destination: destinationInput.trim(),
             brickType: typeInput.trim(),
+            deliveryWork: deliveryWorkInput.trim() || null,
             quantity: qty,
             ratePerBrick: rate,
-            cementBagsUsed: Number(cementBagsInput || 0),
+            driver:
+              driverInput === "__none__" ? null : driverInput.trim() || null,
+            vehicle:
+              vehicleInput === "__none__"
+                ? null
+                : vehicleInput.trim() || null,
             labours: tokenLabours,
             notes: notesInput.trim() || null,
           }
-        : activeTab === "delivery"
-          ? {
-              kind: "delivery",
-              deliveryDate: dateInput,
-              destination: destinationInput.trim(),
-              brickType: typeInput.trim(),
-              deliveryWork: deliveryWorkInput.trim() || null,
-              quantity: qty,
-              ratePerBrick: rate,
-              driver:
-                driverInput === "__none__" ? null : driverInput.trim() || null,
-              vehicle:
-                vehicleInput === "__none__"
-                  ? null
-                  : vehicleInput.trim() || null,
-              labours: tokenLabours,
-              notes: notesInput.trim() || null,
-            }
           : {
-              kind: "labour_work",
-              workDate: dateInput,
-              workerNames: tokenLabours,
-              project: destinationInput.trim() || null,
-              labourRole: typeInput.trim(),
-              daysWorked: 1,
-              ratePerDay: rate,
-              notes: notesInput.trim() || null,
-            }
+            kind: "labour_work",
+            workDate: dateInput,
+            workerNames: tokenLabours,
+            project: destinationInput.trim() || null,
+            labourRole: typeInput.trim(),
+            daysWorked: 1,
+            ratePerDay: rate,
+            notes: notesInput.trim() || null,
+          }
 
     if (activeTab === "token") {
       if (!shiftInput) {
@@ -1783,9 +1790,8 @@ export function ManufacturingManager() {
                         }
                         setIsProjectPickerOpen(false)
                       }}
-                      className={`flex w-full cursor-pointer items-center justify-between px-3 py-2.5 text-left text-xs transition-colors hover:bg-muted/50 ${
-                        selected ? "bg-muted font-medium" : ""
-                      }`}
+                      className={`flex w-full cursor-pointer items-center justify-between px-3 py-2.5 text-left text-xs transition-colors hover:bg-muted/50 ${selected ? "bg-muted font-medium" : ""
+                        }`}
                     >
                       <span className="truncate">{item.label}</span>
                       {selected && (
