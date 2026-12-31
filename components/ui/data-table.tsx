@@ -624,36 +624,6 @@ export function DataTable<T>({
                   />
                 </Field>
 
-                {labourSelectItems.length > 0 && getLabourValues && (
-                  <Field>
-                    <FieldLabel>Labour</FieldLabel>
-                    <Select
-                      items={labourSelectItems}
-                      value={labourFilter}
-                      onValueChange={(v) => {
-                        setLabourFilter(v ?? "all")
-                        setPage(1)
-                      }}
-                    >
-                      <SelectTrigger
-                        aria-label="Filter by labour"
-                        className="w-full"
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {labourSelectItems.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                              {item.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                )}
-
                 <Field>
                   <FieldLabel className="flex items-center gap-1.5">
                     <CalendarIcon className="size-3.5" />
