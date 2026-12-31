@@ -115,6 +115,7 @@ interface DataTableProps<T> {
   getFilterCategory?: (row: T) => string
   defaultPageSize?: number
   pageSizeOptions?: readonly number[]
+  onPageSizeChange?: (pageSize: number) => void
   emptyState?: React.ReactNode
   getViewDetails?: (row: T) => {
     title: string
@@ -142,6 +143,7 @@ export function DataTable<T>({
   getFilterCategory,
   defaultPageSize = 10,
   pageSizeOptions = DEFAULT_PAGE_SIZES,
+  onPageSizeChange,
   emptyState,
   getViewDetails,
   getThermalData,
@@ -807,8 +809,10 @@ export function DataTable<T>({
               value={String(pageSize)}
               onValueChange={(v) => {
                 if (!v) return
-                setPageSize(Number(v))
+                const next = Number(v)
+                setPageSize(next)
                 setPage(1)
+                onPageSizeChange?.(next)
               }}
             >
               <SelectTrigger

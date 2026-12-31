@@ -184,8 +184,8 @@ export function TransportManager() {
     async function load() {
       try {
         const [tRes, cRes, sRes] = await Promise.all([
-          fetch("/api/transport"),
-          fetch("/api/construction"),
+          fetch("/api/transport?limit=10"),
+          fetch("/api/construction?compact=1&limit=100"),
           fetch("/api/settings/brick-costs"),
         ])
         const tData = (await tRes.json()) as {
@@ -226,6 +226,24 @@ export function TransportManager() {
       cancelled = true
     }
   }, [])
+
+  async function handleTransportPageSizeChange(nextSize: number) {
+    try {
+      const res = await fetch(`/api/transport?limit=${nextSize}`)
+      if (!res.ok) return
+      const tData = (await res.json()) as {
+        factories?: FactoryRow[]
+        drivers?: DriverRow[]
+        vehicles?: VehicleRow[]
+        loads?: LoadRow[]
+      }
+      if (tData.factories) setFactories(tData.factories)
+      if (tData.vehicles) setVehicles(tData.vehicles)
+      if (tData.loads) setLoads(tData.loads)
+    } catch {
+      // keep existing rows on transient network error
+    }
+  }
 
   const factoryMap = React.useMemo(
     () => new Map(factories.map((f) => [f.id, f])),
@@ -832,6 +850,9 @@ export function TransportManager() {
                     })
                   }
                   onBulkDelete={(rows) => handleBulkDelete("load", rows)}
+                  onPageSizeChange={(size) =>
+                    void handleTransportPageSizeChange(size)
+                  }
                   exportFileName="atl-transport-loads"
                 />
               )}

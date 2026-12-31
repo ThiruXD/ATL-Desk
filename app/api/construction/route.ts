@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm"
+import { desc, eq, inArray } from "drizzle-orm"
 import { NextResponse } from "next/server"
 
 import { getDb } from "@/db"
@@ -15,11 +15,71 @@ const CONSTRUCTION_TTL_MS = 60 * 1000
 export async function GET(request: Request) {
   try {
     const { limit, offset } = parsePagination(request.url)
-    const cacheKey = `construction:${limit}:${offset}`
+    const { searchParams } = new URL(request.url)
+    const compact = searchParams.get("compact") === "1"
+    const statusParam = searchParams.get("status")
+    const statusFilter =
+      statusParam === "active" || statusParam === "completed"
+        ? statusParam
+        : null
+    const cacheKey = `construction:${compact ? "compact" : "full"}:${statusFilter ?? "all"}:${limit}:${offset}`
 
     const payload = await getCached(cacheKey, CONSTRUCTION_TTL_MS, async () => {
       const db = getDb()
-      const [projects, requirements, tokens] = await Promise.all([
+
+      if (compact) {
+        const projectsBase = db
+          .select({
+            id: constructionProjects.id,
+            name: constructionProjects.name,
+            status: constructionProjects.status,
+          })
+          .from(constructionProjects)
+
+        const projects = statusFilter
+          ? await projectsBase
+              .where(eq(constructionProjects.status, statusFilter))
+              .orderBy(desc(constructionProjects.createdAt))
+              .limit(limit)
+              .offset(offset)
+          : await projectsBase
+              .orderBy(desc(constructionProjects.createdAt))
+              .limit(limit)
+              .offset(offset)
+
+        const projectIds = projects.map((p) => p.id)
+        const requirements =
+          projectIds.length > 0
+            ? await db
+                .select({
+                  projectId: projectBrickRequirements.projectId,
+                  brickType: projectBrickRequirements.brickType,
+                })
+                .from(projectBrickRequirements)
+                .where(inArray(projectBrickRequirements.projectId, projectIds))
+            : []
+
+        const reqsByProject = new Map<
+          string,
+          Array<{ brickType: string }>
+        >()
+        for (const req of requirements) {
+          const list = reqsByProject.get(req.projectId) ?? []
+          list.push({ brickType: req.brickType })
+          reqsByProject.set(req.projectId, list)
+        }
+
+        return {
+          projects: projects.map((p) => ({
+            ...p,
+            brickRequirements: reqsByProject.get(p.id) ?? [],
+          })),
+          tokens: [],
+          pagination: { limit, offset },
+        }
+      }
+
+      const [projects, tokens] = await Promise.all([
         db
           .select({
             id: constructionProjects.id,
@@ -39,15 +99,6 @@ export async function GET(request: Request) {
           .orderBy(desc(constructionProjects.createdAt))
           .limit(limit)
           .offset(offset),
-        db
-          .select({
-            id: projectBrickRequirements.id,
-            projectId: projectBrickRequirements.projectId,
-            brickType: projectBrickRequirements.brickType,
-            totalRequiredBricks: projectBrickRequirements.totalRequiredBricks,
-            brickCost: projectBrickRequirements.brickCost,
-          })
-          .from(projectBrickRequirements),
         db
           .select({
             id: masonBricklayingTokens.id,
@@ -70,6 +121,22 @@ export async function GET(request: Request) {
           .limit(limit)
           .offset(offset),
       ])
+
+      const projectIds = projects.map((p) => p.id)
+      const requirements =
+        projectIds.length > 0
+          ? await db
+              .select({
+                id: projectBrickRequirements.id,
+                projectId: projectBrickRequirements.projectId,
+                brickType: projectBrickRequirements.brickType,
+                totalRequiredBricks:
+                  projectBrickRequirements.totalRequiredBricks,
+                brickCost: projectBrickRequirements.brickCost,
+              })
+              .from(projectBrickRequirements)
+              .where(inArray(projectBrickRequirements.projectId, projectIds))
+          : []
 
       const reqsByProject = new Map<
         string,

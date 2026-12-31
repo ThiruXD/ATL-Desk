@@ -21,63 +21,77 @@ const MFG_TTL_MS = 60 * 1000
 export async function GET(request: Request) {
   try {
     const { limit, offset } = parsePagination(request.url)
-    const cacheKey = `mfg:${limit}:${offset}`
+    const { searchParams } = new URL(request.url)
+    const kindParam = searchParams.get("kind")
+    const kind =
+      kindParam === "token" ||
+      kindParam === "delivery" ||
+      kindParam === "labour_work"
+        ? kindParam
+        : "all"
+    const cacheKey = `mfg:${kind}:${limit}:${offset}`
 
     const payload = await getCached(cacheKey, MFG_TTL_MS, async () => {
       const db = getDb()
       const [tokens, deliveries, labourWorks] = await Promise.all([
-        db
-          .select({
-            id: manufacturingTokens.id,
-            workDate: manufacturingTokens.workDate,
-            shift: manufacturingTokens.shift,
-            brickType: manufacturingTokens.brickType,
-            quantity: manufacturingTokens.quantity,
-            ratePerBrick: manufacturingTokens.ratePerBrick,
-            totalAmount: manufacturingTokens.totalAmount,
-            cementBagsUsed: manufacturingTokens.cementBagsUsed,
-            labours: manufacturingTokens.labours,
-            notes: manufacturingTokens.notes,
-          })
-          .from(manufacturingTokens)
-          .orderBy(desc(manufacturingTokens.workDate), desc(manufacturingTokens.createdAt))
-          .limit(limit)
-          .offset(offset),
-        db
-          .select({
-            id: manufacturingDeliveries.id,
-            deliveryDate: manufacturingDeliveries.deliveryDate,
-            destination: manufacturingDeliveries.destination,
-            brickType: manufacturingDeliveries.brickType,
-            deliveryWork: manufacturingDeliveries.deliveryWork,
-            quantity: manufacturingDeliveries.quantity,
-            ratePerBrick: manufacturingDeliveries.ratePerBrick,
-            totalAmount: manufacturingDeliveries.totalAmount,
-            driver: manufacturingDeliveries.driver,
-            vehicle: manufacturingDeliveries.vehicle,
-            labours: manufacturingDeliveries.labours,
-            notes: manufacturingDeliveries.notes,
-          })
-          .from(manufacturingDeliveries)
-          .orderBy(desc(manufacturingDeliveries.deliveryDate), desc(manufacturingDeliveries.createdAt))
-          .limit(limit)
-          .offset(offset),
-        db
-          .select({
-            id: manufacturingLabourWorks.id,
-            workDate: manufacturingLabourWorks.workDate,
-            workerName: manufacturingLabourWorks.workerName,
-            project: manufacturingLabourWorks.project,
-            labourRole: manufacturingLabourWorks.labourRole,
-            daysWorked: manufacturingLabourWorks.daysWorked,
-            ratePerDay: manufacturingLabourWorks.ratePerDay,
-            totalAmount: manufacturingLabourWorks.totalAmount,
-            notes: manufacturingLabourWorks.notes,
-          })
-          .from(manufacturingLabourWorks)
-          .orderBy(desc(manufacturingLabourWorks.workDate), desc(manufacturingLabourWorks.createdAt))
-          .limit(limit)
-          .offset(offset),
+        kind === "all" || kind === "token"
+          ? db
+              .select({
+                id: manufacturingTokens.id,
+                workDate: manufacturingTokens.workDate,
+                shift: manufacturingTokens.shift,
+                brickType: manufacturingTokens.brickType,
+                quantity: manufacturingTokens.quantity,
+                ratePerBrick: manufacturingTokens.ratePerBrick,
+                totalAmount: manufacturingTokens.totalAmount,
+                cementBagsUsed: manufacturingTokens.cementBagsUsed,
+                labours: manufacturingTokens.labours,
+                notes: manufacturingTokens.notes,
+              })
+              .from(manufacturingTokens)
+              .orderBy(desc(manufacturingTokens.workDate), desc(manufacturingTokens.createdAt))
+              .limit(limit)
+              .offset(offset)
+          : Promise.resolve([]),
+        kind === "all" || kind === "delivery"
+          ? db
+              .select({
+                id: manufacturingDeliveries.id,
+                deliveryDate: manufacturingDeliveries.deliveryDate,
+                destination: manufacturingDeliveries.destination,
+                brickType: manufacturingDeliveries.brickType,
+                deliveryWork: manufacturingDeliveries.deliveryWork,
+                quantity: manufacturingDeliveries.quantity,
+                ratePerBrick: manufacturingDeliveries.ratePerBrick,
+                totalAmount: manufacturingDeliveries.totalAmount,
+                driver: manufacturingDeliveries.driver,
+                vehicle: manufacturingDeliveries.vehicle,
+                labours: manufacturingDeliveries.labours,
+                notes: manufacturingDeliveries.notes,
+              })
+              .from(manufacturingDeliveries)
+              .orderBy(desc(manufacturingDeliveries.deliveryDate), desc(manufacturingDeliveries.createdAt))
+              .limit(limit)
+              .offset(offset)
+          : Promise.resolve([]),
+        kind === "all" || kind === "labour_work"
+          ? db
+              .select({
+                id: manufacturingLabourWorks.id,
+                workDate: manufacturingLabourWorks.workDate,
+                workerName: manufacturingLabourWorks.workerName,
+                project: manufacturingLabourWorks.project,
+                labourRole: manufacturingLabourWorks.labourRole,
+                daysWorked: manufacturingLabourWorks.daysWorked,
+                ratePerDay: manufacturingLabourWorks.ratePerDay,
+                totalAmount: manufacturingLabourWorks.totalAmount,
+                notes: manufacturingLabourWorks.notes,
+              })
+              .from(manufacturingLabourWorks)
+              .orderBy(desc(manufacturingLabourWorks.workDate), desc(manufacturingLabourWorks.createdAt))
+              .limit(limit)
+              .offset(offset)
+          : Promise.resolve([]),
       ])
 
       return { tokens, deliveries, labourWorks, pagination: { limit, offset } }

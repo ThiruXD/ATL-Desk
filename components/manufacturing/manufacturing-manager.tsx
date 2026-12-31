@@ -194,11 +194,11 @@ export function ManufacturingManager() {
       try {
         const [mfgRes, settingsRes, profilesRes, constructionRes, transportRes] =
           await Promise.all([
-            fetch("/api/manufacturing"),
+            fetch("/api/manufacturing?limit=10"),
             fetch("/api/settings/brick-costs"),
-            fetch("/api/profiles?role=labour&compact=1"),
-            fetch("/api/construction"),
-            fetch("/api/transport"),
+            fetch("/api/profiles?role=labour&compact=1&limit=100"),
+            fetch("/api/construction?compact=1&status=active&limit=100"),
+            fetch("/api/transport?compact=1&limit=100"),
           ])
         const mfgData = (await mfgRes.json()) as {
           tokens?: TokenRow[]
@@ -287,6 +287,29 @@ export function ManufacturingManager() {
       cancelled = true
     }
   }, [])
+
+  async function handleTabPageSizeChange(
+    kind: ManufacturingKind,
+    nextSize: number
+  ) {
+    try {
+      const res = await fetch(
+        `/api/manufacturing?kind=${kind}&limit=${nextSize}`
+      )
+      if (!res.ok) return
+      const data = (await res.json()) as {
+        tokens?: TokenRow[]
+        deliveries?: DeliveryRow[]
+        labourWorks?: LabourWorkRow[]
+      }
+      if (kind === "token" && data.tokens) setTokens(data.tokens)
+      if (kind === "delivery" && data.deliveries) setDeliveries(data.deliveries)
+      if (kind === "labour_work" && data.labourWorks)
+        setLabourWorks(data.labourWorks)
+    } catch {
+      // keep existing rows on transient network error
+    }
+  }
 
   const activeSelectItems = React.useMemo(() => {
     if (activeTab === "token") {
@@ -909,6 +932,9 @@ export function ManufacturingManager() {
                     })
                   }
                   onBulkDelete={(rows) => handleBulkDelete("token", rows)}
+                  onPageSizeChange={(size) =>
+                    void handleTabPageSizeChange("token", size)
+                  }
                   exportFileName="atl-manufacturing-tokens"
                 />
               )}
@@ -1050,6 +1076,9 @@ export function ManufacturingManager() {
                     })
                   }
                   onBulkDelete={(rows) => handleBulkDelete("delivery", rows)}
+                  onPageSizeChange={(size) =>
+                    void handleTabPageSizeChange("delivery", size)
+                  }
                   exportFileName="atl-manufacturing-deliveries"
                 />
               )}
@@ -1158,6 +1187,9 @@ export function ManufacturingManager() {
                     })
                   }
                   onBulkDelete={(rows) => handleBulkDelete("labour_work", rows)}
+                  onPageSizeChange={(size) =>
+                    void handleTabPageSizeChange("labour_work", size)
+                  }
                   exportFileName="atl-manufacturing-day-wages"
                 />
               )}

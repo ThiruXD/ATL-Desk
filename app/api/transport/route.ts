@@ -19,10 +19,53 @@ export async function GET(request: Request) {
     const { limit, offset } = parsePagination(request.url)
     const { searchParams } = new URL(request.url)
     const graniteFactoryId = searchParams.get("graniteFactoryId")
-    const cacheKey = `transport:${graniteFactoryId ?? "all"}:${limit}:${offset}`
+    const compact = searchParams.get("compact") === "1"
+    const cacheKey = `transport:${compact ? "compact" : "full"}:${graniteFactoryId ?? "all"}:${limit}:${offset}`
 
     const payload = await getCached(cacheKey, TRANSPORT_TTL_MS, async () => {
       const db = getDb()
+
+      if (compact) {
+        const [driverRows, vehicleRows, driverUsers] = await Promise.all([
+          db
+            .select({
+              id: drivers.id,
+              name: drivers.name,
+            })
+            .from(drivers)
+            .orderBy(asc(drivers.name)),
+          db
+            .select({
+              id: vehicles.id,
+              registrationNo: vehicles.registrationNo,
+              vehicleType: vehicles.vehicleType,
+            })
+            .from(vehicles)
+            .orderBy(asc(vehicles.registrationNo)),
+          db
+            .select({
+              id: user.id,
+              name: user.name,
+            })
+            .from(user)
+            .where(eq(user.role, "driver"))
+            .orderBy(asc(user.name)),
+        ])
+
+        const driverIds = new Set(driverRows.map((d) => d.id))
+        const mergedDrivers = [
+          ...driverRows,
+          ...driverUsers.filter((u) => !driverIds.has(u.id)),
+        ].sort((a, b) => a.name.localeCompare(b.name))
+
+        return {
+          factories: [],
+          drivers: mergedDrivers,
+          vehicles: vehicleRows,
+          loads: [],
+          pagination: { limit, offset },
+        }
+      }
       const loadsBase = db
         .select({
           id: transportLoads.id,
