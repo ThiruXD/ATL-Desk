@@ -29,6 +29,8 @@ export async function GET(request: Request) {
             quantity: manufacturingTokens.quantity,
             ratePerBrick: manufacturingTokens.ratePerBrick,
             totalAmount: manufacturingTokens.totalAmount,
+            cementBagsUsed: manufacturingTokens.cementBagsUsed,
+            labours: manufacturingTokens.labours,
             notes: manufacturingTokens.notes,
           })
           .from(manufacturingTokens)
@@ -96,6 +98,15 @@ export async function POST(request: Request) {
       const brickType = String(body.brickType ?? "").trim()
       const quantity = Number(body.quantity)
       const ratePerBrick = Number(body.ratePerBrick)
+      const cementBagsUsed = Math.max(
+        0,
+        Math.trunc(Number(body.cementBagsUsed ?? 0) || 0)
+      )
+      const labours = Array.isArray(body.labours)
+        ? body.labours.map((l) => String(l).trim()).filter(Boolean).join(", ")
+        : body.labours
+          ? String(body.labours).trim()
+          : null
       const notes = body.notes ? String(body.notes).trim() : null
 
       if (!workDate || !brickType || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(ratePerBrick) || ratePerBrick < 0) {
@@ -105,7 +116,19 @@ export async function POST(request: Request) {
       const totalAmount = Math.round(quantity * ratePerBrick * 100) / 100
       const [created] = await db
         .insert(manufacturingTokens)
-        .values({ id, workDate, shift, brickType, quantity, ratePerBrick, totalAmount, notes, createdAt: now })
+        .values({
+          id,
+          workDate,
+          shift,
+          brickType,
+          quantity,
+          ratePerBrick,
+          totalAmount,
+          cementBagsUsed,
+          labours: labours || null,
+          notes,
+          createdAt: now,
+        })
         .returning()
 
       invalidateCache("mfg:")

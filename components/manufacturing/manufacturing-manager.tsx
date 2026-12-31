@@ -9,6 +9,7 @@ import {
   PlusIcon,
   Trash2Icon,
   TruckIcon,
+  XIcon,
 } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -82,8 +83,15 @@ interface TokenRow {
   quantity: number
   ratePerBrick: number
   totalAmount: number
+  cementBagsUsed: number
+  labours: string | null
   notes: string | null
 }
+
+const SHIFT_ITEMS = [
+  { value: "Day", label: "Day" },
+  { value: "Night", label: "Night" },
+]
 
 interface DeliveryRow {
   id: string
@@ -128,6 +136,9 @@ export function ManufacturingManager() {
     []
   )
   const [wageRates, setWageRates] = React.useState<LabourDayWageRecord[]>([])
+  const [labourProfiles, setLabourProfiles] = React.useState<
+    Array<{ value: string; label: string }>
+  >([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -141,6 +152,9 @@ export function ManufacturingManager() {
   const [typeInput, setTypeInput] = React.useState("")
   const [qtyOrDaysInput, setQtyOrDaysInput] = React.useState("")
   const [rateInput, setRateInput] = React.useState("")
+  const [cementBagsInput, setCementBagsInput] = React.useState("0")
+  const [labourNameInput, setLabourNameInput] = React.useState("")
+  const [tokenLabours, setTokenLabours] = React.useState<string[]>([])
   const [notesInput, setNotesInput] = React.useState("")
   const [formError, setFormError] = React.useState<string | null>(null)
 
@@ -157,9 +171,10 @@ export function ManufacturingManager() {
 
     async function load() {
       try {
-        const [mfgRes, settingsRes] = await Promise.all([
+        const [mfgRes, settingsRes, profilesRes] = await Promise.all([
           fetch("/api/manufacturing"),
           fetch("/api/settings/brick-costs"),
+          fetch("/api/profiles?role=labour"),
         ])
         const mfgData = (await mfgRes.json()) as {
           tokens?: TokenRow[]
@@ -171,6 +186,9 @@ export function ManufacturingManager() {
           manufacturing?: BrickCostRecord[]
           delivery?: BrickCostRecord[]
           dayWages?: LabourDayWageRecord[]
+        }
+        const profilesData = (await profilesRes.json()) as {
+          profiles?: Array<{ id: string; name: string }>
         }
 
         if (cancelled) return
@@ -185,6 +203,12 @@ export function ManufacturingManager() {
         setMfgRates(settingsData.manufacturing ?? [])
         setDeliveryRates(settingsData.delivery ?? [])
         setWageRates(settingsData.dayWages ?? [])
+        setLabourProfiles(
+          (profilesData.profiles ?? []).map((p) => ({
+            value: p.name,
+            label: p.name,
+          }))
+        )
       } catch {
         if (!cancelled) {
           setError("Network error while loading manufacturing data.")
@@ -240,8 +264,20 @@ export function ManufacturingManager() {
     setTypeInput("")
     setQtyOrDaysInput(activeTab === "labour_work" ? "1" : "")
     setRateInput("")
+    setCementBagsInput("0")
+    setLabourNameInput("")
+    setTokenLabours([])
     setNotesInput("")
     setIsAddOpen(true)
+  }
+
+  function addLabourToList(nameToAdd: string) {
+    const trimmed = nameToAdd.trim()
+    if (!trimmed) return
+    setTokenLabours((prev) =>
+      prev.includes(trimmed) ? prev : [...prev, trimmed]
+    )
+    setLabourNameInput("")
   }
 
   async function handleAdd(event: React.FormEvent<HTMLFormElement>) {
@@ -264,6 +300,8 @@ export function ManufacturingManager() {
             brickType: typeInput.trim(),
             quantity: qty,
             ratePerBrick: rate,
+            cementBagsUsed: Number(cementBagsInput || 0),
+            labours: tokenLabours,
             notes: notesInput.trim() || null,
           }
         : activeTab === "delivery"
@@ -561,10 +599,10 @@ export function ManufacturingManager() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Date</TableHead>
+                      <TableHead>Date &amp; Shift</TableHead>
                       <TableHead>Brick Type</TableHead>
-                      <TableHead>Shift</TableHead>
-                      <TableHead>Qty</TableHead>
+                      <TableHead>Qty &amp; Cement</TableHead>
+                      <TableHead>Labours</TableHead>
                       <TableHead>Total</TableHead>
                       <TableHead className="text-right">Action</TableHead>
                     </TableRow>
@@ -572,12 +610,22 @@ export function ManufacturingManager() {
                   <TableBody>
                     {tokens.map((row) => (
                       <TableRow key={row.id}>
-                        <TableCell className="whitespace-nowrap">{row.workDate}</TableCell>
-                        <TableCell className="font-medium">{row.brickType}</TableCell>
-                        <TableCell>
-                          <Badge variant="outline">{row.shift}</Badge>
+                        <TableCell className="whitespace-nowrap">
+                          <div>{row.workDate}</div>
+                          <Badge variant="outline" className="mt-1">
+                            {row.shift}
+                          </Badge>
                         </TableCell>
-                        <TableCell className="font-mono">{row.quantity.toLocaleString()}</TableCell>
+                        <TableCell className="font-medium">{row.brickType}</TableCell>
+                        <TableCell className="font-mono text-xs">
+                          <div>{row.quantity.toLocaleString()} pcs</div>
+                          <div className="text-muted-foreground">
+                            {row.cementBagsUsed} bags
+                          </div>
+                        </TableCell>
+                        <TableCell className="max-w-44 text-xs text-muted-foreground">
+                          {row.labours || "—"}
+                        </TableCell>
                         <TableCell className="font-mono">{formatMoney(row.totalAmount)}</TableCell>
                         <TableCell className="text-right">
                           <Button
@@ -747,7 +795,7 @@ export function ManufacturingManager() {
       </Tabs>
 
       <Dialog open={isAddOpen} onOpenChange={(open) => !isSubmitting && setIsAddOpen(open)}>
-        <DialogContent>
+        <DialogContent className="max-h-[90svh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {activeTab === "token"
@@ -777,12 +825,26 @@ export function ManufacturingManager() {
               {activeTab === "token" && (
                 <Field>
                   <FieldLabel htmlFor="mfg-shift">Shift</FieldLabel>
-                  <Input
-                    id="mfg-shift"
+                  <Select
+                    items={SHIFT_ITEMS}
                     value={shiftInput}
-                    onChange={(e) => setShiftInput(e.target.value)}
-                    placeholder="Day / Night"
-                  />
+                    onValueChange={(v) => {
+                      if (v) setShiftInput(v)
+                    }}
+                  >
+                    <SelectTrigger id="mfg-shift" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {SHIFT_ITEMS.map((item) => (
+                          <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 </Field>
               )}
 
@@ -858,7 +920,7 @@ export function ManufacturingManager() {
                   <Input
                     id="mfg-qty"
                     type="number"
-                    min="0.5"
+                    min={activeTab === "labour_work" ? "0.5" : "1"}
                     step={activeTab === "labour_work" ? "0.5" : "1"}
                     value={qtyOrDaysInput}
                     onChange={(e) => setQtyOrDaysInput(e.target.value)}
@@ -881,6 +943,98 @@ export function ManufacturingManager() {
                   />
                 </Field>
               </div>
+
+              {activeTab === "token" && (
+                <>
+                  <Field>
+                    <FieldLabel htmlFor="mfg-cement-bags">
+                      Cement Bags Used
+                    </FieldLabel>
+                    <Input
+                      id="mfg-cement-bags"
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={cementBagsInput}
+                      onChange={(e) => setCementBagsInput(e.target.value)}
+                    />
+                  </Field>
+
+                  <Field>
+                    <FieldLabel htmlFor="mfg-labour-input">
+                      Labours
+                    </FieldLabel>
+                    <div className="flex gap-2">
+                      {labourProfiles.length > 0 && (
+                        <Select
+                          items={[
+                            { value: null, label: "Pick labour" },
+                            ...labourProfiles,
+                          ]}
+                          value={null}
+                          onValueChange={(val) => {
+                            if (val) addLabourToList(val)
+                          }}
+                        >
+                          <SelectTrigger className="w-40 shrink-0">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {labourProfiles.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                  {item.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                      <Input
+                        id="mfg-labour-input"
+                        value={labourNameInput}
+                        onChange={(e) => setLabourNameInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault()
+                            addLabourToList(labourNameInput)
+                          }
+                        }}
+                        placeholder="Add labour name"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label="Add labour"
+                        onClick={() => addLabourToList(labourNameInput)}
+                      >
+                        <PlusIcon />
+                      </Button>
+                    </div>
+                    {tokenLabours.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {tokenLabours.map((name) => (
+                          <Badge key={name} variant="secondary">
+                            <span>{name}</span>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${name}`}
+                              onClick={() =>
+                                setTokenLabours((prev) =>
+                                  prev.filter((n) => n !== name)
+                                )
+                              }
+                            >
+                              <XIcon className="size-3" />
+                            </button>
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </Field>
+                </>
+              )}
 
               <Field>
                 <FieldLabel htmlFor="mfg-notes">Notes (optional)</FieldLabel>
