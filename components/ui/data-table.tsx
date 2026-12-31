@@ -186,17 +186,27 @@ export function DataTable<T>({
   const [thermalCopied, setThermalCopied] = React.useState(false)
   const [viewingRow, setViewingRow] = React.useState<T | null>(null)
 
+  const getFilterCategoryRef = React.useRef(getFilterCategory)
+  getFilterCategoryRef.current = getFilterCategory
+  const getLabourValuesRef = React.useRef(getLabourValues)
+  getLabourValuesRef.current = getLabourValues
+  const getDateValueRef = React.useRef(getDateValue)
+  getDateValueRef.current = getDateValue
+  const getRowIdRef = React.useRef(getRowId)
+  getRowIdRef.current = getRowId
+
   const filteredData = React.useMemo(() => {
     return data.filter((row) => {
       if (
         categoryFilter !== "all" &&
-        getFilterCategory &&
-        getFilterCategory(row) !== categoryFilter
+        getFilterCategoryRef.current &&
+        getFilterCategoryRef.current(row) !== categoryFilter
       ) {
         return false
       }
-      if (labourFilter !== "all" && getLabourValues) {
-        const names = getLabourValues(row)
+      if (labourFilter !== "all" && getLabourValuesRef.current) {
+        const names = getLabourValuesRef
+          .current(row)
           .split(",")
           .map((s) => s.trim().toLowerCase())
           .filter(Boolean)
@@ -204,29 +214,25 @@ export function DataTable<T>({
           return false
         }
       }
-      if ((dateFrom || dateTo) && getDateValue) {
-        const rowDate = getDateValue(row).slice(0, 10)
+      if ((dateFrom || dateTo) && getDateValueRef.current) {
+        const rowDate = getDateValueRef.current(row).slice(0, 10)
         if (dateFrom && rowDate < dateFrom) return false
         if (dateTo && rowDate > dateTo) return false
       }
       return true
     })
-  }, [
-    data,
-    categoryFilter,
-    getFilterCategory,
-    labourFilter,
-    getLabourValues,
-    dateFrom,
-    dateTo,
-    getDateValue,
-  ])
+  }, [data, categoryFilter, labourFilter, dateFrom, dateTo])
 
   const onFilteredDataChangeRef = React.useRef(onFilteredDataChange)
   onFilteredDataChangeRef.current = onFilteredDataChange
+  const lastFilteredSignatureRef = React.useRef<string | null>(null)
 
   React.useEffect(() => {
-    onFilteredDataChangeRef.current?.(filteredData)
+    if (!onFilteredDataChangeRef.current) return
+    const signature = filteredData.map((r) => getRowIdRef.current(r)).join("|")
+    if (lastFilteredSignatureRef.current === signature) return
+    lastFilteredSignatureRef.current = signature
+    onFilteredDataChangeRef.current(filteredData)
   }, [filteredData])
 
   const sortedData = React.useMemo(() => {
