@@ -105,7 +105,8 @@ atl-desk/
   - **Projects:** `Project Name`, `Owner Name`, `Owner Number`, `Address`, `GMAP Location`, `Round Trip (km)`, `Status` (`Active`/`Completed`), **Site Commission / Day**, deduplicated **Brick Requirements** (Manufacturing brick types), and **Project PDF** export.
   - **Mason Bricklaying Tokens:** Submission & **Approve / Reject** workflow (`pending` → `approved` / `rejected`).
 - **Transport (`/transport`):** Manages `granite_factories`, `vehicles` (with `Average Mileage (km/L)`), and `transport_loads` for load-count **Granite Slurry Haulage**, auto-logged **Own-Project Brick Deliveries**, and **Raw Material Loads** (tons & bags) with settlement tracking.
-- **Profiles & Access (`/profiles`):** User profile management, 12-role RBAC assignment, role filter, and **Roles & Access Matrix (12)**.
+- **Profiles & Access (`/profiles`):** User profile management, 12-role RBAC assignment, role filter, **Roles & Access Matrix (12)**, and combined **UploadThing** (Super Admin-only custom upload/edit) + **DiceBear** profile avatars.
+- **Login Portal (`/login`):** Better Auth email/password Sign-In portal (`app/login/page.tsx`) with live session & Sign Out integration in the sidebar footer.
 - **Settings (`/settings`):** Configures **Labour Manufacturing (Per Brick)**, **Labour Day-Wage (Per Day)**, **Labour Delivery (Per Brick)**, and **Transport Driver Load Rates (Per Load)** (with selectable active vehicles).
 
 ## Getting Started
@@ -136,6 +137,7 @@ cp .env.example .env
 | `B2_BUCKET` | Target Backblaze B2 bucket name |
 | `B2_KEY_ID` | B2 application key ID |
 | `B2_APPLICATION_KEY` | B2 application key secret |
+| `UPLOADTHING_TOKEN` | UploadThing API token for Super Admin profile avatar uploads |
 
 ### 3. Database Setup
 

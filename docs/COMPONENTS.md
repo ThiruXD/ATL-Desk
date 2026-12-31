@@ -103,3 +103,8 @@ Used across **Overview**, **Manufacturing**, **Construction**, **Transport**, **
 - **Transport Manager (`components/transport/transport-manager.tsx`):** Removed manual `Own-Project Brick Delivery` entry (auto-logged from Manufacturing deliveries), removed Assigned Driver from Vehicles, and added `Average Mileage (km/L)` to Vehicles.
 - **Settings (`components/settings/brick-costs-manager.tsx`):** Selectable active vehicles in `Add Transport Driver Load Rate` and `Edit Transport Driver Load Rate`.
 - **Consistent Loading & Update States:** All DB-connected Add buttons disable during initial load, inline Approve/Reject/Settle actions guard against double-clicks, and Edit dialogs display **Update** / **Updating...**.
+
+- **Authentication & Avatars (`components/auth/login-form.tsx`, `components/profiles/profiles-manager.tsx`, `components/dashboard/app-shell.tsx`):**
+  - `LoginForm`: Sign-In only form with password visibility toggle and `suppressHydrationWarning` on inputs for browser-extension compatibility.
+  - `ProfilesManager` & `AppShell`: Renders `AvatarImage` via `resolveProfileAvatar()`; Super Admin (`admin`) gets UploadThing `Upload` and DiceBear style/randomize controls in Add/Edit Profile dialogs.
+- **Semantic Badges & Date Formatting:** `DD/MM/YYYY` date display across all tables/dialogs, `Day` (`warning`) / `Night` (`info`) shift badges, deterministic semantic role badges (`getRoleBadgeVariant()`), and `Slurry` (`info`) / `Bricks` (`success`) / `Raw Material` (`warning`) transport load badges.

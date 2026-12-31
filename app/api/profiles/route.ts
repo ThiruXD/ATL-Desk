@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 
 import { getDb } from "@/db"
 import { drivers, graniteFactories, user } from "@/db/schema"
+import { getAuth } from "@/lib/auth"
 import { getCached, invalidateCache } from "@/lib/db/cache"
 import { parsePagination } from "@/lib/db/pagination"
 import { type ProfileRecord, validateProfileInput } from "@/lib/profiles"
@@ -12,6 +13,7 @@ function serializeUserRow(row: {
   id: string
   name: string
   email: string
+  image: string | null
   phone: string | null
   role: string
   linkedEntityId: string | null
@@ -23,6 +25,7 @@ function serializeUserRow(row: {
     id: row.id,
     name: row.name,
     email: row.email,
+    image: row.image,
     phone: row.phone,
     role: isValidRole(row.role) ? row.role : "labour",
     linkedEntityId: row.linkedEntityId,
@@ -71,6 +74,7 @@ export async function GET(request: Request) {
           id: user.id,
           name: user.name,
           email: user.email,
+          image: user.image,
           phone: user.phone,
           role: user.role,
           linkedEntityId: user.linkedEntityId,
@@ -128,6 +132,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsed.error }, { status: 400 })
     }
 
+    if (parsed.data.image) {
+      const session = await getAuth().api.getSession({
+        headers: request.headers,
+      })
+      const sessionRole = (session?.user as { role?: string } | undefined)?.role
+      if (sessionRole !== "admin") {
+        return NextResponse.json(
+          { error: "Only Super Admin can upload or set profile avatars." },
+          { status: 403 }
+        )
+      }
+    }
+
     const db = getDb()
     const now = new Date()
 
@@ -137,6 +154,7 @@ export async function POST(request: Request) {
         id: crypto.randomUUID(),
         name: parsed.data.name,
         email: parsed.data.email,
+        image: parsed.data.image,
         phone: parsed.data.phone,
         role: parsed.data.role,
         linkedEntityId: parsed.data.linkedEntityId,
@@ -211,11 +229,35 @@ export async function PATCH(request: Request) {
     }
 
     const db = getDb()
+    const [existing] = await db
+      .select({ id: user.id, image: user.image })
+      .from(user)
+      .where(eq(user.id, id))
+      .limit(1)
+
+    if (!existing) {
+      return NextResponse.json({ error: "Profile not found." }, { status: 404 })
+    }
+
+    if (parsed.data.image !== existing.image) {
+      const session = await getAuth().api.getSession({
+        headers: request.headers,
+      })
+      const sessionRole = (session?.user as { role?: string } | undefined)?.role
+      if (sessionRole !== "admin") {
+        return NextResponse.json(
+          { error: "Only Super Admin can upload or edit profile avatars." },
+          { status: 403 }
+        )
+      }
+    }
+
     const [updated] = await db
       .update(user)
       .set({
         name: parsed.data.name,
         email: parsed.data.email,
+        image: parsed.data.image,
         phone: parsed.data.phone,
         role: parsed.data.role,
         linkedEntityId: parsed.data.linkedEntityId,

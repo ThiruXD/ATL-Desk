@@ -14,8 +14,9 @@ import {
 import { BrandLogo } from "@/components/brand-logo"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { signOut, useSession } from "@/lib/auth-client"
+import { resolveProfileAvatar } from "@/lib/avatar"
 import { isValidRole, ROLE_METADATA } from "@/lib/rbac"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -162,7 +163,7 @@ export function AppShell({
   const router = useRouter()
   const { data: session } = useSession()
   const sessionUser = session?.user as
-    | { name?: string; email?: string; role?: string }
+    | { name?: string; email?: string; role?: string; image?: string | null }
     | undefined
   const userName = sessionUser?.name?.trim() || "ATL Operator"
   const userRole = isValidRole(sessionUser?.role ?? null)
@@ -216,6 +217,13 @@ export function AppShell({
                     }
                   >
                     <Avatar>
+                      <AvatarImage
+                        src={resolveProfileAvatar(
+                          sessionUser?.image,
+                          sessionUser?.email || userName
+                        )}
+                        alt={userName}
+                      />
                       <AvatarFallback>{userInitials}</AvatarFallback>
                     </Avatar>
                     <div className="grid flex-1 text-left text-sm leading-tight">

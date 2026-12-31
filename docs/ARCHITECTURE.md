@@ -104,3 +104,14 @@ All table and report exports include overall totals (money, bricks, loads, total
 
 - **Brick Delivery → Transport Load Sync (`app/api/manufacturing/route.ts`):** Logging a Brick Delivery with a driver/vehicle (not `None`) automatically creates 1 `project_brick_delivery` load in `transport_loads` using `transport_driver_rates`.
 - **Day-Wage Labour Work (`app/api/manufacturing/route.ts`):** Logs a single token row per submission (`workerName` comma-separated, `daysWorked = 1`, `totalAmount = workers * ratePerDay`) linked to an active construction `project`.
+
+
+## Authentication, Avatars & Display Formatting
+
+- **Login Portal (`app/login/page.tsx`, `components/auth/login-form.tsx`):** Sign-In only Better Auth portal (`signIn.email`) for operator accounts created by admins; `AppShell` reads `useSession()` to display the user's name, role, avatar, and Sign Out action.
+- **Profile Avatars (`lib/avatar.ts`, `app/api/uploadthing/core.ts`, `app/api/profiles/route.ts`):**
+  - `resolveProfileAvatar()` returns the stored `user.image` URL (UploadThing or DiceBear) and falls back to deterministic DiceBear SVG URLs (`initials`, `thumbs`, `avataaars`, `bottts-neutral`).
+  - UploadThing (`profileAvatar` endpoint) and `/api/profiles` enforce `session.user.role === "admin"` before allowing custom avatar uploads or edits.
+- **Formatting Conventions (`lib/utils.ts`, `lib/exports/summary.ts`):**
+  - All UI tables, View Details dialogs, and Project PDF reports display dates in `DD/MM/YYYY` via `formatDisplayDate()` (thermal print slips retain `19 Dec 2026` / `19/12/2026`).
+  - All UI money values and CSV/XLSX summary totals use the `₹` rupee symbol with `en-IN` number grouping.

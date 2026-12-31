@@ -4,13 +4,23 @@ import * as React from "react"
 import {
   AlertCircleIcon,
   PlusIcon,
+  RefreshCwIcon,
   ShieldCheckIcon,
+  UploadIcon,
   UserCheckIcon,
   UsersIcon,
 } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { useSession } from "@/lib/auth-client"
+import {
+  DICEBEAR_STYLES,
+  type DiceBearStyle,
+  getDiceBearAvatarUrl,
+  resolveProfileAvatar,
+} from "@/lib/avatar"
+import { useUploadThing } from "@/lib/uploadthing"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -90,10 +100,16 @@ function getInitials(name: string) {
 }
 
 export function ProfilesManager() {
+  const { data: session } = useSession()
+  const isAdmin =
+    (session?.user as { role?: string } | undefined)?.role === "admin"
   const [profiles, setProfiles] = React.useState<ProfileRecord[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const [isUploadingAvatar, setIsUploadingAvatar] = React.useState(false)
   const submitLockRef = React.useRef(false)
+  const addFileInputRef = React.useRef<HTMLInputElement | null>(null)
+  const editFileInputRef = React.useRef<HTMLInputElement | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [setupRequired, setSetupRequired] = React.useState(false)
   const [roleFilter, setRoleFilter] = React.useState<string>("all")
@@ -102,6 +118,9 @@ export function ProfilesManager() {
   const [isAddOpen, setIsAddOpen] = React.useState(false)
   const [name, setName] = React.useState("")
   const [email, setEmail] = React.useState("")
+  const [image, setImage] = React.useState("")
+  const [diceBearStyle, setDiceBearStyle] =
+    React.useState<DiceBearStyle>("initials")
   const [phone, setPhone] = React.useState("")
   const [role, setRole] = React.useState<UserRole>("labour")
   const [linkedEntityId, setLinkedEntityId] = React.useState("")
@@ -112,10 +131,42 @@ export function ProfilesManager() {
     React.useState<ProfileRecord | null>(null)
   const [editName, setEditName] = React.useState("")
   const [editEmail, setEditEmail] = React.useState("")
+  const [editImage, setEditImage] = React.useState("")
+  const [editDiceBearStyle, setEditDiceBearStyle] =
+    React.useState<DiceBearStyle>("initials")
   const [editPhone, setEditPhone] = React.useState("")
   const [editRole, setEditRole] = React.useState<UserRole>("labour")
   const [editLinkedEntityId, setEditLinkedEntityId] = React.useState("")
   const [editIsActive, setEditIsActive] = React.useState(true)
+
+  const { startUpload } = useUploadThing("profileAvatar", {
+    onUploadError: (err) => {
+      setFormError(err.message || "Avatar upload failed.")
+      setIsUploadingAvatar(false)
+    },
+  })
+
+  async function handleAvatarFileSelect(
+    file: File | undefined,
+    target: "add" | "edit"
+  ) {
+    if (!file || !isAdmin) return
+    setFormError(null)
+    setIsUploadingAvatar(true)
+    try {
+      const res = await startUpload([file])
+      const uploadedUrl = res?.[0]?.ufsUrl ?? res?.[0]?.url
+      if (uploadedUrl) {
+        if (target === "add") {
+          setImage(uploadedUrl)
+        } else {
+          setEditImage(uploadedUrl)
+        }
+      }
+    } finally {
+      setIsUploadingAvatar(false)
+    }
+  }
 
   // Delete confirmation state
   const [deletingProfile, setDeletingProfile] =
@@ -184,6 +235,7 @@ export function ProfilesManager() {
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
+          image: image.trim() || null,
           phone: phone.trim() || null,
           role,
           linkedEntityId: linkedEntityId.trim() || null,
@@ -203,6 +255,7 @@ export function ProfilesManager() {
       setProfiles((prev) => [data.profile!, ...prev])
       setName("")
       setEmail("")
+      setImage("")
       setPhone("")
       setLinkedEntityId("")
       setIsAddOpen(false)
@@ -218,6 +271,7 @@ export function ProfilesManager() {
     setEditingProfile(profile)
     setEditName(profile.name)
     setEditEmail(profile.email)
+    setEditImage(profile.image ?? "")
     setEditPhone(profile.phone ?? "")
     setEditRole(profile.role)
     setEditLinkedEntityId(profile.linkedEntityId ?? "")
@@ -238,6 +292,7 @@ export function ProfilesManager() {
           id: editingProfile.id,
           name: editName.trim(),
           email: editEmail.trim(),
+          image: isAdmin ? editImage.trim() || null : editingProfile.image,
           phone: editPhone.trim() || null,
           role: editRole,
           linkedEntityId: editLinkedEntityId.trim() || null,
@@ -484,6 +539,13 @@ export function ProfilesManager() {
                       cell: (profile) => (
                         <div className="flex items-center gap-2.5">
                           <Avatar size="sm">
+                            <AvatarImage
+                              src={resolveProfileAvatar(
+                                profile.image,
+                                profile.email || profile.name
+                              )}
+                              alt={profile.name}
+                            />
                             <AvatarFallback>
                               {getInitials(profile.name)}
                             </AvatarFallback>
@@ -684,6 +746,106 @@ export function ProfilesManager() {
               </Field>
 
               <Field>
+                <FieldLabel>Profile Avatar (DiceBear / UploadThing)</FieldLabel>
+                <div className="flex flex-wrap items-center gap-3 rounded-md border p-2.5">
+                  <Avatar size="lg">
+                    <AvatarImage
+                      src={resolveProfileAvatar(
+                        image,
+                        email || name || "ATL",
+                        diceBearStyle
+                      )}
+                      alt={name || "Avatar preview"}
+                    />
+                    <AvatarFallback>
+                      {getInitials(name || "AT")}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                    <div className="w-32">
+                      <Select
+                        items={[...DICEBEAR_STYLES]}
+                        value={diceBearStyle}
+                        onValueChange={(v) => {
+                          if (!v) return
+                          const style = v as DiceBearStyle
+                          setDiceBearStyle(style)
+                          if (isAdmin) {
+                            setImage(
+                              getDiceBearAvatarUrl(
+                                email || name || "ATL",
+                                style
+                              )
+                            )
+                          }
+                        }}
+                      >
+                        <SelectTrigger size="sm" className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {DICEBEAR_STYLES.map((s) => (
+                              <SelectItem key={s.value} value={s.value}>
+                                {s.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    {isAdmin ? (
+                      <>
+                        <input
+                          ref={addFileInputRef}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            void handleAvatarFileSelect(
+                              e.target.files?.[0],
+                              "add"
+                            )
+                            e.target.value = ""
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isUploadingAvatar}
+                          onClick={() => addFileInputRef.current?.click()}
+                        >
+                          <UploadIcon data-icon="inline-start" />
+                          {isUploadingAvatar ? "Uploading..." : "Upload"}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setImage(
+                              getDiceBearAvatarUrl(
+                                `${email || name || "ATL"}-${Date.now()}`,
+                                diceBearStyle
+                              )
+                            )
+                          }
+                        >
+                          <RefreshCwIcon data-icon="inline-start" />
+                          DiceBear
+                        </Button>
+                      </>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        Only Super Admin can upload or edit avatars.
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </Field>
+
+              <Field>
                 <FieldLabel htmlFor="profile-role">RBAC Role</FieldLabel>
                 <Select
                   items={ROLE_SELECT_ITEMS}
@@ -775,6 +937,105 @@ export function ProfilesManager() {
                   onChange={(e) => setEditPhone(e.target.value)}
                 />
               </Field>
+              <Field>
+                <FieldLabel>Profile Avatar (DiceBear / UploadThing)</FieldLabel>
+                <div className="flex flex-wrap items-center gap-3 rounded-md border p-2.5">
+                  <Avatar size="lg">
+                    <AvatarImage
+                      src={resolveProfileAvatar(
+                        editImage,
+                        editEmail || editName || "ATL",
+                        editDiceBearStyle
+                      )}
+                      alt={editName || "Avatar preview"}
+                    />
+                    <AvatarFallback>
+                      {getInitials(editName || "AT")}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                    <div className="w-32">
+                      <Select
+                        items={[...DICEBEAR_STYLES]}
+                        value={editDiceBearStyle}
+                        disabled={!isAdmin}
+                        onValueChange={(v) => {
+                          if (!v || !isAdmin) return
+                          const style = v as DiceBearStyle
+                          setEditDiceBearStyle(style)
+                          setEditImage(
+                            getDiceBearAvatarUrl(
+                              editEmail || editName || "ATL",
+                              style
+                            )
+                          )
+                        }}
+                      >
+                        <SelectTrigger size="sm" className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {DICEBEAR_STYLES.map((s) => (
+                              <SelectItem key={s.value} value={s.value}>
+                                {s.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    {isAdmin ? (
+                      <>
+                        <input
+                          ref={editFileInputRef}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            void handleAvatarFileSelect(
+                              e.target.files?.[0],
+                              "edit"
+                            )
+                            e.target.value = ""
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isUploadingAvatar}
+                          onClick={() => editFileInputRef.current?.click()}
+                        >
+                          <UploadIcon data-icon="inline-start" />
+                          {isUploadingAvatar ? "Uploading..." : "Upload"}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setEditImage(
+                              getDiceBearAvatarUrl(
+                                `${editEmail || editName || "ATL"}-${Date.now()}`,
+                                editDiceBearStyle
+                              )
+                            )
+                          }
+                        >
+                          <RefreshCwIcon data-icon="inline-start" />
+                          DiceBear
+                        </Button>
+                      </>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        Only Super Admin can upload or edit avatars.
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </Field>
+
               <Field>
                 <FieldLabel htmlFor="edit-profile-role">RBAC Role</FieldLabel>
                 <Select

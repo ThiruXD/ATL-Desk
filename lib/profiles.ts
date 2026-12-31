@@ -4,6 +4,7 @@ export interface ProfileRecord {
   id: string
   name: string
   email: string
+  image: string | null
   phone: string | null
   role: UserRole
   linkedEntityId: string | null
@@ -15,6 +16,7 @@ export interface ProfileRecord {
 export interface ProfileInput {
   name: string
   email: string
+  image: string | null
   phone: string | null
   role: UserRole
   linkedEntityId: string | null
@@ -54,6 +56,11 @@ export function validateProfileInput(
     return { valid: false, error: "Selected RBAC role is invalid." }
   }
 
+  const image =
+    typeof record.image === "string" && record.image.trim()
+      ? record.image.trim()
+      : null
+
   const phone =
     typeof record.phone === "string" && record.phone.trim()
       ? record.phone.trim()
@@ -72,6 +79,7 @@ export function validateProfileInput(
     data: {
       name,
       email,
+      image,
       phone,
       role,
       linkedEntityId,
