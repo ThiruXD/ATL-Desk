@@ -118,9 +118,7 @@ function formatMoney(value: number) {
 
 const PROJECT_STATUS_ITEMS = [
   { value: "active", label: "Active" },
-  { value: "on_hold", label: "On Hold" },
   { value: "completed", label: "Completed" },
-  { value: "archived", label: "Archived" },
 ]
 
 export function ConstructionManager() {
@@ -129,6 +127,9 @@ export function ConstructionManager() {
   )
   const [projects, setProjects] = React.useState<ProjectRow[]>([])
   const [tokens, setTokens] = React.useState<MasonTokenRow[]>([])
+  const [brickTypes, setBrickTypes] = React.useState<
+    Array<{ value: string; label: string }>
+  >([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -142,7 +143,6 @@ export function ConstructionManager() {
   const [pGmap, setPGmap] = React.useState("")
   const [pStatus, setPStatus] = React.useState<ProjectRow["status"]>("active")
   const [pWagePerDay, setPWagePerDay] = React.useState("600")
-  const [pBricklayingRate, setPBricklayingRate] = React.useState("2.5")
   const [pBrickReqs, setPBrickReqs] = React.useState<
     Array<{ brickType: string; totalRequiredBricks: string; brickCost: string }>
   >([{ brickType: "", totalRequiredBricks: "", brickCost: "" }])
@@ -172,11 +172,18 @@ export function ConstructionManager() {
 
     async function load() {
       try {
-        const res = await fetch("/api/construction")
+        const [res, settingsRes] = await Promise.all([
+          fetch("/api/construction"),
+          fetch("/api/settings/brick-costs"),
+        ])
         const data = (await res.json()) as {
           projects?: ProjectRow[]
           tokens?: MasonTokenRow[]
           error?: string
+        }
+        const settingsData = (await settingsRes.json()) as {
+          manufacturing?: Array<{ brickType: string }>
+          delivery?: Array<{ brickType: string }>
         }
         if (cancelled) return
         if (!res.ok) {
@@ -185,6 +192,14 @@ export function ConstructionManager() {
         }
         setProjects(data.projects ?? [])
         setTokens(data.tokens ?? [])
+
+        const uniqueTypes = Array.from(
+          new Set([
+            ...(settingsData.manufacturing ?? []).map((b) => b.brickType),
+            ...(settingsData.delivery ?? []).map((b) => b.brickType),
+          ])
+        ).sort((a, b) => a.localeCompare(b))
+        setBrickTypes(uniqueTypes.map((t) => ({ value: t, label: t })))
       } catch {
         if (!cancelled) setError("Network error while loading construction data.")
       } finally {
@@ -230,7 +245,6 @@ export function ConstructionManager() {
           gmapLocation: pGmap.trim() || null,
           status: pStatus,
           labourWagePerDay: Number(pWagePerDay || 0),
-          bricklayingRatePerBrick: Number(pBricklayingRate || 0),
           brickRequirements: pBrickReqs.map((r) => ({
             brickType: r.brickType.trim(),
             totalRequiredBricks: Number(r.totalRequiredBricks || 0),
@@ -512,7 +526,7 @@ export function ConstructionManager() {
                     <TableRow>
                       <TableHead>Project &amp; Owner</TableHead>
                       <TableHead>Brick Requirements</TableHead>
-                      <TableHead>Project Rates</TableHead>
+                      <TableHead>Labour Wage / Day</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
@@ -556,10 +570,7 @@ export function ConstructionManager() {
                           )}
                         </TableCell>
                         <TableCell className="text-xs font-mono">
-                          <div>Wage: {formatMoney(p.labourWagePerDay)}/day</div>
-                          <div>
-                            Laying: {formatMoney(p.bricklayingRatePerBrick)}/brick
-                          </div>
+                          {formatMoney(p.labourWagePerDay)} / day
                         </TableCell>
                         <TableCell>
                           <Badge
@@ -751,7 +762,7 @@ export function ConstructionManager() {
             <DialogTitle>New Construction Project</DialogTitle>
             <DialogDescription>
               Configure site details, brick requirements, and project-specific
-              labour &amp; bricklaying rates.
+              labour wage rate.
             </DialogDescription>
           </DialogHeader>
 
@@ -830,34 +841,19 @@ export function ConstructionManager() {
                   </Select>
                 </Field>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="cp-wage">
-                    Labour Wage / Day (Site Commission)
-                  </FieldLabel>
-                  <Input
-                    id="cp-wage"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={pWagePerDay}
-                    onChange={(e) => setPWagePerDay(e.target.value)}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="cp-lay-rate">
-                    Bricklaying Rate / Brick
-                  </FieldLabel>
-                  <Input
-                    id="cp-lay-rate"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={pBricklayingRate}
-                    onChange={(e) => setPBricklayingRate(e.target.value)}
-                  />
-                </Field>
-              </div>
+              <Field>
+                <FieldLabel htmlFor="cp-wage">
+                  Labour Wage / Day (Site Commission)
+                </FieldLabel>
+                <Input
+                  id="cp-wage"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={pWagePerDay}
+                  onChange={(e) => setPWagePerDay(e.target.value)}
+                />
+              </Field>
 
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
@@ -882,18 +878,48 @@ export function ConstructionManager() {
                     key={idx}
                     className="grid grid-cols-[1fr_1fr_auto] gap-2 rounded-md border p-2 sm:grid-cols-[1fr_90px_90px_auto] sm:border-0 sm:p-0"
                   >
-                    <Input
-                      placeholder="Brick type"
-                      className="col-span-3 sm:col-span-1"
-                      value={row.brickType}
-                      onChange={(e) =>
-                        setPBrickReqs((prev) =>
-                          prev.map((r, i) =>
-                            i === idx ? { ...r, brickType: e.target.value } : r
+                    {brickTypes.length > 0 ? (
+                      <Select
+                        items={[
+                          { value: null, label: "Brick type" },
+                          ...brickTypes,
+                        ]}
+                        value={row.brickType || null}
+                        onValueChange={(val) =>
+                          setPBrickReqs((prev) =>
+                            prev.map((r, i) =>
+                              i === idx ? { ...r, brickType: val ?? "" } : r
+                            )
                           )
-                        )
-                      }
-                    />
+                        }
+                      >
+                        <SelectTrigger className="col-span-3 w-full sm:col-span-1">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {brickTypes.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input
+                        placeholder="Brick type"
+                        className="col-span-3 sm:col-span-1"
+                        value={row.brickType}
+                        onChange={(e) =>
+                          setPBrickReqs((prev) =>
+                            prev.map((r, i) =>
+                              i === idx ? { ...r, brickType: e.target.value } : r
+                            )
+                          )
+                        }
+                      />
+                    )}
                     <Input
                       type="number"
                       min="1"
@@ -973,8 +999,8 @@ export function ConstructionManager() {
           <DialogHeader>
             <DialogTitle>Submit Mason Bricklaying Token</DialogTitle>
             <DialogDescription>
-              Selecting a project automatically applies its bricklaying rate per
-              brick.
+              Log mason bricklaying work; rate per brick is paid from brick
+              cost.
             </DialogDescription>
           </DialogHeader>
 
@@ -986,12 +1012,7 @@ export function ConstructionManager() {
                   items={projectSelectItems}
                   value={tProjectId || null}
                   onValueChange={(val) => {
-                    if (!val) return
-                    setTProjectId(val)
-                    const proj = projectMap.get(val)
-                    if (proj) {
-                      setTRate(String(proj.bricklayingRatePerBrick))
-                    }
+                    if (val) setTProjectId(val)
                   }}
                 >
                   <SelectTrigger id="mt-project" className="w-full">
