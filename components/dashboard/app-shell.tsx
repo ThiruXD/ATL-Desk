@@ -7,11 +7,13 @@ import {
   LogOutIcon,
   ShieldCheckIcon,
   UserIcon,
+  XIcon,
 } from "lucide-react"
 
 import { BrandLogo } from "@/components/brand-logo"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,6 +45,7 @@ import {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
 import { DASHBOARD_NAV_ITEMS } from "./nav-config"
@@ -51,6 +54,95 @@ interface AppShellProps {
   children: React.ReactNode
   title?: string
   isLoading?: boolean
+}
+
+function AppSidebarBrandHeader() {
+  const { isMobile, setOpenMobile } = useSidebar()
+
+  return (
+    <SidebarHeader>
+      <SidebarMenu>
+        <SidebarMenuItem className="flex items-center justify-between gap-2">
+          <SidebarMenuButton
+            size="lg"
+            className="flex-1"
+            render={
+              <Link
+                href="/"
+                onClick={() => {
+                  if (isMobile) setOpenMobile(false)
+                }}
+              />
+            }
+          >
+            <BrandLogo size={32} />
+            <div className="grid flex-1 text-left text-sm leading-tight">
+              <span className="truncate font-semibold">ATL Desk</span>
+              <span className="truncate text-xs text-muted-foreground">
+                ERP &amp; Field Ops
+              </span>
+            </div>
+          </SidebarMenuButton>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setOpenMobile(false)}
+            aria-label="Close sidebar"
+            className="shrink-0 text-muted-foreground hover:text-foreground md:hidden"
+          >
+            <XIcon className="size-4" />
+          </Button>
+        </SidebarMenuItem>
+      </SidebarMenu>
+    </SidebarHeader>
+  )
+}
+
+function AppSidebarNav({
+  pathname,
+  isLoading,
+}: {
+  pathname: string
+  isLoading: boolean
+}) {
+  const { isMobile, setOpenMobile } = useSidebar()
+
+  if (isLoading) {
+    return <SidebarNavSkeleton items={DASHBOARD_NAV_ITEMS.length} />
+  }
+
+  return (
+    <SidebarMenu>
+      {DASHBOARD_NAV_ITEMS.map((item) => {
+        const Icon = item.icon
+        const isActive =
+          item.href === "/"
+            ? pathname === "/"
+            : pathname.startsWith(item.href)
+
+        return (
+          <SidebarMenuItem key={item.title}>
+            <SidebarMenuButton
+              isActive={isActive}
+              tooltip={item.title}
+              render={
+                <Link
+                  href={item.href}
+                  onClick={() => {
+                    if (isMobile) setOpenMobile(false)
+                  }}
+                />
+              }
+            >
+              <Icon />
+              <span>{item.title}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        )
+      })}
+    </SidebarMenu>
+  )
 }
 
 /**
@@ -69,52 +161,13 @@ export function AppShell({
   return (
     <SidebarProvider>
       <Sidebar collapsible="icon">
-        <SidebarHeader>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton size="lg" render={<Link href="/" />}>
-                <BrandLogo size={32} />
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">ATL Desk</span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    ERP &amp; Field Ops
-                  </span>
-                </div>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarHeader>
+        <AppSidebarBrandHeader />
 
         <SidebarContent>
           <SidebarGroup>
             <SidebarGroupLabel>Workspace</SidebarGroupLabel>
             <SidebarGroupContent>
-              {isLoading ? (
-                <SidebarNavSkeleton items={DASHBOARD_NAV_ITEMS.length} />
-              ) : (
-                <SidebarMenu>
-                  {DASHBOARD_NAV_ITEMS.map((item) => {
-                    const Icon = item.icon
-                    const isActive =
-                      item.href === "/"
-                        ? pathname === "/"
-                        : pathname.startsWith(item.href)
-
-                    return (
-                      <SidebarMenuItem key={item.title}>
-                        <SidebarMenuButton
-                          isActive={isActive}
-                          tooltip={item.title}
-                          render={<Link href={item.href} />}
-                        >
-                          <Icon />
-                          <span>{item.title}</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    )
-                  })}
-                </SidebarMenu>
-              )}
+              <AppSidebarNav pathname={pathname} isLoading={isLoading} />
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
