@@ -21,7 +21,10 @@ ATL Desk uses **`shadcn/ui`** configured with the **`base-mira`** style (`@base-
 3. **Group items inside their group wrapper:**
    - `DropdownMenuItem` inside `DropdownMenuGroup`
    - `SelectItem` inside `SelectGroup` (with `items` prop on `Select` root)
-4. **Icons inside components:**
+   - `TabsTrigger` inside `TabsList`
+4. **Form layout:**
+   - Use `FieldGroup` + `Field` + `FieldLabel` + `FieldDescription` with `data-invalid` on `Field` and `aria-invalid` on the control.
+5. **Icons inside components:**
    - Use `data-icon="inline-start"` or `data-icon="inline-end"` for icons inside `Button`.
    - Do not add manual `size-4` / `w-4 h-4` classes to icons inside shadcn/Base UI components.
 
@@ -36,18 +39,24 @@ ATL Desk uses **`shadcn/ui`** configured with the **`base-mira`** style (`@base-
 | `Avatar`, `AvatarImage`, `AvatarFallback` | `components/ui/avatar.tsx` | `@base-ui/react/avatar` | `AvatarSkeleton` |
 | `Badge` | `components/ui/badge.tsx` | `@base-ui/react/use-render` + `merge-props` | `BadgeSkeleton` |
 | `Button` | `components/ui/button.tsx` | `@base-ui/react/button` | `ButtonSkeleton` |
+| `Dialog*` | `components/ui/dialog.tsx` | `@base-ui/react/dialog` | — |
 | `DropdownMenu*` | `components/ui/dropdown-menu.tsx` | `@base-ui/react/menu` | — |
+| `Field*` | `components/ui/field.tsx` | `@base-ui/react/field` | — |
 | `Input` | `components/ui/input.tsx` | `@base-ui/react/input` | `InputSkeleton` |
 | `Separator` | `components/ui/separator.tsx` | `@base-ui/react/separator` | — |
 | `Sheet*` | `components/ui/sheet.tsx` | `@base-ui/react/dialog` | — |
 | `Sidebar*` | `components/ui/sidebar.tsx` | `@base-ui/react/use-render` + `merge-props` | `SidebarMenuSkeleton`, `SidebarNavSkeleton` |
+| `Tabs*` | `components/ui/tabs.tsx` | `@base-ui/react/tabs` | — |
 | `Tooltip*` | `components/ui/tooltip.tsx` | `@base-ui/react/tooltip` | — |
 
-### Structural & Loading Components (`components/ui/`)
+### Structural & Feedback Components (`components/ui/`)
 
 | Component | File | Purpose | Skeleton Counterpart |
 | --- | --- | --- | --- |
+| `Alert`, `AlertTitle`, `AlertDescription` | `components/ui/alert.tsx` | Error & setup callouts | — |
 | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` | `components/ui/card.tsx` | Full card composition | `CardSkeleton` |
+| `Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription` | `components/ui/empty.tsx` | Empty state displays | — |
+| `Label` | `components/ui/label.tsx` | Accessible form labels | — |
 | `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell` | `components/ui/table.tsx` | Semantic data tables | `TableSkeleton` |
 | `Skeleton` | `components/ui/skeleton.tsx` | Base `motion-safe:animate-pulse` placeholder | — |
 | Skeleton Presets | `components/ui/skeleton-presets.tsx` | Composite loading skeletons | `DashboardOverviewSkeleton`, `MobileNavSkeleton` |
@@ -68,7 +77,7 @@ ATL Desk uses **`shadcn/ui`** configured with the **`base-mira`** style (`@base-
 
 ## Transitions & Motion System
 
-All transitions are designed to stay on the compositor (`opacity`, `transform`) or animate lightweight color/border tokens while respecting `prefers-reduced-motion`.
+All transitions stay on the compositor (`opacity`, `transform`) or animate lightweight color/border tokens while respecting `prefers-reduced-motion`.
 
 ### 1. Root View Transitions (`app/globals.css` & `components/theme-toggle.tsx`)
 
@@ -88,9 +97,8 @@ All transitions are designed to stay on the compositor (`opacity`, `transform`) 
 | `Input` (`components/ui/input.tsx`) | `transition-colors` on focus/validation states |
 | `Separator` (`components/ui/separator.tsx`) | `transition-colors duration-200` |
 | `Skeleton` (`components/ui/skeleton.tsx`) | `transition-opacity duration-200` + `motion-safe:animate-pulse` |
-| `Sheet` (`components/ui/sheet.tsx`) | Backdrop `transition-opacity duration-150` + drawer `data-starting-style` / `data-ending-style` slide & fade |
-| `DropdownMenu` (`components/ui/dropdown-menu.tsx`) | `data-open:animate-in` / `data-closed:animate-out` with fade, zoom, and directional slide |
-| `Tooltip` (`components/ui/tooltip.tsx`) | `data-open:animate-in` / `data-closed:animate-out` with fade, zoom, and directional slide |
+| `Sheet` / `Dialog` | Backdrop `transition-opacity` + panel `data-starting-style` / `data-ending-style` slide & fade |
+| `DropdownMenu` / `Tooltip` | `data-open:animate-in` / `data-closed:animate-out` with fade, zoom, and directional slide |
 | `Sidebar` (`components/ui/sidebar.tsx`) | `transition-[left,right,width]` (`200ms ease-linear`) for desktop collapse/expand |
 | `AppShell` (`components/dashboard/app-shell.tsx`) | Header `transition-colors`, `main` `motion-safe:animate-in motion-safe:fade-in-0`, mobile bottom-nav `transition-[color,transform] active:scale-95` |
 
@@ -114,36 +122,20 @@ Base `Skeleton` (`components/ui/skeleton.tsx`) uses `motion-safe:animate-pulse` 
 | `MobileNavSkeleton` | `items?: number` | Mobile bottom navigation bar |
 | `DashboardOverviewSkeleton` | — | 4 KPI `CardSkeleton`s + `TableSkeleton` |
 
-### Usage Examples
-
-1. **Route-level loading (`app/loading.tsx`):**
-   ```tsx
-   import { AppShell } from "@/components/dashboard/app-shell"
-   import { DashboardOverviewSkeleton } from "@/components/ui/skeleton-presets"
-
-   export default function DashboardLoading() {
-     return (
-       <AppShell title="Overview" isLoading>
-         <DashboardOverviewSkeleton />
-       </AppShell>
-     )
-   }
-   ```
-2. **Component-level loading:**
-   ```tsx
-   <CardSkeleton showFooter lines={3} />
-   <TableSkeleton columns={5} rows={8} />
-   ```
+Route-level loading states are wired in `app/loading.tsx` and `app/settings/loading.tsx` using `<AppShell isLoading><DashboardOverviewSkeleton /></AppShell>`.
 
 ---
 
-## Application Shell & Controls (`components/`)
+## Application Shell, Brand & Feature Components
 
 - **`AppShell` (`components/dashboard/app-shell.tsx`):**
-  - Desktop: Collapsible left `Sidebar` (`collapsible="icon"`) with `SidebarMenuButton` (`render={<Link />}`), footer `DropdownMenu` account switcher, and `SidebarRail`.
-  - Mobile: Fixed bottom navigation bar (`md:hidden`) for field users.
-  - Loading: Accepts `isLoading?: boolean` to render `SidebarNavSkeleton`, `AvatarSkeleton`, and `MobileNavSkeleton`.
+  - Desktop: Collapsible left `Sidebar` (`collapsible="icon"`) with `BrandLogo`, `SidebarMenuButton` (`render={<Link />}`), footer `DropdownMenu` account switcher, and `SidebarRail`.
+  - Mobile: Fixed bottom navigation bar (`md:hidden`) for field users, plus `useIsMobile` (`hooks/use-mobile.ts` via `useSyncExternalStore`).
+- **`BrandLogo` (`components/brand-logo.tsx`):**
+  - Renders `public/logos/atl-logo-light.png` in light mode and `public/logos/atl-logo-dark.png` in dark mode (`dark:hidden` / `dark:block`), plus `variant="mark"` (`atl-logo-mark.png`).
 - **`ThemeToggle` (`components/theme-toggle.tsx`):**
   - Composes `Tooltip` + `TooltipTrigger` (`render={<Button />}`) + `next-themes` + `document.startViewTransition()`.
+- **`BrickCostsManager` (`components/settings/brick-costs-manager.tsx`):**
+  - Manages **Labour Manufacturing (Per Brick)**, **Labour Day-Wage (Per Day)**, and **Labour Delivery (Per Brick)** rates via `/api/settings/brick-costs` with `Tabs`, `FieldGroup`/`Field`, `Dialog` editor, `Empty` states, `Alert` feedback, and `CardSkeleton`/`TableSkeleton` loading states.
 - **`PwaRegister` (`components/pwa-register.tsx`):**
-  - Registers `/sw.js` on mount for offline app-shell caching.
+  - Registers `/sw.js` in production and clears stale service workers/caches in development.

@@ -9,55 +9,82 @@
 - **UI:** `shadcn/ui` (`base-mira` + `@base-ui/react`) with Tailwind CSS v4
   - Desktop: Collapsible left sidebar (`components/dashboard/app-shell.tsx`)
   - Mobile: Fixed bottom navigation bar for field users
+  - Theme: Light/dark toggle with View Transitions API (`components/theme-toggle.tsx`, hotkey `D`)
 - **PWA:** Web App Manifest (`app/manifest.ts`) + Service Worker (`public/sw.js`) + Offline page (`app/offline/page.tsx`)
 - **Database & ORM:** Turso (`@libsql/client/web`) + Drizzle ORM (`db/index.ts`, `db/schema.ts`)
 - **Auth & RBAC:** Better Auth (`lib/auth.ts`, `lib/auth-client.ts`, `lib/rbac.ts`) using Drizzle SQLite adapter
-- **Storage & Backups:** Backblaze B2 via S3-compatible API (`aws4fetch` in `lib/storage/b2.ts`)
+- **Backups / Files:** Backblaze B2 via S3-compatible API (`aws4fetch` in `lib/storage/b2.ts`)
 - **Exports:** CSV (`lib/exports/csv.ts`), Excel `.xlsx` with `SUM` formulas (`lib/exports/xlsx.ts`), and Project PDF reports (`lib/exports/pdf.ts`)
 - **Hosting:** Cloudflare Workers via `@opennextjs/cloudflare` (`open-next.config.ts`, `wrangler.jsonc`)
 
-## Project Structure
+## Directory Structure
 
 ```text
 atl-desk/
 ├── app/
-│   ├── api/auth/[...all]/route.ts   # Better Auth catch-all handler
-│   ├── offline/page.tsx             # PWA offline fallback route
-│   ├── globals.css                  # Tailwind v4 & semantic theme tokens
-│   ├── layout.tsx                   # Root layout, TooltipProvider, PwaRegister
-│   ├── manifest.ts                  # Web App Manifest
-│   └── page.tsx                     # Dashboard overview
+│   ├── api/
+│   │   ├── auth/[...all]/route.ts          # Better Auth catch-all handler
+│   │   └── settings/brick-costs/route.ts   # Labour manufacturing, day-wage & delivery rates API
+│   ├── offline/page.tsx                    # PWA offline fallback route
+│   ├── settings/
+│   │   ├── loading.tsx                     # Settings route skeleton
+│   │   └── page.tsx                        # Settings page
+│   ├── globals.css                         # Theme tokens, semantic status colors, view transitions
+│   ├── layout.tsx                          # Root layout, TooltipProvider, PwaRegister
+│   ├── loading.tsx                         # Dashboard route skeleton
+│   ├── manifest.ts                         # Web App Manifest
+│   └── page.tsx                            # Dashboard overview
 ├── components/
 │   ├── dashboard/
-│   │   ├── app-shell.tsx            # Collapsible desktop sidebar + mobile bottom nav
-│   │   └── nav-config.ts            # Shared navigation items
-│   ├── ui/                          # shadcn/ui (Base UI) components
-│   ├── pwa-register.tsx             # Service worker registration
-│   └── theme-provider.tsx           # Light/dark theme provider
+│   │   ├── app-shell.tsx                   # Collapsible desktop sidebar + mobile bottom nav
+│   │   └── nav-config.ts                   # Shared navigation items
+│   ├── settings/
+│   │   └── brick-costs-manager.tsx         # Labour manufacturing, day-wage & delivery cost UI
+│   ├── ui/                                 # shadcn/ui (Base UI) components & skeleton-presets.tsx
+│   ├── brand-logo.tsx                      # Light/dark adaptive ATL Desk logo
+│   ├── pwa-register.tsx                    # Production SW registration & dev cache cleanup
+│   ├── theme-provider.tsx                  # Light/dark theme provider + D hotkey
+│   └── theme-toggle.tsx                    # Header theme toggle with View Transitions
 ├── db/
-│   ├── index.ts                     # Lazy Turso HTTP Drizzle client
-│   └── schema.ts                    # Auth, projects, field_entries, export_archives
+│   ├── index.ts                            # Lazy Turso HTTP Drizzle client
+│   └── schema.ts                           # Auth, projects, field_entries, archives & labour cost tables
 ├── docs/
-│   └── ARCHITECTURE.md              # Detailed architecture & data-flow notes
+│   ├── ARCHITECTURE.md                     # Database, API, PWA, RBAC & B2 architecture
+│   └── COMPONENTS.md                       # Base UI, transitions, semantic badges & skeletons
+├── hooks/
+│   └── use-mobile.ts                       # SSR-safe viewport breakpoint hook (useSyncExternalStore)
 ├── lib/
 │   ├── exports/
-│   │   ├── csv.ts                   # RFC-4180 CSV generator
-│   │   ├── pdf.ts                   # Project PDF generator (pdf-lib)
-│   │   └── xlsx.ts                  # Excel .xlsx generator with SUM formulas
+│   │   ├── csv.ts                          # RFC-4180 CSV generator
+│   │   ├── pdf.ts                          # Project PDF generator (pdf-lib)
+│   │   └── xlsx.ts                         # Excel .xlsx generator with SUM formulas
+│   ├── settings/
+│   │   └── brick-costs.ts                  # Shared types & validation for labour cost settings
 │   ├── storage/
-│   │   └── b2.ts                    # Backblaze B2 S3 upload/sign/delete client
-│   ├── auth-client.ts               # Better Auth React client
-│   ├── auth.ts                      # Better Auth server instance
-│   ├── rbac.ts                      # Role & permission helpers
-│   └── utils.ts                     # cn() class-merging utility
+│   │   └── b2.ts                           # Backblaze B2 S3 upload/sign/delete client
+│   ├── auth-client.ts                      # Better Auth React client
+│   ├── auth.ts                             # Better Auth server instance
+│   ├── rbac.ts                             # Role & permission helpers
+│   └── utils.ts                            # cn() class-merging utility
 ├── public/
-│   ├── icons/icon.svg               # App icon
-│   └── sw.js                        # Service worker (app shell + offline fallback)
-├── drizzle.config.ts                # Drizzle Kit configuration (Turso dialect)
-├── next.config.ts                   # OpenNext dev init & /sw.js headers
-├── open-next.config.ts              # OpenNext Cloudflare adapter config
-└── wrangler.jsonc                   # Cloudflare Workers deployment config
+│   ├── icons/                              # PWA icons (atlicon192x192.png, atlicon-512x512.png)
+│   ├── logos/                              # Light, dark & mark brand logos
+│   └── sw.js                               # Service worker (app shell + offline fallback)
+├── .env.example                            # Environment variable template
+├── drizzle.config.ts                       # Drizzle Kit configuration (Turso dialect)
+├── next.config.ts                          # OpenNext dev init & /sw.js headers
+├── open-next.config.ts                     # OpenNext Cloudflare adapter config
+└── wrangler.jsonc                          # Cloudflare Workers deployment config
 ```
+
+## Implemented Modules
+
+- **Overview (`/`):** Foundation KPI summary cards and module status table.
+- **Settings (`/settings`):** Configures labour rates persisted in Turso:
+  - **Labour Manufacturing (Per Brick):** `[Bricks Type, Cost per Brick]`
+  - **Labour Day-Wage (Per Day):** `[Labour Role, Cost per Day]`
+  - **Labour Delivery (Per Brick):** `[Bricks Type, Cost per Brick]`
+- **Offline Fallback (`/offline`):** PWA offline screen when network is unavailable.
 
 ## Getting Started
 
@@ -69,10 +96,10 @@ bun install
 
 ### 2. Configure Environment Variables
 
-Copy `.env.example` to `.env.local` and fill in your credentials:
+Copy `.env.example` to `.env` (or `.env.local`) and fill in your credentials:
 
 ```bash
-cp .env.example .env.local
+cp .env.example .env
 ```
 
 | Variable | Description |
@@ -88,17 +115,16 @@ cp .env.example .env.local
 | `B2_KEY_ID` | B2 application key ID |
 | `B2_APPLICATION_KEY` | B2 application key secret |
 
-### 3. Push Database Schema
+### 3. Database Setup
+
+For a fresh Turso database:
 
 ```bash
-bun run db:push
+bun --env-file=.env run db:push
 ```
 
-Optional Drizzle Studio inspection:
-
-```bash
-bun run db:studio
-```
+> [!WARNING]
+> If your Turso database already contains existing tables from earlier schemas, **do not** run `drizzle-kit push` blindly—it may propose dropping or renaming existing tables. Generate SQL migrations (`bun --env-file=.env run db:generate`) or apply additive `CREATE TABLE IF NOT EXISTS` statements instead.
 
 ### 4. Run Local Development
 
@@ -119,7 +145,8 @@ Open `http://localhost:3000`.
 | `bun run format` | Format codebase with Prettier |
 | `bun run db:generate` | Generate Drizzle SQL migrations |
 | `bun run db:migrate` | Apply Drizzle migrations to Turso |
-| `bun run db:push` | Push schema directly to Turso |
+| `bun run db:push` | Push schema directly to Turso (fresh DBs only) |
+| `bun run db:studio` | Open Drizzle Studio |
 | `bun run preview` | Build and preview locally on Cloudflare Workers (`workerd`) |
 | `bun run deploy` | Build and deploy to Cloudflare Workers |
 | `bun run cf-typegen` | Generate `cloudflare-env.d.ts` from `wrangler.jsonc` |
@@ -154,4 +181,7 @@ bunx --bun shadcn@latest add <component-name>
    bun run deploy
    ```
 
-See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for details on caching, RBAC permissions, database indexing, and the Backblaze B2 export-archive workflow, and [docs/COMPONENTS.md](./docs/COMPONENTS.md) for the Base UI (`base-mira`) component inventory, transitions, and skeleton presets.
+## Further Documentation
+
+- [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — Database schema, indexes, API contracts, RBAC, PWA caching, and Backblaze B2 export workflow.
+- [docs/COMPONENTS.md](./docs/COMPONENTS.md) — Base UI (`base-mira`) patterns, transitions, semantic status badges, and skeleton presets.

@@ -1,7 +1,13 @@
 const CACHE_NAME = "atl-desk-shell-v2"
 const OFFLINE_URL = "/offline"
 
-const PRECACHE_URLS = ["/", OFFLINE_URL, "/manifest.webmanifest", "/icons/icon.svg"]
+const PRECACHE_URLS = [
+  "/",
+  OFFLINE_URL,
+  "/manifest.webmanifest",
+  "/icons/atlicon192x192.png",
+  "/icons/atlicon-512x512.png",
+]
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
