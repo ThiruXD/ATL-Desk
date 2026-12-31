@@ -43,7 +43,7 @@ export function generateThermalPrintString(data: ThermalPrintData): string {
   let printStr = ""
 
   printStr += formatText(companyName, 1, 1, 2)
-  printStr += formatText("Business Management CRM", 0, 1, 0)
+  printStr += formatText("ATL Desk CRM/ERP", 0, 1, 0)
   printStr += createDivider()
 
   printStr += formatText(data.tokenId, 1, 1, 1)
