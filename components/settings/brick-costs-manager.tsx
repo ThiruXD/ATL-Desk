@@ -98,6 +98,14 @@ export function BrickCostsManager() {
   const [editLabel, setEditLabel] = React.useState("")
   const [editAmount, setEditAmount] = React.useState("")
 
+  // Delete confirmation dialog state
+  const [deletingItem, setDeletingItem] = React.useState<{
+    category: BrickCostCategory
+    id: string
+    label: string
+  } | null>(null)
+  const [isDeleting, setIsDeleting] = React.useState(false)
+
   React.useEffect(() => {
     let cancelled = false
 
@@ -296,10 +304,13 @@ export function BrickCostsManager() {
     }
   }
 
-  async function handleDelete(category: BrickCostCategory, id: string) {
+  async function confirmDelete() {
+    if (!deletingItem) return
+
+    setIsDeleting(true)
     try {
       const response = await fetch(
-        `/api/settings/brick-costs?id=${encodeURIComponent(id)}&category=${category}`,
+        `/api/settings/brick-costs?id=${encodeURIComponent(deletingItem.id)}&category=${deletingItem.category}`,
         { method: "DELETE" }
       )
       if (!response.ok) {
@@ -308,15 +319,21 @@ export function BrickCostsManager() {
         return
       }
 
-      if (category === "day_wage") {
-        setDayWages((prev) => prev.filter((item) => item.id !== id))
-      } else if (category === "manufacturing") {
-        setManufacturing((prev) => prev.filter((item) => item.id !== id))
+      if (deletingItem.category === "day_wage") {
+        setDayWages((prev) => prev.filter((item) => item.id !== deletingItem.id))
+      } else if (deletingItem.category === "manufacturing") {
+        setManufacturing((prev) =>
+          prev.filter((item) => item.id !== deletingItem.id)
+        )
       } else {
-        setDelivery((prev) => prev.filter((item) => item.id !== id))
+        setDelivery((prev) => prev.filter((item) => item.id !== deletingItem.id))
       }
+
+      setDeletingItem(null)
     } catch {
       setError("Failed to delete cost setting.")
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -418,7 +435,13 @@ export function BrickCostsManager() {
                     variant="ghost"
                     size="icon-sm"
                     aria-label={`Delete ${row.label}`}
-                    onClick={() => handleDelete(category, row.id)}
+                    onClick={() =>
+                      setDeletingItem({
+                        category,
+                        id: row.id,
+                        label: row.label,
+                      })
+                    }
                   >
                     <Trash2Icon />
                   </Button>
@@ -736,6 +759,48 @@ export function BrickCostsManager() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(deletingItem)}
+        onOpenChange={(open) => {
+          if (!open && !isDeleting) setDeletingItem(null)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete {deletingItem?.label}?</DialogTitle>
+            <DialogDescription>
+              This will permanently remove &ldquo;{deletingItem?.label}&rdquo;
+              from{" "}
+              {deletingItem?.category === "manufacturing"
+                ? "Labour Manufacturing"
+                : deletingItem?.category === "day_wage"
+                  ? "Labour Day-Wage"
+                  : "Labour Delivery"}{" "}
+              rates. This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isDeleting}
+              onClick={() => setDeletingItem(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isDeleting}
+              onClick={confirmDelete}
+            >
+              <Trash2Icon data-icon="inline-start" />
+              {isDeleting ? "Deleting..." : "Delete"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
