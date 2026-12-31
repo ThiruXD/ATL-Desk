@@ -1,0 +1,193 @@
+import { desc, eq } from "drizzle-orm"
+import { NextResponse } from "next/server"
+
+import { getDb } from "@/db"
+import {
+  manufacturingDeliveries,
+  manufacturingLabourWorks,
+  manufacturingTokens,
+} from "@/db/schema"
+import { getCached, invalidateCache } from "@/lib/db/cache"
+import { parsePagination } from "@/lib/db/pagination"
+
+const MFG_TTL_MS = 60 * 1000
+
+export async function GET(request: Request) {
+  try {
+    const { limit, offset } = parsePagination(request.url)
+    const cacheKey = `mfg:${limit}:${offset}`
+
+    const payload = await getCached(cacheKey, MFG_TTL_MS, async () => {
+      const db = getDb()
+      const [tokens, deliveries, labourWorks] = await Promise.all([
+        db
+          .select({
+            id: manufacturingTokens.id,
+            workDate: manufacturingTokens.workDate,
+            shift: manufacturingTokens.shift,
+            brickType: manufacturingTokens.brickType,
+            quantity: manufacturingTokens.quantity,
+            ratePerBrick: manufacturingTokens.ratePerBrick,
+            totalAmount: manufacturingTokens.totalAmount,
+            notes: manufacturingTokens.notes,
+          })
+          .from(manufacturingTokens)
+          .orderBy(desc(manufacturingTokens.workDate), desc(manufacturingTokens.createdAt))
+          .limit(limit)
+          .offset(offset),
+        db
+          .select({
+            id: manufacturingDeliveries.id,
+            deliveryDate: manufacturingDeliveries.deliveryDate,
+            destination: manufacturingDeliveries.destination,
+            brickType: manufacturingDeliveries.brickType,
+            quantity: manufacturingDeliveries.quantity,
+            ratePerBrick: manufacturingDeliveries.ratePerBrick,
+            totalAmount: manufacturingDeliveries.totalAmount,
+            notes: manufacturingDeliveries.notes,
+          })
+          .from(manufacturingDeliveries)
+          .orderBy(desc(manufacturingDeliveries.deliveryDate), desc(manufacturingDeliveries.createdAt))
+          .limit(limit)
+          .offset(offset),
+        db
+          .select({
+            id: manufacturingLabourWorks.id,
+            workDate: manufacturingLabourWorks.workDate,
+            workerName: manufacturingLabourWorks.workerName,
+            labourRole: manufacturingLabourWorks.labourRole,
+            daysWorked: manufacturingLabourWorks.daysWorked,
+            ratePerDay: manufacturingLabourWorks.ratePerDay,
+            totalAmount: manufacturingLabourWorks.totalAmount,
+            notes: manufacturingLabourWorks.notes,
+          })
+          .from(manufacturingLabourWorks)
+          .orderBy(desc(manufacturingLabourWorks.workDate), desc(manufacturingLabourWorks.createdAt))
+          .limit(limit)
+          .offset(offset),
+      ])
+
+      return { tokens, deliveries, labourWorks, pagination: { limit, offset } }
+    })
+
+    return NextResponse.json(payload, {
+      headers: {
+        "Cache-Control": "private, max-age=15, stale-while-revalidate=30",
+      },
+    })
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to load manufacturing data."
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json()) as Record<string, unknown>
+    const kind = body?.kind
+    const db = getDb()
+    const id = crypto.randomUUID()
+    const now = new Date()
+
+    if (kind === "token") {
+      const workDate = String(body.workDate ?? "").trim()
+      const shift = String(body.shift ?? "Day").trim() || "Day"
+      const brickType = String(body.brickType ?? "").trim()
+      const quantity = Number(body.quantity)
+      const ratePerBrick = Number(body.ratePerBrick)
+      const notes = body.notes ? String(body.notes).trim() : null
+
+      if (!workDate || !brickType || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(ratePerBrick) || ratePerBrick < 0) {
+        return NextResponse.json({ error: "Valid date, brick type, quantity, and rate are required." }, { status: 400 })
+      }
+
+      const totalAmount = Math.round(quantity * ratePerBrick * 100) / 100
+      const [created] = await db
+        .insert(manufacturingTokens)
+        .values({ id, workDate, shift, brickType, quantity, ratePerBrick, totalAmount, notes, createdAt: now })
+        .returning()
+
+      invalidateCache("mfg:")
+      return NextResponse.json({ item: created }, { status: 201 })
+    }
+
+    if (kind === "delivery") {
+      const deliveryDate = String(body.deliveryDate ?? "").trim()
+      const destination = String(body.destination ?? "").trim()
+      const brickType = String(body.brickType ?? "").trim()
+      const quantity = Number(body.quantity)
+      const ratePerBrick = Number(body.ratePerBrick)
+      const notes = body.notes ? String(body.notes).trim() : null
+
+      if (!deliveryDate || !destination || !brickType || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(ratePerBrick) || ratePerBrick < 0) {
+        return NextResponse.json({ error: "Valid date, destination, brick type, quantity, and rate are required." }, { status: 400 })
+      }
+
+      const totalAmount = Math.round(quantity * ratePerBrick * 100) / 100
+      const [created] = await db
+        .insert(manufacturingDeliveries)
+        .values({ id, deliveryDate, destination, brickType, quantity, ratePerBrick, totalAmount, notes, createdAt: now })
+        .returning()
+
+      invalidateCache("mfg:")
+      return NextResponse.json({ item: created }, { status: 201 })
+    }
+
+    if (kind === "labour_work") {
+      const workDate = String(body.workDate ?? "").trim()
+      const workerName = String(body.workerName ?? "").trim()
+      const labourRole = String(body.labourRole ?? "").trim()
+      const daysWorked = Number(body.daysWorked ?? 1)
+      const ratePerDay = Number(body.ratePerDay)
+      const notes = body.notes ? String(body.notes).trim() : null
+
+      if (!workDate || !workerName || !labourRole || !Number.isFinite(daysWorked) || daysWorked <= 0 || !Number.isFinite(ratePerDay) || ratePerDay < 0) {
+        return NextResponse.json({ error: "Valid date, worker name, role, days, and rate per day are required." }, { status: 400 })
+      }
+
+      const totalAmount = Math.round(daysWorked * ratePerDay * 100) / 100
+      const [created] = await db
+        .insert(manufacturingLabourWorks)
+        .values({ id, workDate, workerName, labourRole, daysWorked, ratePerDay, totalAmount, notes, createdAt: now })
+        .returning()
+
+      invalidateCache("mfg:")
+      return NextResponse.json({ item: created }, { status: 201 })
+    }
+
+    return NextResponse.json({ error: "Invalid manufacturing kind." }, { status: 400 })
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to save manufacturing record."
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url)
+    const id = searchParams.get("id")
+    const kind = searchParams.get("kind")
+
+    if (!id || (kind !== "token" && kind !== "delivery" && kind !== "labour_work")) {
+      return NextResponse.json({ error: "Valid id and kind are required." }, { status: 400 })
+    }
+
+    const db = getDb()
+    if (kind === "token") {
+      await db.delete(manufacturingTokens).where(eq(manufacturingTokens.id, id))
+    } else if (kind === "delivery") {
+      await db.delete(manufacturingDeliveries).where(eq(manufacturingDeliveries.id, id))
+    } else {
+      await db.delete(manufacturingLabourWorks).where(eq(manufacturingLabourWorks.id, id))
+    }
+
+    invalidateCache("mfg:")
+    return NextResponse.json({ deleted: true, id })
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to delete manufacturing record."
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
+}

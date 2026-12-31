@@ -6,11 +6,13 @@ import {
   brickDeliveryCosts,
   brickManufacturingCosts,
   labourDayWages,
+  transportDriverRates,
 } from "@/db/schema"
 import { getCached, invalidateCache } from "@/lib/db/cache"
 import {
   type BrickCostRecord,
   type LabourDayWageRecord,
+  type TransportDriverRateRecord,
   validateCostSettingInput,
 } from "@/lib/settings/brick-costs"
 
@@ -46,50 +48,78 @@ function serializeWageRow(row: {
   }
 }
 
+function serializeTransportRateRow(row: {
+  id: string
+  vehicleType: string
+  costPerLoad: number
+  isActive: boolean
+  updatedAt: Date
+}): TransportDriverRateRecord {
+  return {
+    id: row.id,
+    vehicleType: row.vehicleType,
+    costPerLoad: row.costPerLoad,
+    isActive: row.isActive,
+    updatedAt: row.updatedAt.toISOString(),
+  }
+}
+
 const SETTINGS_CACHE_KEY = "settings:brick-costs"
-const SETTINGS_TTL_MS = 5 * 60 * 1000 // 5 minutes
+const SETTINGS_TTL_MS = 5 * 60 * 1000
 
 export async function GET() {
   try {
     const payload = await getCached(SETTINGS_CACHE_KEY, SETTINGS_TTL_MS, async () => {
       const db = getDb()
-      const [manufacturing, delivery, dayWages] = await Promise.all([
-        db
-          .select({
-            id: brickManufacturingCosts.id,
-            brickType: brickManufacturingCosts.brickType,
-            costPerBrick: brickManufacturingCosts.costPerBrick,
-            isActive: brickManufacturingCosts.isActive,
-            updatedAt: brickManufacturingCosts.updatedAt,
-          })
-          .from(brickManufacturingCosts)
-          .orderBy(asc(brickManufacturingCosts.brickType)),
-        db
-          .select({
-            id: brickDeliveryCosts.id,
-            brickType: brickDeliveryCosts.brickType,
-            costPerBrick: brickDeliveryCosts.costPerBrick,
-            isActive: brickDeliveryCosts.isActive,
-            updatedAt: brickDeliveryCosts.updatedAt,
-          })
-          .from(brickDeliveryCosts)
-          .orderBy(asc(brickDeliveryCosts.brickType)),
-        db
-          .select({
-            id: labourDayWages.id,
-            labourRole: labourDayWages.labourRole,
-            costPerDay: labourDayWages.costPerDay,
-            isActive: labourDayWages.isActive,
-            updatedAt: labourDayWages.updatedAt,
-          })
-          .from(labourDayWages)
-          .orderBy(asc(labourDayWages.labourRole)),
-      ])
+      const [manufacturing, delivery, dayWages, transportRates] =
+        await Promise.all([
+          db
+            .select({
+              id: brickManufacturingCosts.id,
+              brickType: brickManufacturingCosts.brickType,
+              costPerBrick: brickManufacturingCosts.costPerBrick,
+              isActive: brickManufacturingCosts.isActive,
+              updatedAt: brickManufacturingCosts.updatedAt,
+            })
+            .from(brickManufacturingCosts)
+            .orderBy(asc(brickManufacturingCosts.brickType)),
+          db
+            .select({
+              id: brickDeliveryCosts.id,
+              brickType: brickDeliveryCosts.brickType,
+              costPerBrick: brickDeliveryCosts.costPerBrick,
+              isActive: brickDeliveryCosts.isActive,
+              updatedAt: brickDeliveryCosts.updatedAt,
+            })
+            .from(brickDeliveryCosts)
+            .orderBy(asc(brickDeliveryCosts.brickType)),
+          db
+            .select({
+              id: labourDayWages.id,
+              labourRole: labourDayWages.labourRole,
+              costPerDay: labourDayWages.costPerDay,
+              isActive: labourDayWages.isActive,
+              updatedAt: labourDayWages.updatedAt,
+            })
+            .from(labourDayWages)
+            .orderBy(asc(labourDayWages.labourRole)),
+          db
+            .select({
+              id: transportDriverRates.id,
+              vehicleType: transportDriverRates.vehicleType,
+              costPerLoad: transportDriverRates.costPerLoad,
+              isActive: transportDriverRates.isActive,
+              updatedAt: transportDriverRates.updatedAt,
+            })
+            .from(transportDriverRates)
+            .orderBy(asc(transportDriverRates.vehicleType)),
+        ])
 
       return {
         manufacturing: manufacturing.map(serializeBrickRow),
         delivery: delivery.map(serializeBrickRow),
         dayWages: dayWages.map(serializeWageRow),
+        transportRates: transportRates.map(serializeTransportRateRow),
       }
     })
 
@@ -112,6 +142,7 @@ export async function GET() {
         manufacturing: [],
         delivery: [],
         dayWages: [],
+        transportRates: [],
       },
       { status: setupRequired ? 503 : 500 }
     )
@@ -146,6 +177,26 @@ export async function POST(request: Request) {
       invalidateCache("settings:")
       return NextResponse.json(
         { item: serializeWageRow(created) },
+        { status: 201 }
+      )
+    }
+
+    if (parsed.data.category === "transport_rate") {
+      const [created] = await db
+        .insert(transportDriverRates)
+        .values({
+          id,
+          vehicleType: parsed.data.label,
+          costPerLoad: parsed.data.amount,
+          isActive: parsed.data.isActive ?? true,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning()
+
+      invalidateCache("settings:")
+      return NextResponse.json(
+        { item: serializeTransportRateRow(created) },
         { status: 201 }
       )
     }
@@ -225,6 +276,26 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ item: serializeWageRow(updated) })
     }
 
+    if (parsed.data.category === "transport_rate") {
+      const [updated] = await db
+        .update(transportDriverRates)
+        .set({
+          vehicleType: parsed.data.label,
+          costPerLoad: parsed.data.amount,
+          isActive: parsed.data.isActive ?? true,
+          updatedAt: new Date(),
+        })
+        .where(eq(transportDriverRates.id, id))
+        .returning()
+
+      if (!updated) {
+        return NextResponse.json({ error: "Entry not found." }, { status: 404 })
+      }
+
+      invalidateCache("settings:")
+      return NextResponse.json({ item: serializeTransportRateRow(updated) })
+    }
+
     const table =
       parsed.data.category === "manufacturing"
         ? brickManufacturingCosts
@@ -272,7 +343,8 @@ export async function DELETE(request: Request) {
       !id ||
       (category !== "manufacturing" &&
         category !== "delivery" &&
-        category !== "day_wage")
+        category !== "day_wage" &&
+        category !== "transport_rate")
     ) {
       return NextResponse.json(
         { error: "Valid id and category query parameters are required." },
@@ -283,6 +355,10 @@ export async function DELETE(request: Request) {
     const db = getDb()
     if (category === "day_wage") {
       await db.delete(labourDayWages).where(eq(labourDayWages.id, id))
+    } else if (category === "transport_rate") {
+      await db
+        .delete(transportDriverRates)
+        .where(eq(transportDriverRates.id, id))
     } else {
       const table =
         category === "manufacturing"

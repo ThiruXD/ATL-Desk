@@ -80,11 +80,11 @@ atl-desk/
 ## Implemented Modules
 
 - **Overview (`/`):** Foundation KPI summary cards and module status table.
+- **Manufacturing (`/manufacturing`):** Daily brick manufacturing tokens, brick deliveries, day-wage labour works, and CSV/XLSX exports.
+- **Construction (`/construction`):** Projects management (owner info, address, GMAP link, status, multi-brick requirements, project-specific labour wage/day & bricklaying rates), mason bricklaying tokens with approval workflow (`pending` → `approved` / `rejected`), and Project PDF exports.
+- **Transport (`/transport`):** `granite_factories`, `drivers`, `vehicles`, and `transport_loads` covering load-count granite slurry haulage (configurable driver rate/load in Settings), own-project brick deliveries, and raw material loads (tons & bags) with settlement tracking.
 - **Profiles & Access (`/profiles`):** User profile management, 12-role RBAC assignment (`admin`, `manufacture_admin`, `construction_admin`, `transport_admin`, `dealers_affiliates_admin`, `labour_manager`, `labour`, `mason`, `driver`, `dealer`, `affiliate`, `granite_factory`), role filter, and Roles & Access Matrix.
-- **Settings (`/settings`):** Configures labour rates persisted in Turso:
-  - **Labour Manufacturing (Per Brick):** `[Bricks Type, Cost per Brick]`
-  - **Labour Day-Wage (Per Day):** `[Labour Role, Cost per Day]`
-  - **Labour Delivery (Per Brick):** `[Bricks Type, Cost per Brick]`
+- **Settings (`/settings`):** Configures labour & transport rates persisted in Turso (`Labour Manufacturing`, `Labour Day-Wage`, `Labour Delivery`, and `Transport Driver Load Rates`).
 - **Offline Fallback (`/offline`):** PWA offline screen when network is unavailable.
 
 ## Getting Started

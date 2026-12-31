@@ -61,6 +61,7 @@ import type {
   BrickCostCategory,
   BrickCostRecord,
   LabourDayWageRecord,
+  TransportDriverRateRecord,
 } from "@/lib/settings/brick-costs"
 
 function formatCurrency(value: number) {
@@ -78,6 +79,9 @@ export function BrickCostsManager() {
   )
   const [delivery, setDelivery] = React.useState<BrickCostRecord[]>([])
   const [dayWages, setDayWages] = React.useState<LabourDayWageRecord[]>([])
+  const [transportRates, setTransportRates] = React.useState<
+    TransportDriverRateRecord[]
+  >([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -118,6 +122,7 @@ export function BrickCostsManager() {
           manufacturing?: BrickCostRecord[]
           delivery?: BrickCostRecord[]
           dayWages?: LabourDayWageRecord[]
+          transportRates?: TransportDriverRateRecord[]
           error?: string
           setupRequired?: boolean
         }
@@ -134,6 +139,7 @@ export function BrickCostsManager() {
         setManufacturing(data.manufacturing ?? [])
         setDelivery(data.delivery ?? [])
         setDayWages(data.dayWages ?? [])
+        setTransportRates(data.transportRates ?? [])
       } catch {
         if (!cancelled) {
           setError("Network error while loading cost settings.")
@@ -162,7 +168,9 @@ export function BrickCostsManager() {
       setFormError(
         activeTab === "day_wage"
           ? "Enter a labour role or type (e.g., Mason, Helper, Daily Labour)."
-          : "Enter a brick type (e.g., Red Clay, Fly Ash, Solid Block)."
+          : activeTab === "transport_rate"
+            ? "Enter a vehicle or load type (e.g., Tractor, Tipper, JCB)."
+            : "Enter a brick type (e.g., Red Clay, Fly Ash, Solid Block)."
       )
       return
     }
@@ -170,7 +178,9 @@ export function BrickCostsManager() {
       setFormError(
         activeTab === "day_wage"
           ? "Enter a valid non-negative cost per day."
-          : "Enter a valid non-negative cost per brick."
+          : activeTab === "transport_rate"
+            ? "Enter a valid non-negative cost per load."
+            : "Enter a valid non-negative cost per brick."
       )
       return
     }
@@ -187,7 +197,10 @@ export function BrickCostsManager() {
         }),
       })
       const data = (await response.json()) as {
-        item?: BrickCostRecord | LabourDayWageRecord
+        item?:
+          | BrickCostRecord
+          | LabourDayWageRecord
+          | TransportDriverRateRecord
         error?: string
       }
 
@@ -201,6 +214,13 @@ export function BrickCostsManager() {
         setDayWages((prev) =>
           [...prev, saved].sort((a, b) =>
             a.labourRole.localeCompare(b.labourRole)
+          )
+        )
+      } else if (activeTab === "transport_rate") {
+        const saved = data.item as TransportDriverRateRecord
+        setTransportRates((prev) =>
+          [...prev, saved].sort((a, b) =>
+            a.vehicleType.localeCompare(b.vehicleType)
           )
         )
       } else if (activeTab === "manufacturing") {
@@ -265,7 +285,10 @@ export function BrickCostsManager() {
         }),
       })
       const data = (await response.json()) as {
-        item?: BrickCostRecord | LabourDayWageRecord
+        item?:
+          | BrickCostRecord
+          | LabourDayWageRecord
+          | TransportDriverRateRecord
         error?: string
       }
 
@@ -280,6 +303,13 @@ export function BrickCostsManager() {
           prev
             .map((row) => (row.id === updated.id ? updated : row))
             .sort((a, b) => a.labourRole.localeCompare(b.labourRole))
+        )
+      } else if (editingItem.category === "transport_rate") {
+        const updated = data.item as TransportDriverRateRecord
+        setTransportRates((prev) =>
+          prev
+            .map((row) => (row.id === updated.id ? updated : row))
+            .sort((a, b) => a.vehicleType.localeCompare(b.vehicleType))
         )
       } else if (editingItem.category === "manufacturing") {
         const updated = data.item as BrickCostRecord
@@ -322,6 +352,10 @@ export function BrickCostsManager() {
 
       if (deletingItem.category === "day_wage") {
         setDayWages((prev) => prev.filter((item) => item.id !== deletingItem.id))
+      } else if (deletingItem.category === "transport_rate") {
+        setTransportRates((prev) =>
+          prev.filter((item) => item.id !== deletingItem.id)
+        )
       } else if (deletingItem.category === "manufacturing") {
         setManufacturing((prev) =>
           prev.filter((item) => item.id !== deletingItem.id)
@@ -382,12 +416,16 @@ export function BrickCostsManager() {
                 ? "No labour manufacturing costs configured"
                 : category === "delivery"
                   ? "No labour delivery costs configured"
-                  : "No labour day-wage rates configured"}
+                  : category === "transport_rate"
+                    ? "No transport load rates configured"
+                    : "No labour day-wage rates configured"}
             </EmptyTitle>
             <EmptyDescription>
               {category === "day_wage"
                 ? "Add a labour role and cost per day above to track daily wage expenses."
-                : "Add a brick type and cost per brick above to use it in project costing and exports."}
+                : category === "transport_rate"
+                  ? "Add a vehicle type (e.g. Tractor = 150) and cost per load."
+                  : "Add a brick type and cost per brick above to use it in project costing and exports."}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -399,10 +437,18 @@ export function BrickCostsManager() {
         <TableHeader>
           <TableRow>
             <TableHead>
-              {category === "day_wage" ? "Labour Role" : "Bricks Type"}
+              {category === "day_wage"
+                ? "Labour Role"
+                : category === "transport_rate"
+                  ? "Vehicle / Load Type"
+                  : "Bricks Type"}
             </TableHead>
             <TableHead>
-              {category === "day_wage" ? "Cost per Day" : "Cost per Brick"}
+              {category === "day_wage"
+                ? "Cost per Day"
+                : category === "transport_rate"
+                  ? "Cost per Load"
+                  : "Cost per Brick"}
             </TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="text-right">Actions</TableHead>
@@ -533,26 +579,33 @@ export function BrickCostsManager() {
         }}
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <TabsList className="grid h-auto w-full grid-cols-3 sm:inline-flex sm:h-8 sm:w-fit">
+          <TabsList className="grid h-auto w-full grid-cols-4 sm:inline-flex sm:h-8 sm:w-fit">
             <TabsTrigger value="manufacturing" className="min-w-0 px-2 py-1.5 sm:px-2.5">
               <FactoryIcon className="hidden sm:block" />
               <span className="truncate">
                 <span className="sm:hidden">Mfg.</span>
-                <span className="hidden sm:inline">Labour Manufacturing</span>
+                <span className="hidden sm:inline">Manufacturing</span>
               </span>
             </TabsTrigger>
             <TabsTrigger value="day_wage" className="min-w-0 px-2 py-1.5 sm:px-2.5">
               <CalendarClockIcon className="hidden sm:block" />
               <span className="truncate">
-                <span className="sm:hidden">Day-Wage</span>
-                <span className="hidden sm:inline">Labour Day-Wage</span>
+                <span className="sm:hidden">Wage</span>
+                <span className="hidden sm:inline">Day-Wage</span>
               </span>
             </TabsTrigger>
             <TabsTrigger value="delivery" className="min-w-0 px-2 py-1.5 sm:px-2.5">
               <TruckIcon className="hidden sm:block" />
               <span className="truncate">
-                <span className="sm:hidden">Delivery</span>
-                <span className="hidden sm:inline">Labour Delivery</span>
+                <span className="sm:hidden">Deliv.</span>
+                <span className="hidden sm:inline">Delivery</span>
+              </span>
+            </TabsTrigger>
+            <TabsTrigger value="transport_rate" className="min-w-0 px-2 py-1.5 sm:px-2.5">
+              <TruckIcon className="hidden sm:block" />
+              <span className="truncate">
+                <span className="sm:hidden">Load</span>
+                <span className="hidden sm:inline">Driver Load</span>
               </span>
             </TabsTrigger>
           </TabsList>
@@ -571,7 +624,9 @@ export function BrickCostsManager() {
               ? "Add Manufacturing Rate"
               : activeTab === "day_wage"
                 ? "Add Day-Wage Rate"
-                : "Add Delivery Rate"}
+                : activeTab === "transport_rate"
+                  ? "Add Driver Load Rate"
+                  : "Add Delivery Rate"}
           </Button>
         </div>
 
@@ -640,6 +695,29 @@ export function BrickCostsManager() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        <TabsContent value="transport_rate">
+          <Card>
+            <CardHeader>
+              <CardTitle>Transport Driver Load Rates (Per Load)</CardTitle>
+              <CardDescription>
+                Per-load driver payout rates (e.g. Tractor = 150) used for
+                granite slurry, brick deliveries, and raw material loads.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {renderCostTable(
+                "transport_rate",
+                transportRates.map((item) => ({
+                  id: item.id,
+                  label: item.vehicleType,
+                  amount: item.costPerLoad,
+                  isActive: item.isActive,
+                }))
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
 
       <Dialog
@@ -658,14 +736,18 @@ export function BrickCostsManager() {
                 ? "Add Labour Manufacturing Cost"
                 : activeTab === "day_wage"
                   ? "Add Labour Day-Wage Rate"
-                  : "Add Labour Delivery Cost"}
+                  : activeTab === "transport_rate"
+                    ? "Add Transport Driver Load Rate"
+                    : "Add Labour Delivery Cost"}
             </DialogTitle>
             <DialogDescription>
               {activeTab === "manufacturing"
                 ? "Configure per-brick labour manufacturing cost for a brick type."
                 : activeTab === "day_wage"
                   ? "Configure daily wage cost per day for a labour role."
-                  : "Configure per-brick labour delivery cost for a brick type."}
+                  : activeTab === "transport_rate"
+                    ? "Configure driver payout per load (e.g. Tractor = 150)."
+                    : "Configure per-brick labour delivery cost for a brick type."}
             </DialogDescription>
           </DialogHeader>
 
@@ -673,14 +755,20 @@ export function BrickCostsManager() {
             <FieldGroup>
               <Field data-invalid={Boolean(formError) || undefined}>
                 <FieldLabel htmlFor="cost-label-input">
-                  {activeTab === "day_wage" ? "Labour Role" : "Bricks Type"}
+                  {activeTab === "day_wage"
+                    ? "Labour Role"
+                    : activeTab === "transport_rate"
+                      ? "Vehicle / Load Type"
+                      : "Bricks Type"}
                 </FieldLabel>
                 <Input
                   id="cost-label-input"
                   placeholder={
                     activeTab === "day_wage"
                       ? "e.g. Kiln Operator, Mason, Helper"
-                      : "e.g. Red Clay Brick"
+                      : activeTab === "transport_rate"
+                        ? "e.g. Tractor, Tipper, JCB"
+                        : "e.g. Red Clay Brick"
                   }
                   value={labelInput}
                   aria-invalid={Boolean(formError) || undefined}
@@ -690,7 +778,11 @@ export function BrickCostsManager() {
 
               <Field data-invalid={Boolean(formError) || undefined}>
                 <FieldLabel htmlFor="cost-amount-input">
-                  {activeTab === "day_wage" ? "Cost per Day" : "Cost per Brick"}
+                  {activeTab === "day_wage"
+                    ? "Cost per Day"
+                    : activeTab === "transport_rate"
+                      ? "Cost per Load"
+                      : "Cost per Brick"}
                 </FieldLabel>
                 <Input
                   id="cost-amount-input"

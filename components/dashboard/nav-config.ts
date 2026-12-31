@@ -1,10 +1,10 @@
 import {
-  ClipboardListIcon,
-  FileSpreadsheetIcon,
-  FolderKanbanIcon,
+  FactoryIcon,
+  HammerIcon,
   LayoutDashboardIcon,
   SettingsIcon,
   ShieldCheckIcon,
+  TruckIcon,
   type LucideIcon,
 } from "lucide-react"
 
@@ -23,21 +23,21 @@ export const DASHBOARD_NAV_ITEMS: readonly NavItem[] = [
     mobileNav: true,
   },
   {
-    title: "Projects",
-    href: "/#projects",
-    icon: FolderKanbanIcon,
+    title: "Manufacturing",
+    href: "/manufacturing",
+    icon: FactoryIcon,
     mobileNav: true,
   },
   {
-    title: "Field Entries",
-    href: "/#entries",
-    icon: ClipboardListIcon,
+    title: "Construction",
+    href: "/construction",
+    icon: HammerIcon,
     mobileNav: true,
   },
   {
-    title: "Exports",
-    href: "/#exports",
-    icon: FileSpreadsheetIcon,
+    title: "Transport",
+    href: "/transport",
+    icon: TruckIcon,
     mobileNav: true,
   },
   {

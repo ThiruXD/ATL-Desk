@@ -1,4 +1,8 @@
-export type BrickCostCategory = "manufacturing" | "delivery" | "day_wage"
+export type BrickCostCategory =
+  | "manufacturing"
+  | "delivery"
+  | "day_wage"
+  | "transport_rate"
 
 export interface BrickCostRecord {
   id: string
@@ -12,6 +16,14 @@ export interface LabourDayWageRecord {
   id: string
   labourRole: string
   costPerDay: number
+  isActive: boolean
+  updatedAt: string
+}
+
+export interface TransportDriverRateRecord {
+  id: string
+  vehicleType: string
+  costPerLoad: number
   isActive: boolean
   updatedAt: string
 }
@@ -41,12 +53,13 @@ export function validateCostSettingInput(payload: unknown):
   if (
     category !== "manufacturing" &&
     category !== "delivery" &&
-    category !== "day_wage"
+    category !== "day_wage" &&
+    category !== "transport_rate"
   ) {
     return {
       valid: false,
       error:
-        "Category must be 'manufacturing', 'delivery', or 'day_wage'.",
+        "Category must be 'manufacturing', 'delivery', 'day_wage', or 'transport_rate'.",
     }
   }
 
@@ -57,7 +70,9 @@ export function validateCostSettingInput(payload: unknown):
         ? record.brickType.trim()
         : typeof record.labourRole === "string"
           ? record.labourRole.trim()
-          : ""
+          : typeof record.vehicleType === "string"
+            ? record.vehicleType.trim()
+            : ""
 
   if (!rawLabel) {
     return {
@@ -65,11 +80,17 @@ export function validateCostSettingInput(payload: unknown):
       error:
         category === "day_wage"
           ? "Labour role / type is required."
-          : "Brick type is required.",
+          : category === "transport_rate"
+            ? "Vehicle / load type is required."
+            : "Brick type is required.",
     }
   }
 
-  const rawAmount = record.amount ?? record.costPerBrick ?? record.costPerDay
+  const rawAmount =
+    record.amount ??
+    record.costPerBrick ??
+    record.costPerDay ??
+    record.costPerLoad
   const amount = Number(rawAmount)
   if (!Number.isFinite(amount) || amount < 0) {
     return {
@@ -77,7 +98,9 @@ export function validateCostSettingInput(payload: unknown):
       error:
         category === "day_wage"
           ? "Cost per day must be a valid non-negative number."
-          : "Cost per brick must be a valid non-negative number.",
+          : category === "transport_rate"
+            ? "Cost per load must be a valid non-negative number."
+            : "Cost per brick must be a valid non-negative number.",
     }
   }
 

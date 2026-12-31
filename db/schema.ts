@@ -288,3 +288,288 @@ export const labourDayWages = sqliteTable(
     index("labour_day_wages_updated_by_idx").on(table.updatedById),
   ]
 )
+
+/**
+ * Settings: Transport driver per-load payout rates by vehicle/load type (e.g. Tractor = 150).
+ */
+export const transportDriverRates = sqliteTable(
+  "transport_driver_rates",
+  {
+    id: text("id").primaryKey(),
+    vehicleType: text("vehicle_type").notNull().unique(),
+    costPerLoad: real("cost_per_load").notNull(),
+    isActive: integer("is_active", { mode: "boolean" })
+      .notNull()
+      .default(true),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index("transport_driver_rates_active_idx").on(table.isActive),
+    index("transport_driver_rates_updated_at_idx").on(table.updatedAt),
+  ]
+)
+
+// ---------------------------------------------------------------------------
+// 1. Manufacturing Business
+// ---------------------------------------------------------------------------
+
+export const manufacturingTokens = sqliteTable(
+  "manufacturing_tokens",
+  {
+    id: text("id").primaryKey(),
+    workDate: text("work_date").notNull(),
+    shift: text("shift").notNull().default("Day"),
+    brickType: text("brick_type").notNull(),
+    quantity: integer("quantity").notNull(),
+    ratePerBrick: real("rate_per_brick").notNull(),
+    totalAmount: real("total_amount").notNull(),
+    notes: text("notes"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index("mfg_tokens_work_date_idx").on(table.workDate),
+    index("mfg_tokens_brick_type_idx").on(table.brickType),
+  ]
+)
+
+export const manufacturingDeliveries = sqliteTable(
+  "manufacturing_deliveries",
+  {
+    id: text("id").primaryKey(),
+    deliveryDate: text("delivery_date").notNull(),
+    destination: text("destination").notNull(),
+    brickType: text("brick_type").notNull(),
+    quantity: integer("quantity").notNull(),
+    ratePerBrick: real("rate_per_brick").notNull(),
+    totalAmount: real("total_amount").notNull(),
+    notes: text("notes"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index("mfg_deliveries_date_idx").on(table.deliveryDate),
+    index("mfg_deliveries_brick_type_idx").on(table.brickType),
+  ]
+)
+
+export const manufacturingLabourWorks = sqliteTable(
+  "manufacturing_labour_works",
+  {
+    id: text("id").primaryKey(),
+    workDate: text("work_date").notNull(),
+    workerName: text("worker_name").notNull(),
+    labourRole: text("labour_role").notNull(),
+    daysWorked: real("days_worked").notNull().default(1),
+    ratePerDay: real("rate_per_day").notNull(),
+    totalAmount: real("total_amount").notNull(),
+    notes: text("notes"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index("mfg_labour_work_date_idx").on(table.workDate),
+    index("mfg_labour_role_idx").on(table.labourRole),
+  ]
+)
+
+// ---------------------------------------------------------------------------
+// 2. Construction Business
+// ---------------------------------------------------------------------------
+
+export const constructionProjects = sqliteTable(
+  "construction_projects",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    ownerName: text("owner_name").notNull(),
+    ownerNumber: text("owner_number").notNull(),
+    address: text("address").notNull(),
+    gmapLocation: text("gmap_location"),
+    status: text("status", {
+      enum: ["active", "on_hold", "completed", "archived"],
+    })
+      .notNull()
+      .default("active"),
+    labourWagePerDay: real("labour_wage_per_day").notNull().default(0),
+    bricklayingRatePerBrick: real("bricklaying_rate_per_brick")
+      .notNull()
+      .default(0),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index("construction_projects_status_idx").on(table.status),
+    index("construction_projects_created_at_idx").on(table.createdAt),
+  ]
+)
+
+export const projectBrickRequirements = sqliteTable(
+  "project_brick_requirements",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => constructionProjects.id, { onDelete: "cascade" }),
+    brickType: text("brick_type").notNull(),
+    totalRequiredBricks: integer("total_required_bricks").notNull(),
+    brickCost: real("brick_cost").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [index("project_brick_req_project_id_idx").on(table.projectId)]
+)
+
+export const masonBricklayingTokens = sqliteTable(
+  "mason_bricklaying_tokens",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => constructionProjects.id, { onDelete: "cascade" }),
+    workDate: text("work_date").notNull(),
+    masonName: text("mason_name").notNull(),
+    floorSection: text("floor_section").notNull(),
+    brickType: text("brick_type").notNull(),
+    quantity: integer("quantity").notNull(),
+    ratePerBrick: real("rate_per_brick").notNull(),
+    totalAmount: real("total_amount").notNull(),
+    approvalStatus: text("approval_status", {
+      enum: ["pending", "approved", "rejected"],
+    })
+      .notNull()
+      .default("pending"),
+    notes: text("notes"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index("mason_tokens_project_id_idx").on(table.projectId),
+    index("mason_tokens_status_idx").on(table.approvalStatus),
+    index("mason_tokens_work_date_idx").on(table.workDate),
+  ]
+)
+
+// ---------------------------------------------------------------------------
+// 3. Transport Business
+// ---------------------------------------------------------------------------
+
+export const graniteFactories = sqliteTable(
+  "granite_factories",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    contactName: text("contact_name"),
+    phone: text("phone"),
+    address: text("address"),
+    isActive: integer("is_active", { mode: "boolean" })
+      .notNull()
+      .default(true),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [index("granite_factories_active_idx").on(table.isActive)]
+)
+
+export const drivers = sqliteTable(
+  "drivers",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    phone: text("phone"),
+    licenseNo: text("license_no"),
+    isActive: integer("is_active", { mode: "boolean" })
+      .notNull()
+      .default(true),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [index("drivers_active_idx").on(table.isActive)]
+)
+
+export const vehicles = sqliteTable(
+  "vehicles",
+  {
+    id: text("id").primaryKey(),
+    registrationNo: text("registration_no").notNull().unique(),
+    vehicleType: text("vehicle_type").notNull(),
+    assignedDriverId: text("assigned_driver_id").references(() => drivers.id, {
+      onDelete: "set null",
+    }),
+    isActive: integer("is_active", { mode: "boolean" })
+      .notNull()
+      .default(true),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index("vehicles_type_idx").on(table.vehicleType),
+    index("vehicles_driver_idx").on(table.assignedDriverId),
+  ]
+)
+
+export const transportLoads = sqliteTable(
+  "transport_loads",
+  {
+    id: text("id").primaryKey(),
+    loadDate: text("load_date").notNull(),
+    loadType: text("load_type", {
+      enum: ["slurry_haulage", "project_brick_delivery", "raw_material"],
+    }).notNull(),
+    graniteFactoryId: text("granite_factory_id").references(
+      () => graniteFactories.id,
+      { onDelete: "set null" }
+    ),
+    projectId: text("project_id").references(() => constructionProjects.id, {
+      onDelete: "set null",
+    }),
+    driverId: text("driver_id").references(() => drivers.id, {
+      onDelete: "set null",
+    }),
+    vehicleId: text("vehicle_id").references(() => vehicles.id, {
+      onDelete: "set null",
+    }),
+    loadCount: integer("load_count").notNull().default(1),
+    driverRatePerLoad: real("driver_rate_per_load").notNull().default(0),
+    driverTotalPayout: real("driver_total_payout").notNull().default(0),
+    brickType: text("brick_type"),
+    brickQuantity: integer("brick_quantity"),
+    materialName: text("material_name"),
+    quantityTons: real("quantity_tons").default(0),
+    quantityBags: integer("quantity_bags").default(0),
+    settlementStatus: text("settlement_status", {
+      enum: ["pending", "settled"],
+    })
+      .notNull()
+      .default("pending"),
+    notes: text("notes"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index("transport_loads_date_idx").on(table.loadDate),
+    index("transport_loads_type_idx").on(table.loadType),
+    index("transport_loads_factory_idx").on(table.graniteFactoryId),
+    index("transport_loads_project_idx").on(table.projectId),
+    index("transport_loads_driver_idx").on(table.driverId),
+    index("transport_loads_status_idx").on(table.settlementStatus),
+  ]
+)
