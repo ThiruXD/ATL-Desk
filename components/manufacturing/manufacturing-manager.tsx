@@ -4,9 +4,13 @@ import * as React from "react"
 import {
   AlertCircleIcon,
   CalendarClockIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ChevronUpIcon,
   CopyIcon,
+  EyeIcon,
+  EyeOffIcon,
   FactoryIcon,
   PencilIcon,
   PlusIcon,
@@ -126,6 +130,15 @@ export function ManufacturingManager() {
   const [tokens, setTokens] = React.useState<TokenRow[]>([])
   const [deliveries, setDeliveries] = React.useState<DeliveryRow[]>([])
   const [labourWorks, setLabourWorks] = React.useState<LabourWorkRow[]>([])
+  const [filteredTokens, setFilteredTokens] = React.useState<
+    readonly TokenRow[] | null
+  >(null)
+  const [filteredDeliveries, setFilteredDeliveries] = React.useState<
+    readonly DeliveryRow[] | null
+  >(null)
+  const [filteredLabourWorks, setFilteredLabourWorks] = React.useState<
+    readonly LabourWorkRow[] | null
+  >(null)
   const [mfgRates, setMfgRates] = React.useState<BrickCostRecord[]>([])
   const [deliveryRates, setDeliveryRates] = React.useState<BrickCostRecord[]>(
     []
@@ -148,6 +161,10 @@ export function ManufacturingManager() {
     Array<{ value: string; label: string; assignedDriverId: string | null }>
   >([])
   const [isLoading, setIsLoading] = React.useState(true)
+  const [showStats, setShowStats] = React.useState(false)
+  const [unwrapBreakdown, setUnwrapBreakdown] = React.useState<
+    Record<string, boolean>
+  >({})
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const submitLockRef = React.useRef(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -716,9 +733,182 @@ export function ManufacturingManager() {
     safeProjectPage * PROJECTS_PER_PAGE
   )
 
-  const totalBricksMade = tokens.reduce((s, t) => s + t.quantity, 0)
-  const totalBricksDelivered = deliveries.reduce((s, d) => s + d.quantity, 0)
-  const totalWagePayout = labourWorks.reduce((s, w) => s + w.totalAmount, 0)
+  function computeTokenStats(rows: readonly TokenRow[]) {
+    const byType = new Map<
+      string,
+      { qty: number; cement: number; pay: number }
+    >()
+    let totalBricks = 0
+    let totalCement = 0
+    let totalPay = 0
+    for (const t of rows) {
+      const bags = t.cementBagsUsed ?? 0
+      totalBricks += t.quantity
+      totalCement += bags
+      totalPay += t.totalAmount
+      const prev = byType.get(t.brickType) ?? { qty: 0, cement: 0, pay: 0 }
+      byType.set(t.brickType, {
+        qty: prev.qty + t.quantity,
+        cement: prev.cement + bags,
+        pay: Math.round((prev.pay + t.totalAmount) * 100) / 100,
+      })
+    }
+    return {
+      totalBricks,
+      totalCement,
+      totalPay: Math.round(totalPay * 100) / 100,
+      byType: Array.from(byType.entries()),
+    }
+  }
+
+  function computeDeliveryStats(rows: readonly DeliveryRow[]) {
+    const byType = new Map<string, { qty: number; pay: number }>()
+    const byDriver = new Map<string, number>()
+    let totalBricks = 0
+    let totalPay = 0
+    let totalLoads = 0
+    for (const d of rows) {
+      totalBricks += d.quantity
+      totalPay += d.totalAmount
+      const prevType = byType.get(d.brickType) ?? { qty: 0, pay: 0 }
+      byType.set(d.brickType, {
+        qty: prevType.qty + d.quantity,
+        pay: Math.round((prevType.pay + d.totalAmount) * 100) / 100,
+      })
+      if (d.driver && d.driver.toLowerCase() !== "none") {
+        totalLoads += 1
+        byDriver.set(d.driver, (byDriver.get(d.driver) ?? 0) + 1)
+      }
+    }
+    return {
+      totalBricks,
+      totalPay: Math.round(totalPay * 100) / 100,
+      totalLoads,
+      byType: Array.from(byType.entries()),
+      byDriver: Array.from(byDriver.entries()),
+    }
+  }
+
+  function computeLabourWorkStats(rows: readonly LabourWorkRow[]) {
+    const byRole = new Map<string, { shifts: number; pay: number }>()
+    let totalShifts = 0
+    let totalPay = 0
+    for (const w of rows) {
+      const workerCount = w.workerName
+        ? w.workerName
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean).length || 1
+        : 1
+      totalShifts += workerCount
+      totalPay += w.totalAmount
+      const prev = byRole.get(w.labourRole) ?? { shifts: 0, pay: 0 }
+      byRole.set(w.labourRole, {
+        shifts: prev.shifts + workerCount,
+        pay: Math.round((prev.pay + w.totalAmount) * 100) / 100,
+      })
+    }
+    return {
+      totalShifts,
+      totalPay: Math.round(totalPay * 100) / 100,
+      byRole: Array.from(byRole.entries()),
+    }
+  }
+
+  const activeTokens = filteredTokens ?? tokens
+  const activeDeliveries = filteredDeliveries ?? deliveries
+  const activeLabourWorks = filteredLabourWorks ?? labourWorks
+
+  const tokenStats = React.useMemo(
+    () => computeTokenStats(activeTokens),
+    [activeTokens]
+  )
+
+  const deliveryStats = React.useMemo(
+    () => computeDeliveryStats(activeDeliveries),
+    [activeDeliveries]
+  )
+
+  const labourWorkStats = React.useMemo(
+    () => computeLabourWorkStats(activeLabourWorks),
+    [activeLabourWorks]
+  )
+
+  function buildTokenExportSummary(rows: readonly TokenRow[]): unknown[][] {
+    const stats = computeTokenStats(rows)
+    const aoa: unknown[][] = [
+      ["DYNAMIC STATISTICS SUMMARY (MANUFACTURING TOKENS)"],
+      ["Total Tokens", rows.length],
+      ["Total Bricks Manufactured (pcs)", stats.totalBricks],
+      ["Total Cement Used (bags)", stats.totalCement],
+      ["Total Pay", stats.totalPay],
+    ]
+    if (stats.byType.length > 0) {
+      aoa.push([])
+      aoa.push([
+        "Brick Type",
+        "Bricks Manufactured (pcs)",
+        "Cement Used (bags)",
+        "Total Pay",
+      ])
+      for (const [type, s] of stats.byType) {
+        aoa.push([type, s.qty, s.cement, s.pay])
+      }
+    }
+    return aoa
+  }
+
+  function buildDeliveryExportSummary(
+    rows: readonly DeliveryRow[]
+  ): unknown[][] {
+    const stats = computeDeliveryStats(rows)
+    const aoa: unknown[][] = [
+      ["DYNAMIC STATISTICS SUMMARY (BRICKS DELIVERED)"],
+      ["Total Deliveries", rows.length],
+      ["Total Bricks Delivered (pcs)", stats.totalBricks],
+      ["Total Pay", stats.totalPay],
+      ["Total Driver Loads", stats.totalLoads],
+    ]
+    if (stats.byType.length > 0) {
+      aoa.push([])
+      aoa.push(["Brick Type", "Bricks Delivered (pcs)", "Total Pay"])
+      for (const [type, s] of stats.byType) {
+        aoa.push([type, s.qty, s.pay])
+      }
+    }
+    if (stats.byDriver.length > 0) {
+      aoa.push([])
+      aoa.push(["Driver", "Total Loads"])
+      for (const [driver, count] of stats.byDriver) {
+        aoa.push([driver, count])
+      }
+    }
+    return aoa
+  }
+
+  function buildLabourWorkExportSummary(
+    rows: readonly LabourWorkRow[]
+  ): unknown[][] {
+    const stats = computeLabourWorkStats(rows)
+    const aoa: unknown[][] = [
+      ["DYNAMIC STATISTICS SUMMARY (DAY-WAGE LABOUR WORKS)"],
+      ["Total Tokens", rows.length],
+      ["Total Shifts (Role x Workers)", stats.totalShifts],
+      ["Total Pay", stats.totalPay],
+    ]
+    if (stats.byRole.length > 0) {
+      aoa.push([])
+      aoa.push(["Role", "Total Shifts (Role x Workers)", "Total Pay"])
+      for (const [role, s] of stats.byRole) {
+        aoa.push([role, s.shifts, s.pay])
+      }
+    }
+    return aoa
+  }
+
+  function toggleUnwrap(key: string) {
+    setUnwrapBreakdown((prev) => ({ ...prev, [key]: !prev[key] }))
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -730,54 +920,356 @@ export function ManufacturingManager() {
         </Alert>
       )}
 
-      {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <CardSkeleton lines={1} />
-          <CardSkeleton lines={1} />
-          <CardSkeleton lines={1} />
-        </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center justify-between">
-                <span>Bricks Manufactured</span>
-                <FactoryIcon className="text-muted-foreground" />
-              </CardDescription>
-              <CardTitle>{totalBricksMade.toLocaleString()} pcs</CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              Across {tokens.length} daily manufacturing tokens
-            </CardContent>
-          </Card>
+      <div className="flex items-center justify-between gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setShowStats((prev) => !prev)}
+        >
+          {showStats ? (
+            <EyeOffIcon data-icon="inline-start" />
+          ) : (
+            <EyeIcon data-icon="inline-start" />
+          )}
+          {showStats ? "Hide Statistics" : "Show Statistics"}
+        </Button>
+      </div>
 
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center justify-between">
-                <span>Bricks Delivered</span>
-                <TruckIcon className="text-muted-foreground" />
-              </CardDescription>
-              <CardTitle>{totalBricksDelivered.toLocaleString()} pcs</CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              Across {deliveries.length} dispatch entries
-            </CardContent>
-          </Card>
+      {showStats &&
+        (isLoading ? (
+          <div
+            className={
+              activeTab === "labour_work"
+                ? "grid gap-4 sm:grid-cols-2"
+                : "grid gap-4 sm:grid-cols-3"
+            }
+          >
+            <CardSkeleton lines={2} />
+            <CardSkeleton lines={2} />
+            {activeTab !== "labour_work" && <CardSkeleton lines={2} />}
+          </div>
+        ) : activeTab === "token" ? (
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Card>
+              <CardHeader>
+                <CardDescription className="flex items-center justify-between">
+                  <span>Bricks Manufactured</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => toggleUnwrap("mfg_bricks")}
+                  >
+                    {unwrapBreakdown.mfg_bricks ? (
+                      <>
+                        <ChevronUpIcon data-icon="inline-start" />
+                        Wrap
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDownIcon data-icon="inline-start" />
+                        Unwrap
+                      </>
+                    )}
+                  </Button>
+                </CardDescription>
+                <CardTitle>
+                  {tokenStats.totalBricks.toLocaleString()} pcs
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                {unwrapBreakdown.mfg_bricks ? (
+                  tokenStats.byType.length === 0 ? (
+                    <span>No brick types logged yet.</span>
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      {tokenStats.byType.map(([type, stat]) => (
+                        <div
+                          key={type}
+                          className="flex items-center justify-between"
+                        >
+                          <span>{type}</span>
+                          <span className="font-mono font-medium text-foreground">
+                            {stat.qty.toLocaleString()} pcs
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : (
+                  <span>
+                    Across {tokenStats.byType.length} brick type(s) · Click
+                    Unwrap for breakdown
+                  </span>
+                )}
+              </CardContent>
+            </Card>
 
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center justify-between">
-                <span>Day-Wage Labour</span>
-                <CalendarClockIcon className="text-muted-foreground" />
-              </CardDescription>
-              <CardTitle>{formatMoney(totalWagePayout)}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              Across {labourWorks.length} daily work entries
-            </CardContent>
-          </Card>
-        </div>
-      )}
+            <Card>
+              <CardHeader>
+                <CardDescription className="flex items-center justify-between">
+                  <span>Total Cement Used</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => toggleUnwrap("mfg_cement")}
+                  >
+                    {unwrapBreakdown.mfg_cement ? (
+                      <>
+                        <ChevronUpIcon data-icon="inline-start" />
+                        Wrap
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDownIcon data-icon="inline-start" />
+                        Unwrap
+                      </>
+                    )}
+                  </Button>
+                </CardDescription>
+                <CardTitle>
+                  {tokenStats.totalCement.toLocaleString()} bags
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                {unwrapBreakdown.mfg_cement ? (
+                  tokenStats.byType.length === 0 ? (
+                    <span>No cement usage logged yet.</span>
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      {tokenStats.byType.map(([type, stat]) => (
+                        <div
+                          key={type}
+                          className="flex items-center justify-between"
+                        >
+                          <span>{type}</span>
+                          <span className="font-mono font-medium text-foreground">
+                            {stat.cement.toLocaleString()} bags
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : (
+                  <span>
+                    Across {tokenStats.byType.length} brick type(s) · Click
+                    Unwrap for breakdown
+                  </span>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardDescription className="flex items-center justify-between">
+                  <span>Total Pay (By Brick Type)</span>
+                  <FactoryIcon className="text-muted-foreground" />
+                </CardDescription>
+                <CardTitle>{formatMoney(tokenStats.totalPay)}</CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                {tokenStats.byType.length === 0 ? (
+                  <span>No payouts logged yet.</span>
+                ) : (
+                  <div className="flex flex-col gap-1">
+                    {tokenStats.byType.map(([type, stat]) => (
+                      <div
+                        key={type}
+                        className="flex items-center justify-between"
+                      >
+                        <span>{type}</span>
+                        <span className="font-mono font-medium text-foreground">
+                          {formatMoney(stat.pay)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        ) : activeTab === "delivery" ? (
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Card>
+              <CardHeader>
+                <CardDescription className="flex items-center justify-between">
+                  <span>Bricks Delivered</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => toggleUnwrap("del_bricks")}
+                  >
+                    {unwrapBreakdown.del_bricks ? (
+                      <>
+                        <ChevronUpIcon data-icon="inline-start" />
+                        Wrap
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDownIcon data-icon="inline-start" />
+                        Unwrap
+                      </>
+                    )}
+                  </Button>
+                </CardDescription>
+                <CardTitle>
+                  {deliveryStats.totalBricks.toLocaleString()} pcs
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                {unwrapBreakdown.del_bricks ? (
+                  deliveryStats.byType.length === 0 ? (
+                    <span>No brick types delivered yet.</span>
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      {deliveryStats.byType.map(([type, stat]) => (
+                        <div
+                          key={type}
+                          className="flex items-center justify-between"
+                        >
+                          <span>{type}</span>
+                          <span className="font-mono font-medium text-foreground">
+                            {stat.qty.toLocaleString()} pcs
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : (
+                  <span>
+                    Across {deliveryStats.byType.length} brick type(s) · Click
+                    Unwrap for breakdown
+                  </span>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardDescription className="flex items-center justify-between">
+                  <span>Total Pay (By Brick Type)</span>
+                  <TruckIcon className="text-muted-foreground" />
+                </CardDescription>
+                <CardTitle>{formatMoney(deliveryStats.totalPay)}</CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                {deliveryStats.byType.length === 0 ? (
+                  <span>No delivery payouts logged yet.</span>
+                ) : (
+                  <div className="flex flex-col gap-1">
+                    {deliveryStats.byType.map(([type, stat]) => (
+                      <div
+                        key={type}
+                        className="flex items-center justify-between"
+                      >
+                        <span>{type}</span>
+                        <span className="font-mono font-medium text-foreground">
+                          {formatMoney(stat.pay)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardDescription className="flex items-center justify-between">
+                  <span>Total Loads (Driver Wise)</span>
+                  <TruckIcon className="text-muted-foreground" />
+                </CardDescription>
+                <CardTitle>
+                  {deliveryStats.totalLoads.toLocaleString()} loads
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                {deliveryStats.byDriver.length === 0 ? (
+                  <span>No driver loads logged yet.</span>
+                ) : (
+                  <div className="flex flex-col gap-1">
+                    {deliveryStats.byDriver.map(([driver, count]) => (
+                      <div
+                        key={driver}
+                        className="flex items-center justify-between"
+                      >
+                        <span>{driver}</span>
+                        <span className="font-mono font-medium text-foreground">
+                          {count} load(s)
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardDescription className="flex items-center justify-between">
+                  <span>Total Shifts (By Role)</span>
+                  <CalendarClockIcon className="text-muted-foreground" />
+                </CardDescription>
+                <CardTitle>
+                  {labourWorkStats.totalShifts.toLocaleString()} shifts
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                {labourWorkStats.byRole.length === 0 ? (
+                  <span>No shifts logged yet.</span>
+                ) : (
+                  <div className="flex flex-col gap-1">
+                    {labourWorkStats.byRole.map(([role, stat]) => (
+                      <div
+                        key={role}
+                        className="flex items-center justify-between"
+                      >
+                        <span>{role}</span>
+                        <span className="font-mono font-medium text-foreground">
+                          {stat.shifts} shift(s)
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardDescription className="flex items-center justify-between">
+                  <span>Total Pay (By Role)</span>
+                  <CalendarClockIcon className="text-muted-foreground" />
+                </CardDescription>
+                <CardTitle>{formatMoney(labourWorkStats.totalPay)}</CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                {labourWorkStats.byRole.length === 0 ? (
+                  <span>No day-wage payouts logged yet.</span>
+                ) : (
+                  <div className="flex flex-col gap-1">
+                    {labourWorkStats.byRole.map(([role, stat]) => (
+                      <div
+                        key={role}
+                        className="flex items-center justify-between"
+                      >
+                        <span>{role}</span>
+                        <span className="font-mono font-medium text-foreground">
+                          {formatMoney(stat.pay)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        ))}
 
       <Tabs
         value={activeTab}
@@ -937,6 +1429,8 @@ export function ManufacturingManager() {
                   }
                   labourOptions={labourProfiles}
                   getLabourValues={(row) => row.labours ?? ""}
+                  onFilteredDataChange={setFilteredTokens}
+                  getExportSummaryRows={buildTokenExportSummary}
                   exportFileName="atl-manufacturing-tokens"
                 />
               )}
@@ -1083,6 +1577,8 @@ export function ManufacturingManager() {
                   }
                   labourOptions={labourProfiles}
                   getLabourValues={(row) => row.labours ?? ""}
+                  onFilteredDataChange={setFilteredDeliveries}
+                  getExportSummaryRows={buildDeliveryExportSummary}
                   exportFileName="atl-manufacturing-deliveries"
                 />
               )}
@@ -1196,6 +1692,8 @@ export function ManufacturingManager() {
                   }
                   labourOptions={labourProfiles}
                   getLabourValues={(row) => row.workerName}
+                  onFilteredDataChange={setFilteredLabourWorks}
+                  getExportSummaryRows={buildLabourWorkExportSummary}
                   exportFileName="atl-manufacturing-day-wages"
                 />
               )}

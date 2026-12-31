@@ -123,6 +123,8 @@ interface DataTableProps<T> {
   defaultPageSize?: number
   pageSizeOptions?: readonly number[]
   onPageSizeChange?: (pageSize: number) => void
+  onFilteredDataChange?: (rows: readonly T[]) => void
+  getExportSummaryRows?: (rows: readonly T[]) => unknown[][]
   emptyState?: React.ReactNode
   getViewDetails?: (row: T) => {
     title: string
@@ -153,6 +155,8 @@ export function DataTable<T>({
   defaultPageSize = 10,
   pageSizeOptions = DEFAULT_PAGE_SIZES,
   onPageSizeChange,
+  onFilteredDataChange,
+  getExportSummaryRows,
   emptyState,
   getViewDetails,
   getThermalData,
@@ -217,6 +221,13 @@ export function DataTable<T>({
     dateTo,
     getDateValue,
   ])
+
+  const onFilteredDataChangeRef = React.useRef(onFilteredDataChange)
+  onFilteredDataChangeRef.current = onFilteredDataChange
+
+  React.useEffect(() => {
+    onFilteredDataChangeRef.current?.(filteredData)
+  }, [filteredData])
 
   const sortedData = React.useMemo(() => {
     if (!sortCol) return filteredData
@@ -351,7 +362,9 @@ export function DataTable<T>({
     if (selectedRows.length === 0) return
     const { headers, body } = buildExportTable(selectedRows)
     const summary = buildExportSummary(headers, body)
-    const summaryAoa = buildSummaryAoa(summary)
+    const summaryAoa = getExportSummaryRows
+      ? getExportSummaryRows(selectedRows)
+      : buildSummaryAoa(summary)
     const stamp = new Date().toISOString().slice(0, 10)
 
     const blob =
