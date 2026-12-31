@@ -935,6 +935,8 @@ export function ManufacturingManager() {
                   onPageSizeChange={(size) =>
                     void handleTabPageSizeChange("token", size)
                   }
+                  labourOptions={labourProfiles}
+                  getLabourValues={(row) => row.labours ?? ""}
                   exportFileName="atl-manufacturing-tokens"
                 />
               )}
@@ -1079,6 +1081,8 @@ export function ManufacturingManager() {
                   onPageSizeChange={(size) =>
                     void handleTabPageSizeChange("delivery", size)
                   }
+                  labourOptions={labourProfiles}
+                  getLabourValues={(row) => row.labours ?? ""}
                   exportFileName="atl-manufacturing-deliveries"
                 />
               )}
@@ -1190,6 +1194,8 @@ export function ManufacturingManager() {
                   onPageSizeChange={(size) =>
                     void handleTabPageSizeChange("labour_work", size)
                   }
+                  labourOptions={labourProfiles}
+                  getLabourValues={(row) => row.workerName}
                   exportFileName="atl-manufacturing-day-wages"
                 />
               )}

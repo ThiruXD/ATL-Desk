@@ -118,6 +118,8 @@ interface DataTableProps<T> {
   getDateValue?: (row: T) => string
   filterOptions?: readonly { value: string; label: string }[]
   getFilterCategory?: (row: T) => string
+  labourOptions?: readonly { value: string; label: string }[]
+  getLabourValues?: (row: T) => string
   defaultPageSize?: number
   pageSizeOptions?: readonly number[]
   onPageSizeChange?: (pageSize: number) => void
@@ -146,6 +148,8 @@ export function DataTable<T>({
   getDateValue,
   filterOptions,
   getFilterCategory,
+  labourOptions,
+  getLabourValues,
   defaultPageSize = 10,
   pageSizeOptions = DEFAULT_PAGE_SIZES,
   onPageSizeChange,
@@ -162,6 +166,7 @@ export function DataTable<T>({
   const [dateFrom, setDateFrom] = React.useState("")
   const [dateTo, setDateTo] = React.useState("")
   const [categoryFilter, setCategoryFilter] = React.useState("all")
+  const [labourFilter, setLabourFilter] = React.useState("all")
   const [sortCol, setSortCol] = React.useState<string | null>(null)
   const [sortDir, setSortDir] = React.useState<"asc" | "desc">("asc")
   const [pageSize, setPageSize] = React.useState(defaultPageSize)
@@ -186,6 +191,15 @@ export function DataTable<T>({
       ) {
         return false
       }
+      if (labourFilter !== "all" && getLabourValues) {
+        const names = getLabourValues(row)
+          .split(",")
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean)
+        if (!names.includes(labourFilter.toLowerCase())) {
+          return false
+        }
+      }
       if ((dateFrom || dateTo) && getDateValue) {
         const rowDate = getDateValue(row).slice(0, 10)
         if (dateFrom && rowDate < dateFrom) return false
@@ -193,7 +207,16 @@ export function DataTable<T>({
       }
       return true
     })
-  }, [data, categoryFilter, getFilterCategory, dateFrom, dateTo, getDateValue])
+  }, [
+    data,
+    categoryFilter,
+    getFilterCategory,
+    labourFilter,
+    getLabourValues,
+    dateFrom,
+    dateTo,
+    getDateValue,
+  ])
 
   const sortedData = React.useMemo(() => {
     if (!sortCol) return filteredData
@@ -270,6 +293,14 @@ export function DataTable<T>({
     [filterOptions]
   )
 
+  const labourSelectItems = React.useMemo(
+    () =>
+      labourOptions && labourOptions.length > 0
+        ? [{ value: "all", label: "All Labours" }, ...labourOptions]
+        : [],
+    [labourOptions]
+  )
+
   function toggleSort(columnId: string) {
     if (sortCol !== columnId) {
       setSortCol(columnId)
@@ -283,7 +314,9 @@ export function DataTable<T>({
   }
 
   const activeFilterCount =
-    (categoryFilter !== "all" ? 1 : 0) + (dateFrom || dateTo ? 1 : 0)
+    (categoryFilter !== "all" ? 1 : 0) +
+    (labourFilter !== "all" ? 1 : 0) +
+    (dateFrom || dateTo ? 1 : 0)
 
   const selectedRows = React.useMemo(
     () => data.filter((row) => selectedIds.has(getRowId(row))),
@@ -504,6 +537,7 @@ export function DataTable<T>({
                       size="xs"
                       onClick={() => {
                         setCategoryFilter("all")
+                        setLabourFilter("all")
                         setDateFrom("")
                         setDateTo("")
                         setPage(1)
@@ -544,6 +578,36 @@ export function DataTable<T>({
                   </Field>
                 )}
 
+                {labourSelectItems.length > 0 && getLabourValues && (
+                  <Field>
+                    <FieldLabel>Labour</FieldLabel>
+                    <Select
+                      items={labourSelectItems}
+                      value={labourFilter}
+                      onValueChange={(v) => {
+                        setLabourFilter(v ?? "all")
+                        setPage(1)
+                      }}
+                    >
+                      <SelectTrigger
+                        aria-label="Filter by labour"
+                        className="w-full"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {labourSelectItems.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+
                 <Field>
                   <FieldLabel className="flex items-center gap-1.5">
                     <CalendarIcon className="size-3.5" />
@@ -559,6 +623,36 @@ export function DataTable<T>({
                     }}
                   />
                 </Field>
+
+                {labourSelectItems.length > 0 && getLabourValues && (
+                  <Field>
+                    <FieldLabel>Labour</FieldLabel>
+                    <Select
+                      items={labourSelectItems}
+                      value={labourFilter}
+                      onValueChange={(v) => {
+                        setLabourFilter(v ?? "all")
+                        setPage(1)
+                      }}
+                    >
+                      <SelectTrigger
+                        aria-label="Filter by labour"
+                        className="w-full"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {labourSelectItems.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
 
                 <Field>
                   <FieldLabel className="flex items-center gap-1.5">
@@ -586,6 +680,7 @@ export function DataTable<T>({
               size="sm"
               onClick={() => {
                 setCategoryFilter("all")
+                setLabourFilter("all")
                 setDateFrom("")
                 setDateTo("")
                 setPage(1)
