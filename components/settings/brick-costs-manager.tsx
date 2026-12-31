@@ -500,6 +500,7 @@ export function BrickCostsManager() {
 
       <Tabs
         value={activeTab}
+        className="flex flex-col gap-4"
         onValueChange={(value) => {
           setActiveTab(value as BrickCostCategory)
           setFormError(null)

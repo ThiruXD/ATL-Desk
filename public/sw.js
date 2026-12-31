@@ -1,4 +1,4 @@
-const CACHE_NAME = "atl-desk-shell-v1"
+const CACHE_NAME = "atl-desk-shell-v2"
 const OFFLINE_URL = "/offline"
 
 const PRECACHE_URLS = ["/", OFFLINE_URL, "/manifest.webmanifest", "/icons/icon.svg"]

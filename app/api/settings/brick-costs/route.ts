@@ -71,7 +71,9 @@ export async function GET() {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to load cost settings."
-    const setupRequired = message.includes("TURSO_DATABASE_URL")
+    const setupRequired =
+      message.includes("TURSO_DATABASE_URL") ||
+      message.toLowerCase().includes("no such table")
 
     return NextResponse.json(
       {
