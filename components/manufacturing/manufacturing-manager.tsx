@@ -375,8 +375,8 @@ export function ManufacturingManager() {
     setEditingId(row.id)
     setDateInput(row.deliveryDate)
     setDestinationInput(row.destination)
-    setDriverInput(row.driver ?? "")
-    setVehicleInput(row.vehicle ?? "")
+    setDriverInput(row.driver ? row.driver : "__none__")
+    setVehicleInput(row.vehicle ? row.vehicle : "__none__")
     setTypeInput(row.brickType)
     setDeliveryWorkInput(row.deliveryWork ?? "")
     setQtyOrDaysInput(String(row.quantity))
@@ -447,8 +447,12 @@ export function ManufacturingManager() {
               deliveryWork: deliveryWorkInput.trim() || null,
               quantity: qty,
               ratePerBrick: rate,
-              driver: driverInput.trim() || null,
-              vehicle: vehicleInput.trim() || null,
+              driver:
+                driverInput === "__none__" ? null : driverInput.trim() || null,
+              vehicle:
+                vehicleInput === "__none__"
+                  ? null
+                  : vehicleInput.trim() || null,
               labours: tokenLabours,
               notes: notesInput.trim() || null,
             }
@@ -1211,21 +1215,13 @@ export function ManufacturingManager() {
                         <Select
                           items={[
                             { value: null, label: "Select vehicle" },
+                            { value: "__none__", label: "None" },
                             ...vehicleOptions,
                           ]}
                           value={vehicleInput || null}
                           onValueChange={(val) => {
                             const next = val ?? ""
                             setVehicleInput(next)
-                            const found = vehicleOptions.find(
-                              (v) => v.value === next
-                            )
-                            if (found?.assignedDriverId) {
-                              const drv = driverOptions.find(
-                                (d) => d.id === found.assignedDriverId
-                              )
-                              if (drv) setDriverInput(drv.value)
-                            }
                           }}
                         >
                           <SelectTrigger id="mfg-del-vehicle" className="w-full">
@@ -1233,6 +1229,7 @@ export function ManufacturingManager() {
                           </SelectTrigger>
                           <SelectContent>
                             <SelectGroup>
+                              <SelectItem value="__none__">None</SelectItem>
                               {vehicleOptions.map((item) => (
                                 <SelectItem key={item.value} value={item.value}>
                                   {item.label}
@@ -1257,6 +1254,7 @@ export function ManufacturingManager() {
                         <Select
                           items={[
                             { value: null, label: "Select driver" },
+                            { value: "__none__", label: "None" },
                             ...driverOptions,
                           ]}
                           value={driverInput || null}
@@ -1267,6 +1265,7 @@ export function ManufacturingManager() {
                           </SelectTrigger>
                           <SelectContent>
                             <SelectGroup>
+                              <SelectItem value="__none__">None</SelectItem>
                               {driverOptions.map((item) => (
                                 <SelectItem key={item.value} value={item.value}>
                                   {item.label}

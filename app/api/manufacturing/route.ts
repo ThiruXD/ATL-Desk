@@ -184,8 +184,6 @@ export async function POST(request: Request) {
         !destination ||
         !brickType ||
         !deliveryWork ||
-        !driver ||
-        !vehicle ||
         !labours ||
         !Number.isFinite(quantity) ||
         quantity <= 0 ||
@@ -195,7 +193,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              "Date, destination project, vehicle, driver, brick type, unload work, quantity, rate, and labours are required.",
+              "Date, destination project, brick type, unload work, quantity, rate, and labours are required.",
           },
           { status: 400 }
         )
@@ -221,95 +219,99 @@ export async function POST(request: Request) {
         })
         .returning()
 
-      // Auto-log driver load on Transport for this brick delivery
-      const [projectRow, vehicleRow, existingDriverRow, driverRateRows] =
-        await Promise.all([
-          db
-            .select({ id: constructionProjects.id })
-            .from(constructionProjects)
-            .where(eq(constructionProjects.name, destination))
-            .limit(1),
-          db
-            .select({ id: vehicles.id, vehicleType: vehicles.vehicleType })
-            .from(vehicles)
-            .where(eq(vehicles.registrationNo, vehicle))
-            .limit(1),
-          db
-            .select({ id: drivers.id })
-            .from(drivers)
-            .where(eq(drivers.name, driver))
-            .limit(1),
-          db
-            .select({
-              vehicleType: transportDriverRates.vehicleType,
-              costPerLoad: transportDriverRates.costPerLoad,
-            })
-            .from(transportDriverRates)
-            .where(eq(transportDriverRates.isActive, true)),
-        ])
+      // Auto-log driver load on Transport when a driver is selected
+      if (driver && driver.toLowerCase() !== "none") {
+        const [projectRow, vehicleRow, existingDriverRow, driverRateRows] =
+          await Promise.all([
+            db
+              .select({ id: constructionProjects.id })
+              .from(constructionProjects)
+              .where(eq(constructionProjects.name, destination))
+              .limit(1),
+            vehicle && vehicle.toLowerCase() !== "none"
+              ? db
+                  .select({ id: vehicles.id, vehicleType: vehicles.vehicleType })
+                  .from(vehicles)
+                  .where(eq(vehicles.registrationNo, vehicle))
+                  .limit(1)
+              : Promise.resolve([]),
+            db
+              .select({ id: drivers.id })
+              .from(drivers)
+              .where(eq(drivers.name, driver))
+              .limit(1),
+            db
+              .select({
+                vehicleType: transportDriverRates.vehicleType,
+                costPerLoad: transportDriverRates.costPerLoad,
+              })
+              .from(transportDriverRates)
+              .where(eq(transportDriverRates.isActive, true)),
+          ])
 
-      let resolvedDriverId = existingDriverRow[0]?.id ?? null
-      if (!resolvedDriverId) {
-        const [driverUser] = await db
-          .select({
-            id: user.id,
-            name: user.name,
-            phone: user.phone,
-            isActive: user.isActive,
-          })
-          .from(user)
-          .where(eq(user.name, driver))
-          .limit(1)
-        if (driverUser) {
-          await db
-            .insert(drivers)
-            .values({
-              id: driverUser.id,
-              name: driverUser.name,
-              phone: driverUser.phone,
-              isActive: driverUser.isActive,
-              createdAt: now,
+        let resolvedDriverId = existingDriverRow[0]?.id ?? null
+        if (!resolvedDriverId) {
+          const [driverUser] = await db
+            .select({
+              id: user.id,
+              name: user.name,
+              phone: user.phone,
+              isActive: user.isActive,
             })
-            .onConflictDoNothing()
-          resolvedDriverId = driverUser.id
+            .from(user)
+            .where(eq(user.name, driver))
+            .limit(1)
+          if (driverUser) {
+            await db
+              .insert(drivers)
+              .values({
+                id: driverUser.id,
+                name: driverUser.name,
+                phone: driverUser.phone,
+                isActive: driverUser.isActive,
+                createdAt: now,
+              })
+              .onConflictDoNothing()
+            resolvedDriverId = driverUser.id
+          }
         }
+
+        const matchedVehicle = vehicleRow[0]
+        const matchedRate = matchedVehicle
+          ? driverRateRows.find(
+              (r) =>
+                r.vehicleType.toLowerCase() ===
+                matchedVehicle.vehicleType.toLowerCase()
+            )
+          : undefined
+        const driverRatePerLoad = matchedRate?.costPerLoad ?? 0
+
+        await db.insert(transportLoads).values({
+          id: crypto.randomUUID(),
+          loadDate: deliveryDate,
+          loadType: "project_brick_delivery",
+          graniteFactoryId: null,
+          projectId: projectRow[0]?.id ?? null,
+          driverId: resolvedDriverId,
+          vehicleId: matchedVehicle?.id ?? null,
+          loadCount: 1,
+          driverRatePerLoad,
+          driverTotalPayout: driverRatePerLoad,
+          brickType,
+          brickQuantity: quantity,
+          materialName: null,
+          quantityTons: 0,
+          quantityBags: 0,
+          settlementStatus: "pending",
+          notes: notes
+            ? `Brick Delivery (${destination}): ${notes}`
+            : `Brick Delivery (${destination})`,
+          createdAt: now,
+        })
+        invalidateCache("transport:")
       }
 
-      const matchedVehicle = vehicleRow[0]
-      const matchedRate = matchedVehicle
-        ? driverRateRows.find(
-            (r) =>
-              r.vehicleType.toLowerCase() ===
-              matchedVehicle.vehicleType.toLowerCase()
-          )
-        : undefined
-      const driverRatePerLoad = matchedRate?.costPerLoad ?? 0
-
-      await db.insert(transportLoads).values({
-        id: crypto.randomUUID(),
-        loadDate: deliveryDate,
-        loadType: "project_brick_delivery",
-        graniteFactoryId: null,
-        projectId: projectRow[0]?.id ?? null,
-        driverId: resolvedDriverId,
-        vehicleId: matchedVehicle?.id ?? null,
-        loadCount: 1,
-        driverRatePerLoad,
-        driverTotalPayout: driverRatePerLoad,
-        brickType,
-        brickQuantity: quantity,
-        materialName: null,
-        quantityTons: 0,
-        quantityBags: 0,
-        settlementStatus: "pending",
-        notes: notes
-          ? `Brick Delivery (${destination}): ${notes}`
-          : `Brick Delivery (${destination})`,
-        createdAt: now,
-      })
-
       invalidateCache("mfg:")
-      invalidateCache("transport:")
       return NextResponse.json({ item: created }, { status: 201 })
     }
 
@@ -451,8 +453,6 @@ export async function PATCH(request: Request) {
         !destination ||
         !brickType ||
         !deliveryWork ||
-        !driver ||
-        !vehicle ||
         !labours ||
         !Number.isFinite(quantity) ||
         quantity <= 0 ||
@@ -462,7 +462,7 @@ export async function PATCH(request: Request) {
         return NextResponse.json(
           {
             error:
-              "Date, destination project, vehicle, driver, brick type, unload work, quantity, rate, and labours are required.",
+              "Date, destination project, brick type, unload work, quantity, rate, and labours are required.",
           },
           { status: 400 }
         )
