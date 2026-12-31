@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { WifiOffIcon } from "lucide-react"
 
+import { BrandLogo } from "@/components/brand-logo"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -16,11 +17,14 @@ export default function OfflinePage() {
     <div className="flex min-h-svh items-center justify-center bg-background p-6">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <WifiOffIcon />
-            <span className="text-xs font-medium uppercase tracking-wider">
-              Offline Mode
-            </span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <WifiOffIcon />
+              <span className="text-xs font-medium uppercase tracking-wider">
+                Offline Mode
+              </span>
+            </div>
+            <BrandLogo size={28} />
           </div>
           <CardTitle>You are currently offline</CardTitle>
           <CardDescription>

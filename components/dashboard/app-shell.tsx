@@ -4,12 +4,12 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   ChevronsUpDownIcon,
-  LayersIcon,
   LogOutIcon,
   ShieldCheckIcon,
   UserIcon,
 } from "lucide-react"
 
+import { BrandLogo } from "@/components/brand-logo"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
@@ -73,9 +73,7 @@ export function AppShell({
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" render={<Link href="/" />}>
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <LayersIcon />
-                </div>
+                <BrandLogo size={32} />
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">ATL Desk</span>
                   <span className="truncate text-xs text-muted-foreground">
@@ -183,6 +181,7 @@ export function AppShell({
           <div className="flex items-center gap-2">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mr-2 h-4" />
+            <BrandLogo size={22} className="md:hidden" />
             <h1 className="text-sm font-semibold">{title}</h1>
           </div>
           <ThemeToggle />
