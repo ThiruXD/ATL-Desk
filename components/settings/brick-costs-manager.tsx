@@ -3,6 +3,7 @@
 import * as React from "react"
 import {
   AlertCircleIcon,
+  CalendarClockIcon,
   FactoryIcon,
   PencilIcon,
   PlusIcon,
@@ -58,6 +59,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type {
   BrickCostCategory,
   BrickCostRecord,
+  LabourDayWageRecord,
 } from "@/lib/settings/brick-costs"
 
 function formatCurrency(value: number) {
@@ -74,23 +76,27 @@ export function BrickCostsManager() {
     []
   )
   const [delivery, setDelivery] = React.useState<BrickCostRecord[]>([])
+  const [dayWages, setDayWages] = React.useState<LabourDayWageRecord[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [setupRequired, setSetupRequired] = React.useState(false)
 
   // Add form state
-  const [brickType, setBrickType] = React.useState("")
-  const [costPerBrick, setCostPerBrick] = React.useState("")
+  const [labelInput, setLabelInput] = React.useState("")
+  const [amountInput, setAmountInput] = React.useState("")
   const [formError, setFormError] = React.useState<string | null>(null)
 
   // Edit dialog state
   const [editingItem, setEditingItem] = React.useState<{
     category: BrickCostCategory
-    item: BrickCostRecord
+    id: string
+    label: string
+    amount: number
+    isActive: boolean
   } | null>(null)
-  const [editBrickType, setEditBrickType] = React.useState("")
-  const [editCostPerBrick, setEditCostPerBrick] = React.useState("")
+  const [editLabel, setEditLabel] = React.useState("")
+  const [editAmount, setEditAmount] = React.useState("")
 
   React.useEffect(() => {
     let cancelled = false
@@ -103,6 +109,7 @@ export function BrickCostsManager() {
         const data = (await response.json()) as {
           manufacturing?: BrickCostRecord[]
           delivery?: BrickCostRecord[]
+          dayWages?: LabourDayWageRecord[]
           error?: string
           setupRequired?: boolean
         }
@@ -111,16 +118,17 @@ export function BrickCostsManager() {
 
         if (!response.ok) {
           setSetupRequired(Boolean(data.setupRequired))
-          setError(data.error ?? "Failed to load brick cost settings.")
+          setError(data.error ?? "Failed to load cost settings.")
           return
         }
 
         setSetupRequired(false)
         setManufacturing(data.manufacturing ?? [])
         setDelivery(data.delivery ?? [])
+        setDayWages(data.dayWages ?? [])
       } catch {
         if (!cancelled) {
-          setError("Network error while loading brick cost settings.")
+          setError("Network error while loading cost settings.")
         }
       } finally {
         if (!cancelled) {
@@ -140,14 +148,22 @@ export function BrickCostsManager() {
     event.preventDefault()
     setFormError(null)
 
-    const trimmedType = brickType.trim()
-    const numericCost = Number(costPerBrick)
-    if (!trimmedType) {
-      setFormError("Enter a brick type (e.g., Red Clay, Fly Ash, Solid Block).")
+    const trimmedLabel = labelInput.trim()
+    const numericAmount = Number(amountInput)
+    if (!trimmedLabel) {
+      setFormError(
+        activeTab === "day_wage"
+          ? "Enter a labour role or type (e.g., Mason, Helper, Daily Labour)."
+          : "Enter a brick type (e.g., Red Clay, Fly Ash, Solid Block)."
+      )
       return
     }
-    if (!Number.isFinite(numericCost) || numericCost < 0) {
-      setFormError("Enter a valid non-negative cost per brick.")
+    if (!Number.isFinite(numericAmount) || numericAmount < 0) {
+      setFormError(
+        activeTab === "day_wage"
+          ? "Enter a valid non-negative cost per day."
+          : "Enter a valid non-negative cost per brick."
+      )
       return
     }
 
@@ -158,28 +174,36 @@ export function BrickCostsManager() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           category: activeTab,
-          brickType: trimmedType,
-          costPerBrick: numericCost,
+          label: trimmedLabel,
+          amount: numericAmount,
         }),
       })
       const data = (await response.json()) as {
-        item?: BrickCostRecord
+        item?: BrickCostRecord | LabourDayWageRecord
         error?: string
       }
 
       if (!response.ok || !data.item) {
-        setFormError(data.error ?? "Could not save brick cost.")
+        setFormError(data.error ?? "Could not save cost setting.")
         return
       }
 
-      const saved = data.item
-      if (activeTab === "manufacturing") {
+      if (activeTab === "day_wage") {
+        const saved = data.item as LabourDayWageRecord
+        setDayWages((prev) =>
+          [...prev, saved].sort((a, b) =>
+            a.labourRole.localeCompare(b.labourRole)
+          )
+        )
+      } else if (activeTab === "manufacturing") {
+        const saved = data.item as BrickCostRecord
         setManufacturing((prev) =>
           [...prev, saved].sort((a, b) =>
             a.brickType.localeCompare(b.brickType)
           )
         )
       } else {
+        const saved = data.item as BrickCostRecord
         setDelivery((prev) =>
           [...prev, saved].sort((a, b) =>
             a.brickType.localeCompare(b.brickType)
@@ -187,27 +211,34 @@ export function BrickCostsManager() {
         )
       }
 
-      setBrickType("")
-      setCostPerBrick("")
+      setLabelInput("")
+      setAmountInput("")
     } catch {
-      setFormError("Failed to save brick cost.")
+      setFormError("Failed to save cost setting.")
     } finally {
       setIsSubmitting(false)
     }
   }
 
-  function openEditDialog(category: BrickCostCategory, item: BrickCostRecord) {
-    setEditingItem({ category, item })
-    setEditBrickType(item.brickType)
-    setEditCostPerBrick(String(item.costPerBrick))
+  function openEditDialog(
+    category: BrickCostCategory,
+    item: { id: string; label: string; amount: number; isActive: boolean }
+  ) {
+    setEditingItem({ category, ...item })
+    setEditLabel(item.label)
+    setEditAmount(String(item.amount))
   }
 
   async function handleUpdate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!editingItem) return
 
-    const numericCost = Number(editCostPerBrick)
-    if (!editBrickType.trim() || !Number.isFinite(numericCost) || numericCost < 0) {
+    const numericAmount = Number(editAmount)
+    if (
+      !editLabel.trim() ||
+      !Number.isFinite(numericAmount) ||
+      numericAmount < 0
+    ) {
       return
     }
 
@@ -217,37 +248,49 @@ export function BrickCostsManager() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: editingItem.item.id,
+          id: editingItem.id,
           category: editingItem.category,
-          brickType: editBrickType.trim(),
-          costPerBrick: numericCost,
-          isActive: editingItem.item.isActive,
+          label: editLabel.trim(),
+          amount: numericAmount,
+          isActive: editingItem.isActive,
         }),
       })
       const data = (await response.json()) as {
-        item?: BrickCostRecord
+        item?: BrickCostRecord | LabourDayWageRecord
         error?: string
       }
 
       if (!response.ok || !data.item) {
-        setError(data.error ?? "Failed to update brick cost.")
+        setError(data.error ?? "Failed to update cost setting.")
         return
       }
 
-      const updated = data.item
-      const updater = (list: BrickCostRecord[]) =>
-        list
-          .map((row) => (row.id === updated.id ? updated : row))
-          .sort((a, b) => a.brickType.localeCompare(b.brickType))
-
-      if (editingItem.category === "manufacturing") {
-        setManufacturing(updater)
+      if (editingItem.category === "day_wage") {
+        const updated = data.item as LabourDayWageRecord
+        setDayWages((prev) =>
+          prev
+            .map((row) => (row.id === updated.id ? updated : row))
+            .sort((a, b) => a.labourRole.localeCompare(b.labourRole))
+        )
+      } else if (editingItem.category === "manufacturing") {
+        const updated = data.item as BrickCostRecord
+        setManufacturing((prev) =>
+          prev
+            .map((row) => (row.id === updated.id ? updated : row))
+            .sort((a, b) => a.brickType.localeCompare(b.brickType))
+        )
       } else {
-        setDelivery(updater)
+        const updated = data.item as BrickCostRecord
+        setDelivery((prev) =>
+          prev
+            .map((row) => (row.id === updated.id ? updated : row))
+            .sort((a, b) => a.brickType.localeCompare(b.brickType))
+        )
       }
+
       setEditingItem(null)
     } catch {
-      setError("Failed to update brick cost.")
+      setError("Failed to update cost setting.")
     } finally {
       setIsSubmitting(false)
     }
@@ -265,13 +308,15 @@ export function BrickCostsManager() {
         return
       }
 
-      if (category === "manufacturing") {
+      if (category === "day_wage") {
+        setDayWages((prev) => prev.filter((item) => item.id !== id))
+      } else if (category === "manufacturing") {
         setManufacturing((prev) => prev.filter((item) => item.id !== id))
       } else {
         setDelivery((prev) => prev.filter((item) => item.id !== id))
       }
     } catch {
-      setError("Failed to delete brick cost.")
+      setError("Failed to delete cost setting.")
     }
   }
 
@@ -287,28 +332,44 @@ export function BrickCostsManager() {
         delivery.length
       : 0
 
-  function renderTable(category: BrickCostCategory, items: BrickCostRecord[]) {
+  const avgDayWage =
+    dayWages.length > 0
+      ? dayWages.reduce((sum, item) => sum + item.costPerDay, 0) /
+        dayWages.length
+      : 0
+
+  function renderCostTable(
+    category: BrickCostCategory,
+    rows: Array<{ id: string; label: string; amount: number; isActive: boolean }>
+  ) {
     if (isLoading) {
       return <TableSkeleton columns={4} rows={4} />
     }
 
-    if (items.length === 0) {
+    if (rows.length === 0) {
       return (
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              {category === "manufacturing" ? <FactoryIcon /> : <TruckIcon />}
+              {category === "manufacturing" ? (
+                <FactoryIcon />
+              ) : category === "delivery" ? (
+                <TruckIcon />
+              ) : (
+                <CalendarClockIcon />
+              )}
             </EmptyMedia>
             <EmptyTitle>
-              No{" "}
               {category === "manufacturing"
-                ? "manufacturing costs"
-                : "delivery costs"}{" "}
-              configured
+                ? "No labour manufacturing costs configured"
+                : category === "delivery"
+                  ? "No labour delivery costs configured"
+                  : "No labour day-wage rates configured"}
             </EmptyTitle>
             <EmptyDescription>
-              Add your first brick type and cost per brick above to use it in
-              project costing and exports.
+              {category === "day_wage"
+                ? "Add a labour role and cost per day above to track daily wage expenses."
+                : "Add a brick type and cost per brick above to use it in project costing and exports."}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -319,22 +380,26 @@ export function BrickCostsManager() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Bricks Type</TableHead>
-            <TableHead>Cost per Brick</TableHead>
+            <TableHead>
+              {category === "day_wage" ? "Labour Role" : "Bricks Type"}
+            </TableHead>
+            <TableHead>
+              {category === "day_wage" ? "Cost per Day" : "Cost per Brick"}
+            </TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {items.map((item) => (
-            <TableRow key={item.id}>
-              <TableCell className="font-medium">{item.brickType}</TableCell>
+          {rows.map((row) => (
+            <TableRow key={row.id}>
+              <TableCell className="font-medium">{row.label}</TableCell>
               <TableCell className="font-mono">
-                {formatCurrency(item.costPerBrick)}
+                {formatCurrency(row.amount)}
               </TableCell>
               <TableCell>
-                <Badge variant={item.isActive ? "success" : "secondary"}>
-                  {item.isActive ? "Active" : "Inactive"}
+                <Badge variant={row.isActive ? "success" : "secondary"}>
+                  {row.isActive ? "Active" : "Inactive"}
                 </Badge>
               </TableCell>
               <TableCell className="text-right">
@@ -343,8 +408,8 @@ export function BrickCostsManager() {
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Edit ${item.brickType}`}
-                    onClick={() => openEditDialog(category, item)}
+                    aria-label={`Edit ${row.label}`}
+                    onClick={() => openEditDialog(category, row)}
                   >
                     <PencilIcon />
                   </Button>
@@ -352,8 +417,8 @@ export function BrickCostsManager() {
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Delete ${item.brickType}`}
-                    onClick={() => handleDelete(category, item.id)}
+                    aria-label={`Delete ${row.label}`}
+                    onClick={() => handleDelete(category, row.id)}
                   >
                     <Trash2Icon />
                   </Button>
@@ -378,7 +443,7 @@ export function BrickCostsManager() {
           </AlertTitle>
           <AlertDescription>
             {setupRequired
-              ? "Configure TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in .env.local and run `bun run db:push` to persist brick cost settings."
+              ? "Configure TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in .env.local and run `bun run db:push` to persist cost settings."
               : error}
           </AlertDescription>
         </Alert>
@@ -395,38 +460,39 @@ export function BrickCostsManager() {
           <Card>
             <CardHeader>
               <CardDescription className="flex items-center justify-between">
-                <span>Manufacturing Rates</span>
+                <span>Labour Manufacturing</span>
                 <FactoryIcon className="text-muted-foreground" />
               </CardDescription>
               <CardTitle>{manufacturing.length} Brick Types</CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">
-              Avg cost per brick: {formatCurrency(avgManufacturing)}
+              Avg labour cost: {formatCurrency(avgManufacturing)} / brick
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
               <CardDescription className="flex items-center justify-between">
-                <span>Delivery Rates</span>
-                <TruckIcon className="text-muted-foreground" />
+                <span>Labour Day-Wage</span>
+                <CalendarClockIcon className="text-muted-foreground" />
               </CardDescription>
-              <CardTitle>{delivery.length} Brick Types</CardTitle>
+              <CardTitle>{dayWages.length} Roles</CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">
-              Avg cost per brick: {formatCurrency(avgDelivery)}
+              Avg day-wage: {formatCurrency(avgDayWage)} / day
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardDescription>Combined Avg Landed Rate</CardDescription>
-              <CardTitle>
-                {formatCurrency(avgManufacturing + avgDelivery)} / brick
-              </CardTitle>
+              <CardDescription className="flex items-center justify-between">
+                <span>Labour Delivery</span>
+                <TruckIcon className="text-muted-foreground" />
+              </CardDescription>
+              <CardTitle>{delivery.length} Brick Types</CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">
-              Manufacturing + delivery baseline across configured types.
+              Avg delivery labour: {formatCurrency(avgDelivery)} / brick
             </CardContent>
           </Card>
         </div>
@@ -437,16 +503,22 @@ export function BrickCostsManager() {
         onValueChange={(value) => {
           setActiveTab(value as BrickCostCategory)
           setFormError(null)
+          setLabelInput("")
+          setAmountInput("")
         }}
       >
         <TabsList>
           <TabsTrigger value="manufacturing">
             <FactoryIcon />
-            <span>Manufacturing Costs</span>
+            <span>Labour Manufacturing</span>
+          </TabsTrigger>
+          <TabsTrigger value="day_wage">
+            <CalendarClockIcon />
+            <span>Labour Day-Wage</span>
           </TabsTrigger>
           <TabsTrigger value="delivery">
             <TruckIcon />
-            <span>Delivery Costs</span>
+            <span>Labour Delivery</span>
           </TabsTrigger>
         </TabsList>
 
@@ -454,42 +526,54 @@ export function BrickCostsManager() {
           <CardHeader>
             <CardTitle>
               {activeTab === "manufacturing"
-                ? "Add Brick Manufacturing Cost"
-                : "Add Brick Delivery Cost"}
+                ? "Add Labour Manufacturing Cost"
+                : activeTab === "day_wage"
+                  ? "Add Labour Day-Wage Rate"
+                  : "Add Labour Delivery Cost"}
             </CardTitle>
             <CardDescription>
               {activeTab === "manufacturing"
-                ? "Configure production cost per brick for each brick type."
-                : "Configure transport and delivery cost per brick for each brick type."}
+                ? "Configure per-brick labour manufacturing cost for each brick type."
+                : activeTab === "day_wage"
+                  ? "Configure daily wage cost per day for labour roles."
+                  : "Configure per-brick labour delivery cost for each brick type."}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleAdd}>
               <FieldGroup className="grid gap-4 sm:grid-cols-[1fr_200px_auto] sm:items-end">
                 <Field data-invalid={Boolean(formError) || undefined}>
-                  <FieldLabel htmlFor="brick-type-input">Bricks Type</FieldLabel>
+                  <FieldLabel htmlFor="cost-label-input">
+                    {activeTab === "day_wage" ? "Labour Role" : "Bricks Type"}
+                  </FieldLabel>
                   <Input
-                    id="brick-type-input"
-                    placeholder="e.g. Red Clay Brick"
-                    value={brickType}
+                    id="cost-label-input"
+                    placeholder={
+                      activeTab === "day_wage"
+                        ? "e.g. Kiln Operator, Mason, Helper"
+                        : "e.g. Red Clay Brick"
+                    }
+                    value={labelInput}
                     aria-invalid={Boolean(formError) || undefined}
-                    onChange={(e) => setBrickType(e.target.value)}
+                    onChange={(e) => setLabelInput(e.target.value)}
                   />
                 </Field>
 
                 <Field data-invalid={Boolean(formError) || undefined}>
-                  <FieldLabel htmlFor="cost-per-brick-input">
-                    Cost per Brick
+                  <FieldLabel htmlFor="cost-amount-input">
+                    {activeTab === "day_wage"
+                      ? "Cost per Day"
+                      : "Cost per Brick"}
                   </FieldLabel>
                   <Input
-                    id="cost-per-brick-input"
+                    id="cost-amount-input"
                     type="number"
                     min="0"
                     step="0.01"
                     placeholder="0.00"
-                    value={costPerBrick}
+                    value={amountInput}
                     aria-invalid={Boolean(formError) || undefined}
-                    onChange={(e) => setCostPerBrick(e.target.value)}
+                    onChange={(e) => setAmountInput(e.target.value)}
                   />
                 </Field>
 
@@ -510,13 +594,43 @@ export function BrickCostsManager() {
         <TabsContent value="manufacturing">
           <Card>
             <CardHeader>
-              <CardTitle>Brick Manufacturing Costs</CardTitle>
+              <CardTitle>Labour Manufacturing Costs (Per Brick)</CardTitle>
               <CardDescription>
-                Configured manufacturing cost per brick by brick type.
+                Per-brick labour manufacturing cost configured by brick type.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {renderTable("manufacturing", manufacturing)}
+              {renderCostTable(
+                "manufacturing",
+                manufacturing.map((item) => ({
+                  id: item.id,
+                  label: item.brickType,
+                  amount: item.costPerBrick,
+                  isActive: item.isActive,
+                }))
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="day_wage">
+          <Card>
+            <CardHeader>
+              <CardTitle>Labour Day-Wage Rates (Per Day)</CardTitle>
+              <CardDescription>
+                Daily labour wage cost per day configured by role.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {renderCostTable(
+                "day_wage",
+                dayWages.map((item) => ({
+                  id: item.id,
+                  label: item.labourRole,
+                  amount: item.costPerDay,
+                  isActive: item.isActive,
+                }))
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -524,12 +638,22 @@ export function BrickCostsManager() {
         <TabsContent value="delivery">
           <Card>
             <CardHeader>
-              <CardTitle>Brick Delivery Costs</CardTitle>
+              <CardTitle>Labour Delivery Costs (Per Brick)</CardTitle>
               <CardDescription>
-                Configured delivery cost per brick by brick type.
+                Per-brick labour delivery cost configured by brick type.
               </CardDescription>
             </CardHeader>
-            <CardContent>{renderTable("delivery", delivery)}</CardContent>
+            <CardContent>
+              {renderCostTable(
+                "delivery",
+                delivery.map((item) => ({
+                  id: item.id,
+                  label: item.brickType,
+                  amount: item.costPerBrick,
+                  isActive: item.isActive,
+                }))
+              )}
+            </CardContent>
           </Card>
         </TabsContent>
       </Tabs>
@@ -543,38 +667,47 @@ export function BrickCostsManager() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              Edit{" "}
               {editingItem?.category === "manufacturing"
-                ? "Manufacturing Cost"
-                : "Delivery Cost"}
+                ? "Edit Labour Manufacturing Cost"
+                : editingItem?.category === "day_wage"
+                  ? "Edit Labour Day-Wage Rate"
+                  : "Edit Labour Delivery Cost"}
             </DialogTitle>
             <DialogDescription>
-              Update the brick type name or cost per brick.
+              {editingItem?.category === "day_wage"
+                ? "Update the labour role or cost per day."
+                : "Update the brick type name or cost per brick."}
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleUpdate} className="flex flex-col gap-4">
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="edit-brick-type">Bricks Type</FieldLabel>
+                <FieldLabel htmlFor="edit-cost-label">
+                  {editingItem?.category === "day_wage"
+                    ? "Labour Role"
+                    : "Bricks Type"}
+                </FieldLabel>
                 <Input
-                  id="edit-brick-type"
-                  value={editBrickType}
-                  onChange={(e) => setEditBrickType(e.target.value)}
+                  id="edit-cost-label"
+                  value={editLabel}
+                  onChange={(e) => setEditLabel(e.target.value)}
                   required
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="edit-cost-per-brick">
-                  Cost per Brick
+                <FieldLabel htmlFor="edit-cost-amount">
+                  {editingItem?.category === "day_wage"
+                    ? "Cost per Day"
+                    : "Cost per Brick"}
                 </FieldLabel>
                 <Input
-                  id="edit-cost-per-brick"
+                  id="edit-cost-amount"
                   type="number"
                   min="0"
                   step="0.01"
-                  value={editCostPerBrick}
-                  onChange={(e) => setEditCostPerBrick(e.target.value)}
+                  value={editAmount}
+                  onChange={(e) => setEditAmount(e.target.value)}
                   required
                 />
               </Field>

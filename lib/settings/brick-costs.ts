@@ -1,4 +1,4 @@
-export type BrickCostCategory = "manufacturing" | "delivery"
+export type BrickCostCategory = "manufacturing" | "delivery" | "day_wage"
 
 export interface BrickCostRecord {
   id: string
@@ -8,43 +8,76 @@ export interface BrickCostRecord {
   updatedAt: string
 }
 
-export interface BrickCostInput {
+export interface LabourDayWageRecord {
+  id: string
+  labourRole: string
+  costPerDay: number
+  isActive: boolean
+  updatedAt: string
+}
+
+export interface CostSettingInput {
   category: BrickCostCategory
-  brickType: string
-  costPerBrick: number
+  label: string
+  amount: number
   isActive?: boolean
 }
 
-export function validateBrickCostInput(payload: unknown): {
-  valid: true
-  data: BrickCostInput
-} | {
-  valid: false
-  error: string
-} {
+export function validateCostSettingInput(payload: unknown):
+  | {
+      valid: true
+      data: CostSettingInput
+    }
+  | {
+      valid: false
+      error: string
+    } {
   if (!payload || typeof payload !== "object") {
     return { valid: false, error: "Invalid request payload." }
   }
 
   const record = payload as Record<string, unknown>
   const category = record.category
-  if (category !== "manufacturing" && category !== "delivery") {
+  if (
+    category !== "manufacturing" &&
+    category !== "delivery" &&
+    category !== "day_wage"
+  ) {
     return {
       valid: false,
-      error: "Category must be either 'manufacturing' or 'delivery'.",
+      error:
+        "Category must be 'manufacturing', 'delivery', or 'day_wage'.",
     }
   }
 
-  const rawType = typeof record.brickType === "string" ? record.brickType.trim() : ""
-  if (!rawType) {
-    return { valid: false, error: "Brick type is required." }
-  }
+  const rawLabel =
+    typeof record.label === "string"
+      ? record.label.trim()
+      : typeof record.brickType === "string"
+        ? record.brickType.trim()
+        : typeof record.labourRole === "string"
+          ? record.labourRole.trim()
+          : ""
 
-  const cost = Number(record.costPerBrick)
-  if (!Number.isFinite(cost) || cost < 0) {
+  if (!rawLabel) {
     return {
       valid: false,
-      error: "Cost per brick must be a valid non-negative number.",
+      error:
+        category === "day_wage"
+          ? "Labour role / type is required."
+          : "Brick type is required.",
+    }
+  }
+
+  const rawAmount = record.amount ?? record.costPerBrick ?? record.costPerDay
+  const amount = Number(rawAmount)
+  if (!Number.isFinite(amount) || amount < 0) {
+    return {
+      valid: false,
+      error:
+        category === "day_wage"
+          ? "Cost per day must be a valid non-negative number."
+          : "Cost per brick must be a valid non-negative number.",
     }
   }
 
@@ -55,8 +88,8 @@ export function validateBrickCostInput(payload: unknown): {
     valid: true,
     data: {
       category,
-      brickType: rawType,
-      costPerBrick: Math.round(cost * 10000) / 10000,
+      label: rawLabel,
+      amount: Math.round(amount * 10000) / 10000,
       isActive,
     },
   }

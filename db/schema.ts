@@ -228,7 +228,7 @@ export const brickManufacturingCosts = sqliteTable(
 )
 
 /**
- * Settings: Brick delivery cost per brick by brick type.
+ * Settings: Labour delivery cost per brick by brick type.
  */
 export const brickDeliveryCosts = sqliteTable(
   "brick_delivery_costs",
@@ -253,5 +253,34 @@ export const brickDeliveryCosts = sqliteTable(
     index("brick_delivery_costs_active_idx").on(table.isActive),
     index("brick_delivery_costs_updated_at_idx").on(table.updatedAt),
     index("brick_delivery_costs_updated_by_idx").on(table.updatedById),
+  ]
+)
+
+/**
+ * Settings: Labour day-wage cost per day by labour role/category.
+ */
+export const labourDayWages = sqliteTable(
+  "labour_day_wages",
+  {
+    id: text("id").primaryKey(),
+    labourRole: text("labour_role").notNull().unique(),
+    costPerDay: real("cost_per_day").notNull(),
+    isActive: integer("is_active", { mode: "boolean" })
+      .notNull()
+      .default(true),
+    updatedById: text("updated_by_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index("labour_day_wages_active_idx").on(table.isActive),
+    index("labour_day_wages_updated_at_idx").on(table.updatedAt),
+    index("labour_day_wages_updated_by_idx").on(table.updatedById),
   ]
 )

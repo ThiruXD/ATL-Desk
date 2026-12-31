@@ -2,20 +2,18 @@ import { asc, eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
 
 import { getDb } from "@/db"
-import { brickDeliveryCosts, brickManufacturingCosts } from "@/db/schema"
 import {
-  type BrickCostCategory,
+  brickDeliveryCosts,
+  brickManufacturingCosts,
+  labourDayWages,
+} from "@/db/schema"
+import {
   type BrickCostRecord,
-  validateBrickCostInput,
+  type LabourDayWageRecord,
+  validateCostSettingInput,
 } from "@/lib/settings/brick-costs"
 
-function getTable(category: BrickCostCategory) {
-  return category === "manufacturing"
-    ? brickManufacturingCosts
-    : brickDeliveryCosts
-}
-
-function serializeRow(row: {
+function serializeBrickRow(row: {
   id: string
   brickType: string
   costPerBrick: number
@@ -31,10 +29,26 @@ function serializeRow(row: {
   }
 }
 
+function serializeWageRow(row: {
+  id: string
+  labourRole: string
+  costPerDay: number
+  isActive: boolean
+  updatedAt: Date
+}): LabourDayWageRecord {
+  return {
+    id: row.id,
+    labourRole: row.labourRole,
+    costPerDay: row.costPerDay,
+    isActive: row.isActive,
+    updatedAt: row.updatedAt.toISOString(),
+  }
+}
+
 export async function GET() {
   try {
     const db = getDb()
-    const [manufacturing, delivery] = await Promise.all([
+    const [manufacturing, delivery, dayWages] = await Promise.all([
       db
         .select()
         .from(brickManufacturingCosts)
@@ -43,15 +57,20 @@ export async function GET() {
         .select()
         .from(brickDeliveryCosts)
         .orderBy(asc(brickDeliveryCosts.brickType)),
+      db
+        .select()
+        .from(labourDayWages)
+        .orderBy(asc(labourDayWages.labourRole)),
     ])
 
     return NextResponse.json({
-      manufacturing: manufacturing.map(serializeRow),
-      delivery: delivery.map(serializeRow),
+      manufacturing: manufacturing.map(serializeBrickRow),
+      delivery: delivery.map(serializeBrickRow),
+      dayWages: dayWages.map(serializeWageRow),
     })
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Failed to load brick costs."
+      error instanceof Error ? error.message : "Failed to load cost settings."
     const setupRequired = message.includes("TURSO_DATABASE_URL")
 
     return NextResponse.json(
@@ -60,6 +79,7 @@ export async function GET() {
         setupRequired,
         manufacturing: [],
         delivery: [],
+        dayWages: [],
       },
       { status: setupRequired ? 503 : 500 }
     )
@@ -69,37 +89,63 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const parsed = validateBrickCostInput(body)
+    const parsed = validateCostSettingInput(body)
     if (!parsed.valid) {
       return NextResponse.json({ error: parsed.error }, { status: 400 })
     }
 
     const db = getDb()
-    const table = getTable(parsed.data.category)
     const now = new Date()
     const id = crypto.randomUUID()
+
+    if (parsed.data.category === "day_wage") {
+      const [created] = await db
+        .insert(labourDayWages)
+        .values({
+          id,
+          labourRole: parsed.data.label,
+          costPerDay: parsed.data.amount,
+          isActive: parsed.data.isActive ?? true,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning()
+
+      return NextResponse.json(
+        { item: serializeWageRow(created) },
+        { status: 201 }
+      )
+    }
+
+    const table =
+      parsed.data.category === "manufacturing"
+        ? brickManufacturingCosts
+        : brickDeliveryCosts
 
     const [created] = await db
       .insert(table)
       .values({
         id,
-        brickType: parsed.data.brickType,
-        costPerBrick: parsed.data.costPerBrick,
+        brickType: parsed.data.label,
+        costPerBrick: parsed.data.amount,
         isActive: parsed.data.isActive ?? true,
         createdAt: now,
         updatedAt: now,
       })
       .returning()
 
-    return NextResponse.json({ item: serializeRow(created) }, { status: 201 })
+    return NextResponse.json(
+      { item: serializeBrickRow(created) },
+      { status: 201 }
+    )
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Failed to save brick cost."
+      error instanceof Error ? error.message : "Failed to save cost setting."
     const isUniqueConflict = message.toLowerCase().includes("unique")
     return NextResponse.json(
       {
         error: isUniqueConflict
-          ? "A cost entry for this brick type already exists."
+          ? "An entry with this name already exists."
           : message,
       },
       { status: isUniqueConflict ? 409 : 500 }
@@ -118,19 +164,42 @@ export async function PATCH(request: Request) {
       )
     }
 
-    const parsed = validateBrickCostInput(body)
+    const parsed = validateCostSettingInput(body)
     if (!parsed.valid) {
       return NextResponse.json({ error: parsed.error }, { status: 400 })
     }
 
     const db = getDb()
-    const table = getTable(parsed.data.category)
+
+    if (parsed.data.category === "day_wage") {
+      const [updated] = await db
+        .update(labourDayWages)
+        .set({
+          labourRole: parsed.data.label,
+          costPerDay: parsed.data.amount,
+          isActive: parsed.data.isActive ?? true,
+          updatedAt: new Date(),
+        })
+        .where(eq(labourDayWages.id, id))
+        .returning()
+
+      if (!updated) {
+        return NextResponse.json({ error: "Entry not found." }, { status: 404 })
+      }
+
+      return NextResponse.json({ item: serializeWageRow(updated) })
+    }
+
+    const table =
+      parsed.data.category === "manufacturing"
+        ? brickManufacturingCosts
+        : brickDeliveryCosts
 
     const [updated] = await db
       .update(table)
       .set({
-        brickType: parsed.data.brickType,
-        costPerBrick: parsed.data.costPerBrick,
+        brickType: parsed.data.label,
+        costPerBrick: parsed.data.amount,
         isActive: parsed.data.isActive ?? true,
         updatedAt: new Date(),
       })
@@ -141,15 +210,15 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Entry not found." }, { status: 404 })
     }
 
-    return NextResponse.json({ item: serializeRow(updated) })
+    return NextResponse.json({ item: serializeBrickRow(updated) })
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Failed to update brick cost."
+      error instanceof Error ? error.message : "Failed to update cost setting."
     const isUniqueConflict = message.toLowerCase().includes("unique")
     return NextResponse.json(
       {
         error: isUniqueConflict
-          ? "A cost entry for this brick type already exists."
+          ? "An entry with this name already exists."
           : message,
       },
       { status: isUniqueConflict ? 409 : 500 }
@@ -163,7 +232,12 @@ export async function DELETE(request: Request) {
     const id = searchParams.get("id")
     const category = searchParams.get("category")
 
-    if (!id || (category !== "manufacturing" && category !== "delivery")) {
+    if (
+      !id ||
+      (category !== "manufacturing" &&
+        category !== "delivery" &&
+        category !== "day_wage")
+    ) {
       return NextResponse.json(
         { error: "Valid id and category query parameters are required." },
         { status: 400 }
@@ -171,13 +245,20 @@ export async function DELETE(request: Request) {
     }
 
     const db = getDb()
-    const table = getTable(category)
-    await db.delete(table).where(eq(table.id, id))
+    if (category === "day_wage") {
+      await db.delete(labourDayWages).where(eq(labourDayWages.id, id))
+    } else {
+      const table =
+        category === "manufacturing"
+          ? brickManufacturingCosts
+          : brickDeliveryCosts
+      await db.delete(table).where(eq(table.id, id))
+    }
 
     return NextResponse.json({ deleted: true, id })
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Failed to delete brick cost."
+      error instanceof Error ? error.message : "Failed to delete cost setting."
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }
