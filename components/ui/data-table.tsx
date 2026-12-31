@@ -310,17 +310,17 @@ export function DataTable<T>({
     const blob =
       format === "csv"
         ? new Blob([generateCsv(headers, body)], {
-            type: "text/csv;charset=utf-8",
-          })
+          type: "text/csv;charset=utf-8",
+        })
         : (() => {
-            const ws = XLSX.utils.aoa_to_sheet([headers, ...body])
-            const wb = XLSX.utils.book_new()
-            XLSX.utils.book_append_sheet(wb, ws, "Selected")
-            const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" })
-            return new Blob([new Uint8Array(buf)], {
-              type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            })
-          })()
+          const ws = XLSX.utils.aoa_to_sheet([headers, ...body])
+          const wb = XLSX.utils.book_new()
+          XLSX.utils.book_append_sheet(wb, ws, "Selected")
+          const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" })
+          return new Blob([new Uint8Array(buf)], {
+            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          })
+        })()
 
     const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
@@ -551,7 +551,7 @@ export function DataTable<T>({
                     onClick={() => handleThermalBluetooth(selectedRows)}
                   >
                     <Share2Icon />
-                    <span>Thermal Print (BT)</span>
+                    <span>Thermal Print</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => handleBulkExport("csv")}>
                     <DownloadIcon />
@@ -715,7 +715,7 @@ export function DataTable<T>({
                                   onClick={() => handleThermalBluetooth([row])}
                                 >
                                   <Share2Icon />
-                                  <span>Thermal Print (BT)</span>
+                                  <span>Thermal Print</span>
                                 </DropdownMenuItem>
                               </>
                             )}
