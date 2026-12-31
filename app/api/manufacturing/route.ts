@@ -110,8 +110,24 @@ export async function POST(request: Request) {
           : null
       const notes = body.notes ? String(body.notes).trim() : null
 
-      if (!workDate || !brickType || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(ratePerBrick) || ratePerBrick < 0) {
-        return NextResponse.json({ error: "Valid date, brick type, quantity, and rate are required." }, { status: 400 })
+      if (
+        !workDate ||
+        !brickType ||
+        !Number.isFinite(quantity) ||
+        quantity <= 0 ||
+        !Number.isFinite(ratePerBrick) ||
+        ratePerBrick < 0 ||
+        body.cementBagsUsed === undefined ||
+        body.cementBagsUsed === null ||
+        !labours
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "Date, shift, brick type, quantity, rate, cement bags used, and at least one labour are required.",
+          },
+          { status: 400 }
+        )
       }
 
       const totalAmount = Math.round(quantity * ratePerBrick * 100) / 100

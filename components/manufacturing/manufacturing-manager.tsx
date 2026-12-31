@@ -268,7 +268,7 @@ export function ManufacturingManager() {
     setTypeInput("")
     setQtyOrDaysInput(activeTab === "labour_work" ? "1" : "")
     setRateInput("")
-    setCementBagsInput("0")
+    setCementBagsInput("")
     setTokenLabours([])
     setIsRateUnlocked(false)
     setNotesInput("")
@@ -331,6 +331,24 @@ export function ManufacturingManager() {
               notes: notesInput.trim() || null,
             }
 
+    if (activeTab === "token") {
+      if (!shiftInput) {
+        setFormError("Shift is required.")
+        return
+      }
+      if (
+        cementBagsInput.trim() === "" ||
+        !Number.isFinite(Number(cementBagsInput)) ||
+        Number(cementBagsInput) < 0
+      ) {
+        setFormError("Cement bags used is required (0 or more).")
+        return
+      }
+      if (tokenLabours.length === 0) {
+        setFormError("Please select at least one labour.")
+        return
+      }
+    }
     if (activeTab === "delivery" && !destinationInput.trim()) {
       setFormError("Destination is required.")
       return
@@ -991,8 +1009,10 @@ export function ManufacturingManager() {
                     type="number"
                     min="0"
                     step="1"
+                    placeholder="0"
                     value={cementBagsInput}
                     onChange={(e) => setCementBagsInput(e.target.value)}
+                    required
                   />
                 </Field>
               )}
