@@ -83,7 +83,8 @@ export function BrickCostsManager() {
   const [error, setError] = React.useState<string | null>(null)
   const [setupRequired, setSetupRequired] = React.useState(false)
 
-  // Add form state
+  // Add dialog state
+  const [isAddOpen, setIsAddOpen] = React.useState(false)
   const [labelInput, setLabelInput] = React.useState("")
   const [amountInput, setAmountInput] = React.useState("")
   const [formError, setFormError] = React.useState<string | null>(null)
@@ -220,6 +221,7 @@ export function BrickCostsManager() {
 
       setLabelInput("")
       setAmountInput("")
+      setIsAddOpen(false)
     } catch {
       setFormError("Failed to save cost setting.")
     } finally {
@@ -530,98 +532,48 @@ export function BrickCostsManager() {
           setAmountInput("")
         }}
       >
-        <TabsList className="grid h-auto w-full grid-cols-3 sm:inline-flex sm:h-8 sm:w-fit">
-          <TabsTrigger value="manufacturing" className="min-w-0 px-2 py-1.5 sm:px-2.5">
-            <FactoryIcon className="hidden sm:block" />
-            <span className="truncate">
-              <span className="sm:hidden">Mfg.</span>
-              <span className="hidden sm:inline">Labour Manufacturing</span>
-            </span>
-          </TabsTrigger>
-          <TabsTrigger value="day_wage" className="min-w-0 px-2 py-1.5 sm:px-2.5">
-            <CalendarClockIcon className="hidden sm:block" />
-            <span className="truncate">
-              <span className="sm:hidden">Day-Wage</span>
-              <span className="hidden sm:inline">Labour Day-Wage</span>
-            </span>
-          </TabsTrigger>
-          <TabsTrigger value="delivery" className="min-w-0 px-2 py-1.5 sm:px-2.5">
-            <TruckIcon className="hidden sm:block" />
-            <span className="truncate">
-              <span className="sm:hidden">Delivery</span>
-              <span className="hidden sm:inline">Labour Delivery</span>
-            </span>
-          </TabsTrigger>
-        </TabsList>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <TabsList className="grid h-auto w-full grid-cols-3 sm:inline-flex sm:h-8 sm:w-fit">
+            <TabsTrigger value="manufacturing" className="min-w-0 px-2 py-1.5 sm:px-2.5">
+              <FactoryIcon className="hidden sm:block" />
+              <span className="truncate">
+                <span className="sm:hidden">Mfg.</span>
+                <span className="hidden sm:inline">Labour Manufacturing</span>
+              </span>
+            </TabsTrigger>
+            <TabsTrigger value="day_wage" className="min-w-0 px-2 py-1.5 sm:px-2.5">
+              <CalendarClockIcon className="hidden sm:block" />
+              <span className="truncate">
+                <span className="sm:hidden">Day-Wage</span>
+                <span className="hidden sm:inline">Labour Day-Wage</span>
+              </span>
+            </TabsTrigger>
+            <TabsTrigger value="delivery" className="min-w-0 px-2 py-1.5 sm:px-2.5">
+              <TruckIcon className="hidden sm:block" />
+              <span className="truncate">
+                <span className="sm:hidden">Delivery</span>
+                <span className="hidden sm:inline">Labour Delivery</span>
+              </span>
+            </TabsTrigger>
+          </TabsList>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              {activeTab === "manufacturing"
-                ? "Add Labour Manufacturing Cost"
-                : activeTab === "day_wage"
-                  ? "Add Labour Day-Wage Rate"
-                  : "Add Labour Delivery Cost"}
-            </CardTitle>
-            <CardDescription>
-              {activeTab === "manufacturing"
-                ? "Configure per-brick labour manufacturing cost for each brick type."
-                : activeTab === "day_wage"
-                  ? "Configure daily wage cost per day for labour roles."
-                  : "Configure per-brick labour delivery cost for each brick type."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleAdd}>
-              <FieldGroup className="grid gap-4 sm:grid-cols-[1fr_200px_auto] sm:items-end">
-                <Field data-invalid={Boolean(formError) || undefined}>
-                  <FieldLabel htmlFor="cost-label-input">
-                    {activeTab === "day_wage" ? "Labour Role" : "Bricks Type"}
-                  </FieldLabel>
-                  <Input
-                    id="cost-label-input"
-                    placeholder={
-                      activeTab === "day_wage"
-                        ? "e.g. Kiln Operator, Mason, Helper"
-                        : "e.g. Red Clay Brick"
-                    }
-                    value={labelInput}
-                    aria-invalid={Boolean(formError) || undefined}
-                    onChange={(e) => setLabelInput(e.target.value)}
-                  />
-                </Field>
-
-                <Field data-invalid={Boolean(formError) || undefined}>
-                  <FieldLabel htmlFor="cost-amount-input">
-                    {activeTab === "day_wage"
-                      ? "Cost per Day"
-                      : "Cost per Brick"}
-                  </FieldLabel>
-                  <Input
-                    id="cost-amount-input"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="0.00"
-                    value={amountInput}
-                    aria-invalid={Boolean(formError) || undefined}
-                    onChange={(e) => setAmountInput(e.target.value)}
-                  />
-                </Field>
-
-                <Button type="submit" disabled={isSubmitting || setupRequired}>
-                  <PlusIcon data-icon="inline-start" />
-                  Save Rate
-                </Button>
-              </FieldGroup>
-              {formError && (
-                <FieldDescription className="mt-2 text-destructive">
-                  {formError}
-                </FieldDescription>
-              )}
-            </form>
-          </CardContent>
-        </Card>
+          <Button
+            type="button"
+            disabled={setupRequired}
+            className="w-full sm:w-auto"
+            onClick={() => {
+              setFormError(null)
+              setIsAddOpen(true)
+            }}
+          >
+            <PlusIcon data-icon="inline-start" />
+            {activeTab === "manufacturing"
+              ? "Add Manufacturing Rate"
+              : activeTab === "day_wage"
+                ? "Add Day-Wage Rate"
+                : "Add Delivery Rate"}
+          </Button>
+        </div>
 
         <TabsContent value="manufacturing">
           <Card>
@@ -689,6 +641,93 @@ export function BrickCostsManager() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <Dialog
+        open={isAddOpen}
+        onOpenChange={(open) => {
+          if (!open && !isSubmitting) {
+            setIsAddOpen(false)
+            setFormError(null)
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {activeTab === "manufacturing"
+                ? "Add Labour Manufacturing Cost"
+                : activeTab === "day_wage"
+                  ? "Add Labour Day-Wage Rate"
+                  : "Add Labour Delivery Cost"}
+            </DialogTitle>
+            <DialogDescription>
+              {activeTab === "manufacturing"
+                ? "Configure per-brick labour manufacturing cost for a brick type."
+                : activeTab === "day_wage"
+                  ? "Configure daily wage cost per day for a labour role."
+                  : "Configure per-brick labour delivery cost for a brick type."}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleAdd} className="flex flex-col gap-4">
+            <FieldGroup>
+              <Field data-invalid={Boolean(formError) || undefined}>
+                <FieldLabel htmlFor="cost-label-input">
+                  {activeTab === "day_wage" ? "Labour Role" : "Bricks Type"}
+                </FieldLabel>
+                <Input
+                  id="cost-label-input"
+                  placeholder={
+                    activeTab === "day_wage"
+                      ? "e.g. Kiln Operator, Mason, Helper"
+                      : "e.g. Red Clay Brick"
+                  }
+                  value={labelInput}
+                  aria-invalid={Boolean(formError) || undefined}
+                  onChange={(e) => setLabelInput(e.target.value)}
+                />
+              </Field>
+
+              <Field data-invalid={Boolean(formError) || undefined}>
+                <FieldLabel htmlFor="cost-amount-input">
+                  {activeTab === "day_wage" ? "Cost per Day" : "Cost per Brick"}
+                </FieldLabel>
+                <Input
+                  id="cost-amount-input"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={amountInput}
+                  aria-invalid={Boolean(formError) || undefined}
+                  onChange={(e) => setAmountInput(e.target.value)}
+                />
+              </Field>
+            </FieldGroup>
+
+            {formError && (
+              <FieldDescription className="text-destructive">
+                {formError}
+              </FieldDescription>
+            )}
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isSubmitting}
+                onClick={() => setIsAddOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting || setupRequired}>
+                <PlusIcon data-icon="inline-start" />
+                {isSubmitting ? "Saving..." : "Save Rate"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={Boolean(editingItem)}

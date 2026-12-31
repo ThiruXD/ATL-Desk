@@ -106,7 +106,8 @@ export function ProfilesManager() {
   const [setupRequired, setSetupRequired] = React.useState(false)
   const [roleFilter, setRoleFilter] = React.useState<string>("all")
 
-  // Create form state
+  // Create dialog state
+  const [isAddOpen, setIsAddOpen] = React.useState(false)
   const [name, setName] = React.useState("")
   const [email, setEmail] = React.useState("")
   const [phone, setPhone] = React.useState("")
@@ -210,6 +211,7 @@ export function ProfilesManager() {
       setEmail("")
       setPhone("")
       setLinkedEntityId("")
+      setIsAddOpen(false)
     } catch {
       setFormError("Failed to create profile.")
     } finally {
@@ -382,89 +384,6 @@ export function ProfilesManager() {
 
         <TabsContent value="profiles" className="flex flex-col gap-4">
           <Card>
-            <CardHeader>
-              <CardTitle>Add User Profile &amp; Role</CardTitle>
-              <CardDescription>
-                Create a user profile and assign one of the 12 RBAC roles.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleCreate}>
-                <FieldGroup className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
-                  <Field data-invalid={Boolean(formError) || undefined}>
-                    <FieldLabel htmlFor="profile-name">Full Name</FieldLabel>
-                    <Input
-                      id="profile-name"
-                      placeholder="e.g. Karthik Kumar"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                    />
-                  </Field>
-
-                  <Field data-invalid={Boolean(formError) || undefined}>
-                    <FieldLabel htmlFor="profile-email">Email</FieldLabel>
-                    <Input
-                      id="profile-email"
-                      type="email"
-                      placeholder="karthik@atldesk.in"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                    />
-                  </Field>
-
-                  <Field>
-                    <FieldLabel htmlFor="profile-phone">Phone</FieldLabel>
-                    <Input
-                      id="profile-phone"
-                      placeholder="+91 98765 43210"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                    />
-                  </Field>
-
-                  <Field>
-                    <FieldLabel htmlFor="profile-role">RBAC Role</FieldLabel>
-                    <Select
-                      items={ROLE_SELECT_ITEMS}
-                      value={role}
-                      onValueChange={(value) => {
-                        if (value) setRole(value as UserRole)
-                      }}
-                    >
-                      <SelectTrigger id="profile-role" className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {ROLE_SELECT_ITEMS.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                              {item.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </Field>
-
-                  <Button
-                    type="submit"
-                    disabled={isSubmitting || setupRequired}
-                    className="w-full lg:w-auto"
-                  >
-                    <PlusIcon data-icon="inline-start" />
-                    Add Profile
-                  </Button>
-                </FieldGroup>
-                {formError && (
-                  <FieldDescription className="mt-2 text-destructive">
-                    {formError}
-                  </FieldDescription>
-                )}
-              </form>
-            </CardContent>
-          </Card>
-
-          <Card>
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle>User Profiles</CardTitle>
@@ -472,25 +391,42 @@ export function ProfilesManager() {
                   Manage user accounts, assigned roles, and active access.
                 </CardDescription>
               </div>
-              <div className="w-full sm:w-56">
-                <Select
-                  items={FILTER_ROLE_ITEMS}
-                  value={roleFilter}
-                  onValueChange={(value) => setRoleFilter(value ?? "all")}
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1 sm:w-52 sm:flex-none">
+                  <Select
+                    items={FILTER_ROLE_ITEMS}
+                    value={roleFilter}
+                    onValueChange={(value) => setRoleFilter(value ?? "all")}
+                  >
+                    <SelectTrigger
+                      aria-label="Filter by role"
+                      className="w-full"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {FILTER_ROLE_ITEMS.map((item) => (
+                          <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button
+                  type="button"
+                  disabled={setupRequired}
+                  className="shrink-0"
+                  onClick={() => {
+                    setFormError(null)
+                    setIsAddOpen(true)
+                  }}
                 >
-                  <SelectTrigger aria-label="Filter by role" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {FILTER_ROLE_ITEMS.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+                  <PlusIcon data-icon="inline-start" />
+                  Add Profile
+                </Button>
               </div>
             </CardHeader>
             <CardContent>
@@ -643,6 +579,105 @@ export function ProfilesManager() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <Dialog
+        open={isAddOpen}
+        onOpenChange={(open) => {
+          if (!open && !isSubmitting) {
+            setIsAddOpen(false)
+            setFormError(null)
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add User Profile &amp; Role</DialogTitle>
+            <DialogDescription>
+              Create a user profile and assign one of the 12 RBAC roles.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleCreate} className="flex flex-col gap-4">
+            <FieldGroup>
+              <Field data-invalid={Boolean(formError) || undefined}>
+                <FieldLabel htmlFor="profile-name">Full Name</FieldLabel>
+                <Input
+                  id="profile-name"
+                  placeholder="e.g. Karthik Kumar"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </Field>
+
+              <Field data-invalid={Boolean(formError) || undefined}>
+                <FieldLabel htmlFor="profile-email">Email</FieldLabel>
+                <Input
+                  id="profile-email"
+                  type="email"
+                  placeholder="karthik@atldesk.in"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="profile-phone">Phone</FieldLabel>
+                <Input
+                  id="profile-phone"
+                  placeholder="+91 98765 43210"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="profile-role">RBAC Role</FieldLabel>
+                <Select
+                  items={ROLE_SELECT_ITEMS}
+                  value={role}
+                  onValueChange={(value) => {
+                    if (value) setRole(value as UserRole)
+                  }}
+                >
+                  <SelectTrigger id="profile-role" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {ROLE_SELECT_ITEMS.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+            </FieldGroup>
+
+            {formError && (
+              <FieldDescription className="text-destructive">
+                {formError}
+              </FieldDescription>
+            )}
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isSubmitting}
+                onClick={() => setIsAddOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting || setupRequired}>
+                <PlusIcon data-icon="inline-start" />
+                {isSubmitting ? "Adding..." : "Add Profile"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={Boolean(editingProfile)}
