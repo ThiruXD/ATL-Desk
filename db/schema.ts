@@ -210,9 +210,7 @@ export const brickManufacturingCosts = sqliteTable(
     isActive: integer("is_active", { mode: "boolean" })
       .notNull()
       .default(true),
-    updatedById: text("updated_by_id").references(() => user.id, {
-      onDelete: "set null",
-    }),
+    updatedById: text("updated_by_id"),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
@@ -239,9 +237,7 @@ export const brickDeliveryCosts = sqliteTable(
     isActive: integer("is_active", { mode: "boolean" })
       .notNull()
       .default(true),
-    updatedById: text("updated_by_id").references(() => user.id, {
-      onDelete: "set null",
-    }),
+    updatedById: text("updated_by_id"),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
@@ -268,9 +264,7 @@ export const labourDayWages = sqliteTable(
     isActive: integer("is_active", { mode: "boolean" })
       .notNull()
       .default(true),
-    updatedById: text("updated_by_id").references(() => user.id, {
-      onDelete: "set null",
-    }),
+    updatedById: text("updated_by_id"),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
