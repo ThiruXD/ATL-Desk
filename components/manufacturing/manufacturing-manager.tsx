@@ -168,6 +168,9 @@ export function ManufacturingManager() {
   const [isLabourPickerOpen, setIsLabourPickerOpen] = React.useState(false)
   const [labourSearch, setLabourSearch] = React.useState("")
   const [labourPage, setLabourPage] = React.useState(1)
+  const [isProjectPickerOpen, setIsProjectPickerOpen] = React.useState(false)
+  const [projectSearch, setProjectSearch] = React.useState("")
+  const [projectPage, setProjectPage] = React.useState(1)
   const [isRateUnlocked, setIsRateUnlocked] = React.useState(false)
   const [isRateConfirmOpen, setIsRateConfirmOpen] = React.useState(false)
   const [duplicateTarget, setDuplicateTarget] =
@@ -214,6 +217,7 @@ export function ManufacturingManager() {
           projects?: Array<{
             id: string
             name: string
+            status?: string
             brickRequirements?: Array<{ brickType: string }>
           }>
         }
@@ -246,11 +250,13 @@ export function ManufacturingManager() {
           }))
         )
         setProjectOptions(
-          (constructionData.projects ?? []).map((p) => ({
-            value: p.name,
-            label: p.name,
-            brickRequirements: p.brickRequirements ?? [],
-          }))
+          (constructionData.projects ?? [])
+            .filter((p) => !p.status || p.status === "active")
+            .map((p) => ({
+              value: p.name,
+              label: p.name,
+              brickRequirements: p.brickRequirements ?? [],
+            }))
         )
         setDriverOptions(
           (transportData.drivers ?? []).map((d) => ({
@@ -650,6 +656,25 @@ export function ManufacturingManager() {
   const paginatedLabours = filteredLabours.slice(
     (safeLabourPage - 1) * LABOURS_PER_PAGE,
     safeLabourPage * LABOURS_PER_PAGE
+  )
+
+  const PROJECTS_PER_PAGE = 5
+  const filteredProjects = React.useMemo(() => {
+    const q = projectSearch.trim().toLowerCase()
+    if (!q) return projectOptions
+    return projectOptions.filter((item) =>
+      item.label.toLowerCase().includes(q)
+    )
+  }, [projectOptions, projectSearch])
+
+  const totalProjectPages = Math.max(
+    1,
+    Math.ceil(filteredProjects.length / PROJECTS_PER_PAGE)
+  )
+  const safeProjectPage = Math.min(projectPage, totalProjectPages)
+  const paginatedProjects = filteredProjects.slice(
+    (safeProjectPage - 1) * PROJECTS_PER_PAGE,
+    safeProjectPage * PROJECTS_PER_PAGE
   )
 
   const totalBricksMade = tokens.reduce((s, t) => s + t.quantity, 0)
@@ -1191,42 +1216,28 @@ export function ManufacturingManager() {
                       Destination Project
                     </FieldLabel>
                     {projectOptions.length > 0 ? (
-                      <Select
-                        items={[
-                          { value: null, label: "Select project" },
-                          ...projectOptions,
-                        ]}
-                        value={destinationInput || null}
-                        onValueChange={(val) => {
-                          const next = val ?? ""
-                          setDestinationInput(next)
-                          const proj = projectOptions.find(
-                            (p) => p.value === next
-                          )
-                          const reqs = proj?.brickRequirements ?? []
-                          if (reqs.length > 0) {
-                            const stillValid = reqs.some(
-                              (r) => r.brickType === typeInput
-                            )
-                            if (!stillValid) {
-                              handleTypeSelect(reqs[0].brickType)
-                            }
-                          }
+                      <Button
+                        id="mfg-destination"
+                        type="button"
+                        variant="outline"
+                        className="w-full justify-between font-normal"
+                        onClick={() => {
+                          setProjectSearch("")
+                          setProjectPage(1)
+                          setIsProjectPickerOpen(true)
                         }}
                       >
-                        <SelectTrigger id="mfg-destination" className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {projectOptions.map((item) => (
-                              <SelectItem key={item.value} value={item.value}>
-                                {item.label}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
+                        <span
+                          className={
+                            destinationInput
+                              ? "truncate"
+                              : "truncate text-muted-foreground"
+                          }
+                        >
+                          {destinationInput || "Select active project"}
+                        </span>
+                        <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                      </Button>
                     ) : (
                       <Input
                         id="mfg-destination"
@@ -1623,6 +1634,115 @@ export function ManufacturingManager() {
           <DialogFooter>
             <Button type="button" onClick={() => setIsLabourPickerOpen(false)}>
               Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isProjectPickerOpen} onOpenChange={setIsProjectPickerOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Select Active Project</DialogTitle>
+            <DialogDescription>
+              Choose an active construction project for this brick delivery.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-3">
+            <div className="relative">
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={projectSearch}
+                onChange={(e) => {
+                  setProjectSearch(e.target.value)
+                  setProjectPage(1)
+                }}
+                placeholder="Search projects..."
+                className="pl-8"
+              />
+            </div>
+
+            {paginatedProjects.length === 0 ? (
+              <p className="py-6 text-center text-xs text-muted-foreground">
+                {projectOptions.length === 0
+                  ? "No active construction projects found."
+                  : "No projects match your search."}
+              </p>
+            ) : (
+              <div className="flex flex-col divide-y rounded-md border">
+                {paginatedProjects.map((item) => {
+                  const selected = destinationInput === item.value
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => {
+                        setDestinationInput(item.value)
+                        const reqs = item.brickRequirements ?? []
+                        if (reqs.length > 0) {
+                          const stillValid = reqs.some(
+                            (r) => r.brickType === typeInput
+                          )
+                          if (!stillValid) {
+                            handleTypeSelect(reqs[0].brickType)
+                          }
+                        }
+                        setIsProjectPickerOpen(false)
+                      }}
+                      className={`flex w-full cursor-pointer items-center justify-between px-3 py-2.5 text-left text-xs transition-colors hover:bg-muted/50 ${
+                        selected ? "bg-muted font-medium" : ""
+                      }`}
+                    >
+                      <span className="truncate">{item.label}</span>
+                      {selected && (
+                        <Badge variant="success" className="ml-2 shrink-0">
+                          Selected
+                        </Badge>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>
+                Page {safeProjectPage} of {totalProjectPages}
+              </span>
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label="Previous projects page"
+                  disabled={safeProjectPage <= 1}
+                  onClick={() => setProjectPage((p) => Math.max(1, p - 1))}
+                >
+                  <ChevronLeftIcon />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label="Next projects page"
+                  disabled={safeProjectPage >= totalProjectPages}
+                  onClick={() =>
+                    setProjectPage((p) => Math.min(totalProjectPages, p + 1))
+                  }
+                >
+                  <ChevronRightIcon />
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsProjectPickerOpen(false)}
+            >
+              Cancel
             </Button>
           </DialogFooter>
         </DialogContent>
