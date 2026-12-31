@@ -8,6 +8,7 @@ import { getCached, invalidateCache } from "@/lib/db/cache"
 import { parsePagination } from "@/lib/db/pagination"
 import { type ProfileRecord, validateProfileInput } from "@/lib/profiles"
 import { isValidRole } from "@/lib/rbac"
+import { deleteUploadThingFileByUrl } from "@/lib/uploadthing-server"
 
 function serializeUserRow(row: {
   id: string
@@ -286,6 +287,10 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Profile not found." }, { status: 404 })
     }
 
+    if (existing.image && parsed.data.image !== existing.image) {
+      await deleteUploadThingFileByUrl(existing.image)
+    }
+
     if (updated.role === "driver") {
       await db
         .insert(drivers)
@@ -356,7 +361,17 @@ export async function DELETE(request: Request) {
     }
 
     const db = getDb()
+    const [existing] = await db
+      .select({ id: user.id, image: user.image })
+      .from(user)
+      .where(eq(user.id, id))
+      .limit(1)
+
     await db.delete(user).where(eq(user.id, id))
+
+    if (existing?.image) {
+      await deleteUploadThingFileByUrl(existing.image)
+    }
 
     invalidateCache("profiles:")
     return NextResponse.json({ deleted: true, id })
