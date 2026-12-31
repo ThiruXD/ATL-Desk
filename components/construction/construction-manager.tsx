@@ -133,6 +133,7 @@ export function ConstructionManager() {
   >([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const submitLockRef = React.useRef(false)
   const [error, setError] = React.useState<string | null>(null)
 
   // New Project dialog state
@@ -223,6 +224,7 @@ export function ConstructionManager() {
 
   async function handleCreateProject(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitLockRef.current || isSubmitting) return
     setFormError(null)
     if (!pName.trim() || !pOwnerName.trim() || !pOwnerNumber.trim() || !pAddress.trim()) {
       setFormError("Project name, owner name, owner number, and address are required.")
@@ -239,6 +241,7 @@ export function ConstructionManager() {
 
     const siteCommissionPerDay = Number(pSiteCommission || 0)
 
+    submitLockRef.current = true
     setIsSubmitting(true)
     try {
       const res = await fetch("/api/construction", {
@@ -278,18 +281,21 @@ export function ConstructionManager() {
     } catch {
       setFormError("Network error while creating project.")
     } finally {
+      submitLockRef.current = false
       setIsSubmitting(false)
     }
   }
 
   async function handleCreateToken(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitLockRef.current || isSubmitting) return
     setFormError(null)
     if (!tProjectId || !tMasonName.trim() || !tFloorSection.trim() || !tBrickType.trim()) {
       setFormError("Please fill all required token fields.")
       return
     }
 
+    submitLockRef.current = true
     setIsSubmitting(true)
     try {
       const res = await fetch("/api/construction", {
@@ -322,6 +328,7 @@ export function ConstructionManager() {
     } catch {
       setFormError("Network error while submitting token.")
     } finally {
+      submitLockRef.current = false
       setIsSubmitting(false)
     }
   }

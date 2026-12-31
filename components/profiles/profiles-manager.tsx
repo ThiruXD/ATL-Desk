@@ -102,6 +102,7 @@ export function ProfilesManager() {
   const [profiles, setProfiles] = React.useState<ProfileRecord[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const submitLockRef = React.useRef(false)
   const [error, setError] = React.useState<string | null>(null)
   const [setupRequired, setSetupRequired] = React.useState(false)
   const [roleFilter, setRoleFilter] = React.useState<string>("all")
@@ -171,6 +172,7 @@ export function ProfilesManager() {
 
   async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitLockRef.current || isSubmitting) return
     setFormError(null)
 
     if (!name.trim()) {
@@ -182,6 +184,7 @@ export function ProfilesManager() {
       return
     }
 
+    submitLockRef.current = true
     setIsSubmitting(true)
     try {
       const response = await fetch("/api/profiles", {
@@ -215,6 +218,7 @@ export function ProfilesManager() {
     } catch {
       setFormError("Failed to create profile.")
     } finally {
+      submitLockRef.current = false
       setIsSubmitting(false)
     }
   }
@@ -231,8 +235,9 @@ export function ProfilesManager() {
 
   async function handleUpdate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!editingProfile) return
+    if (!editingProfile || submitLockRef.current || isSubmitting) return
 
+    submitLockRef.current = true
     setIsSubmitting(true)
     try {
       const response = await fetch("/api/profiles", {
@@ -265,6 +270,7 @@ export function ProfilesManager() {
     } catch {
       setError("Failed to update profile.")
     } finally {
+      submitLockRef.current = false
       setIsSubmitting(false)
     }
   }
@@ -777,7 +783,7 @@ export function ProfilesManager() {
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                Save Changes
+                {isSubmitting ? "Saving..." : "Save Changes"}
               </Button>
             </DialogFooter>
           </form>

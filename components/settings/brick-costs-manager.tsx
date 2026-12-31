@@ -84,6 +84,7 @@ export function BrickCostsManager() {
   >([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const submitLockRef = React.useRef(false)
   const [error, setError] = React.useState<string | null>(null)
   const [setupRequired, setSetupRequired] = React.useState(false)
 
@@ -160,6 +161,7 @@ export function BrickCostsManager() {
 
   async function handleAdd(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitLockRef.current || isSubmitting) return
     setFormError(null)
 
     const trimmedLabel = labelInput.trim()
@@ -185,6 +187,7 @@ export function BrickCostsManager() {
       return
     }
 
+    submitLockRef.current = true
     setIsSubmitting(true)
     try {
       const response = await fetch("/api/settings/brick-costs", {
@@ -198,9 +201,9 @@ export function BrickCostsManager() {
       })
       const data = (await response.json()) as {
         item?:
-          | BrickCostRecord
-          | LabourDayWageRecord
-          | TransportDriverRateRecord
+        | BrickCostRecord
+        | LabourDayWageRecord
+        | TransportDriverRateRecord
         error?: string
       }
 
@@ -245,6 +248,7 @@ export function BrickCostsManager() {
     } catch {
       setFormError("Failed to save cost setting.")
     } finally {
+      submitLockRef.current = false
       setIsSubmitting(false)
     }
   }
@@ -260,7 +264,7 @@ export function BrickCostsManager() {
 
   async function handleUpdate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!editingItem) return
+    if (!editingItem || submitLockRef.current || isSubmitting) return
 
     const numericAmount = Number(editAmount)
     if (
@@ -271,6 +275,7 @@ export function BrickCostsManager() {
       return
     }
 
+    submitLockRef.current = true
     setIsSubmitting(true)
     try {
       const response = await fetch("/api/settings/brick-costs", {
@@ -286,9 +291,9 @@ export function BrickCostsManager() {
       })
       const data = (await response.json()) as {
         item?:
-          | BrickCostRecord
-          | LabourDayWageRecord
-          | TransportDriverRateRecord
+        | BrickCostRecord
+        | LabourDayWageRecord
+        | TransportDriverRateRecord
         error?: string
       }
 
@@ -331,6 +336,7 @@ export function BrickCostsManager() {
     } catch {
       setError("Failed to update cost setting.")
     } finally {
+      submitLockRef.current = false
       setIsSubmitting(false)
     }
   }
@@ -885,27 +891,27 @@ export function BrickCostsManager() {
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                Save Changes
+                {isSubmitting ? "Saving..." : "Save Changes"}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-        <ConfirmDeleteDialog
+      <ConfirmDeleteDialog
         open={Boolean(deletingItem)}
         onOpenChange={(open) => {
           if (!open) setDeletingItem(null)
         }}
-      title={`Delete ${deletingItem?.label ?? ""}?`}
-      description={`This will permanently remove "${deletingItem?.label ?? ""}" from ${deletingItem?.category === "manufacturing"
+        title={`Delete ${deletingItem?.label ?? ""}?`}
+        description={`This will permanently remove "${deletingItem?.label ?? ""}" from ${deletingItem?.category === "manufacturing"
           ? "Labour Manufacturing"
           : deletingItem?.category === "day_wage"
             ? "Labour Day-Wage"
             : "Labour Delivery"
-        } rates. This action cannot be undone.`}
-      isDeleting={isDeleting}
-      onConfirm={confirmDelete}
+          } rates. This action cannot be undone.`}
+        isDeleting={isDeleting}
+        onConfirm={confirmDelete}
       />
     </div>
   )

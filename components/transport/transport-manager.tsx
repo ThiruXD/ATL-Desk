@@ -147,6 +147,7 @@ export function TransportManager() {
   const [factoryFilter, setFactoryFilter] = React.useState<string>("all")
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const submitLockRef = React.useRef(false)
   const [error, setError] = React.useState<string | null>(null)
   const [formError, setFormError] = React.useState<string | null>(null)
 
@@ -303,7 +304,9 @@ export function TransportManager() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitLockRef.current || isSubmitting) return
     setFormError(null)
+    submitLockRef.current = true
     setIsSubmitting(true)
 
     try {
@@ -389,6 +392,7 @@ export function TransportManager() {
     } catch {
       setFormError("Network error while saving transport record.")
     } finally {
+      submitLockRef.current = false
       setIsSubmitting(false)
     }
   }

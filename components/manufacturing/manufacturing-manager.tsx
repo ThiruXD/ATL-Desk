@@ -142,6 +142,7 @@ export function ManufacturingManager() {
   >([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const submitLockRef = React.useRef(false)
   const [error, setError] = React.useState<string | null>(null)
 
   // Add Dialog state
@@ -286,6 +287,7 @@ export function ManufacturingManager() {
 
   async function handleAdd(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitLockRef.current || isSubmitting) return
     setFormError(null)
 
     const qty = Number(qtyOrDaysInput)
@@ -338,6 +340,7 @@ export function ManufacturingManager() {
       return
     }
 
+    submitLockRef.current = true
     setIsSubmitting(true)
     try {
       const res = await fetch("/api/manufacturing", {
@@ -367,6 +370,7 @@ export function ManufacturingManager() {
     } catch {
       setFormError("Network error while saving record.")
     } finally {
+      submitLockRef.current = false
       setIsSubmitting(false)
     }
   }
