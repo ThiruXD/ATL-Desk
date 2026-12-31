@@ -120,10 +120,10 @@ function todayIso() {
 }
 
 function formatMoney(value: number) {
-  return value.toLocaleString(undefined, {
+  return `₹${value.toLocaleString("en-IN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  })
+  })}`
 }
 
 const ROLE_BADGE_VARIANTS = [
@@ -381,7 +381,7 @@ export function ManufacturingManager() {
       .filter((r) => r.brickType === typeInput)
       .map((r) => ({
         value: r.workType ?? "Ground Floor",
-        label: `${r.workType ?? "Ground Floor"} (${r.costPerBrick}/brick)`,
+        label: `${r.workType ?? "Ground Floor"} (₹${r.costPerBrick}/brick)`,
         costPerBrick: r.costPerBrick,
       }))
   }, [activeTab, typeInput, deliveryRates])

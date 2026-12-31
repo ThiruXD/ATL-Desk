@@ -105,10 +105,10 @@ function todayIso() {
 }
 
 function formatMoney(value: number) {
-  return value.toLocaleString(undefined, {
+  return `₹${value.toLocaleString("en-IN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  })
+  })}`
 }
 
 const PROJECT_STATUS_ITEMS = [

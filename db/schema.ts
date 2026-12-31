@@ -331,7 +331,6 @@ export const manufacturingTokens = sqliteTable(
     workDate: text("work_date").notNull(),
     shift: text("shift").notNull().default("Day"),
     brickType: text("brick_type").notNull(),
-    deliveryWork: text("delivery_work"),
     quantity: integer("quantity").notNull(),
     ratePerBrick: real("rate_per_brick").notNull(),
     totalAmount: real("total_amount").notNull(),

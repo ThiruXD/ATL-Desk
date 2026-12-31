@@ -71,10 +71,10 @@ type VehicleOption = {
 }
 
 function formatCurrency(value: number) {
-  return value.toLocaleString(undefined, {
+  return `₹${value.toLocaleString("en-IN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 4,
-  })
+  })}`
 }
 
 export function BrickCostsManager() {
