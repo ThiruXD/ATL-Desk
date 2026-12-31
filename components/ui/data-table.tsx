@@ -5,17 +5,21 @@ import {
   ArrowDownIcon,
   ArrowUpDownIcon,
   ArrowUpIcon,
+  CalendarIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   EyeIcon,
+  FilterIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PrinterIcon,
-  SearchIcon,
   Trash2Icon,
+  XIcon,
 } from "lucide-react"
 
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -32,7 +36,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import {
+  Field,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import {
+  Popover,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import {
   Select,
   SelectContent,
@@ -76,7 +92,8 @@ interface DataTableProps<T> {
   data: readonly T[]
   columns: readonly DataTableColumn<T>[]
   getRowId: (row: T) => string
-  searchPlaceholder?: string
+  /** Optional YYYY-MM-DD extractor used by the Calendar date-range filter. */
+  getDateValue?: (row: T) => string
   filterOptions?: readonly { value: string; label: string }[]
   getFilterCategory?: (row: T) => string
   defaultPageSize?: number
@@ -90,6 +107,8 @@ interface DataTableProps<T> {
   onDelete?: (row: T) => void
   onPrint?: (row: T) => void
   extraActions?: (row: T) => readonly DataTableExtraAction[]
+  /** Kept optional for backwards compatibility; search bar is disabled globally. */
+  searchPlaceholder?: string
 }
 
 const DEFAULT_PAGE_SIZES = [10, 25, 50, 100] as const
@@ -129,7 +148,7 @@ export function DataTable<T>({
   data,
   columns,
   getRowId,
-  searchPlaceholder = "Search...",
+  getDateValue,
   filterOptions,
   getFilterCategory,
   defaultPageSize = 10,
@@ -141,16 +160,19 @@ export function DataTable<T>({
   onPrint,
   extraActions,
 }: DataTableProps<T>) {
-  const [search, setSearch] = React.useState("")
+  const [dateFrom, setDateFrom] = React.useState("")
+  const [dateTo, setDateTo] = React.useState("")
   const [categoryFilter, setCategoryFilter] = React.useState("all")
   const [sortCol, setSortCol] = React.useState<string | null>(null)
   const [sortDir, setSortDir] = React.useState<"asc" | "desc">("asc")
   const [pageSize, setPageSize] = React.useState(defaultPageSize)
   const [page, setPage] = React.useState(1)
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(
+    () => new Set()
+  )
   const [viewingRow, setViewingRow] = React.useState<T | null>(null)
 
   const filteredData = React.useMemo(() => {
-    const q = search.trim().toLowerCase()
     return data.filter((row) => {
       if (
         categoryFilter !== "all" &&
@@ -159,13 +181,14 @@ export function DataTable<T>({
       ) {
         return false
       }
-      if (!q) return true
-      return columns.some((col) => {
-        if (!col.filterValue) return false
-        return col.filterValue(row).toLowerCase().includes(q)
-      })
+      if ((dateFrom || dateTo) && getDateValue) {
+        const rowDate = getDateValue(row).slice(0, 10)
+        if (dateFrom && rowDate < dateFrom) return false
+        if (dateTo && rowDate > dateTo) return false
+      }
+      return true
     })
-  }, [data, search, categoryFilter, getFilterCategory, columns])
+  }, [data, categoryFilter, getFilterCategory, dateFrom, dateTo, getDateValue])
 
   const sortedData = React.useMemo(() => {
     if (!sortCol) return filteredData
@@ -190,6 +213,36 @@ export function DataTable<T>({
     (safePage - 1) * pageSize,
     safePage * pageSize
   )
+
+  const pageRowIds = paginatedRows.map(getRowId)
+  const allPageSelected =
+    pageRowIds.length > 0 && pageRowIds.every((id) => selectedIds.has(id))
+
+  function toggleSelectAllPage(checked: boolean) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      for (const id of pageRowIds) {
+        if (checked) {
+          next.add(id)
+        } else {
+          next.delete(id)
+        }
+      }
+      return next
+    })
+  }
+
+  function toggleSelectRow(id: string, checked: boolean) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (checked) {
+        next.add(id)
+      } else {
+        next.delete(id)
+      }
+      return next
+    })
+  }
 
   const hasActions = Boolean(
     getViewDetails || onEdit || onDelete || onPrint || extraActions
@@ -224,50 +277,144 @@ export function DataTable<T>({
     setPage(1)
   }
 
+  const activeFilterCount =
+    (categoryFilter !== "all" ? 1 : 0) + (dateFrom || dateTo ? 1 : 0)
+
   const viewingDetails =
     viewingRow && getViewDetails ? getViewDetails(viewingRow) : null
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Search & Filter Toolbar */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 sm:max-w-xs">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            placeholder={searchPlaceholder}
-            className="pl-8"
-          />
-        </div>
+      {/* Filter Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Popover>
+            <PopoverTrigger
+              render={
+                <Button type="button" variant="outline" size="sm" />
+              }
+            >
+              <FilterIcon data-icon="inline-start" />
+              <span>Filter</span>
+              {activeFilterCount > 0 && (
+                <Badge variant="secondary" className="ml-1">
+                  {activeFilterCount}
+                </Badge>
+              )}
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-72">
+              <PopoverHeader>
+                <PopoverTitle className="flex items-center justify-between">
+                  <span>Filter Records</span>
+                  {activeFilterCount > 0 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => {
+                        setCategoryFilter("all")
+                        setDateFrom("")
+                        setDateTo("")
+                        setPage(1)
+                      }}
+                    >
+                      <XIcon data-icon="inline-start" />
+                      Reset
+                    </Button>
+                  )}
+                </PopoverTitle>
+              </PopoverHeader>
 
-        {filterSelectItems.length > 0 && (
-          <div className="w-full sm:w-48">
-            <Select
-              items={filterSelectItems}
-              value={categoryFilter}
-              onValueChange={(v) => {
-                setCategoryFilter(v ?? "all")
+              <FieldGroup>
+                {filterSelectItems.length > 0 && (
+                  <Field>
+                    <FieldLabel>Category / Status</FieldLabel>
+                    <Select
+                      items={filterSelectItems}
+                      value={categoryFilter}
+                      onValueChange={(v) => {
+                        setCategoryFilter(v ?? "all")
+                        setPage(1)
+                      }}
+                    >
+                      <SelectTrigger aria-label="Filter rows" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {filterSelectItems.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+
+                <Field>
+                  <FieldLabel className="flex items-center gap-1.5">
+                    <CalendarIcon className="size-3.5" />
+                    <span>From Date</span>
+                  </FieldLabel>
+                  <Input
+                    type="date"
+                    aria-label="Filter from date"
+                    value={dateFrom}
+                    onChange={(e) => {
+                      setDateFrom(e.target.value)
+                      setPage(1)
+                    }}
+                  />
+                </Field>
+
+                <Field>
+                  <FieldLabel className="flex items-center gap-1.5">
+                    <CalendarIcon className="size-3.5" />
+                    <span>To Date</span>
+                  </FieldLabel>
+                  <Input
+                    type="date"
+                    aria-label="Filter to date"
+                    value={dateTo}
+                    onChange={(e) => {
+                      setDateTo(e.target.value)
+                      setPage(1)
+                    }}
+                  />
+                </Field>
+              </FieldGroup>
+            </PopoverContent>
+          </Popover>
+
+          {activeFilterCount > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setCategoryFilter("all")
+                setDateFrom("")
+                setDateTo("")
                 setPage(1)
               }}
             >
-              <SelectTrigger aria-label="Filter rows" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {filterSelectItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
+              <XIcon data-icon="inline-start" />
+              Clear filters
+            </Button>
+          )}
+        </div>
+
+        {selectedIds.size > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setSelectedIds(new Set())}
+          >
+            {selectedIds.size} selected · Clear
+          </Button>
         )}
       </div>
 
@@ -282,6 +429,15 @@ export function DataTable<T>({
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-10">
+                <Checkbox
+                  aria-label="Select all rows on page"
+                  checked={allPageSelected}
+                  onCheckedChange={(checked) =>
+                    toggleSelectAllPage(Boolean(checked))
+                  }
+                />
+              </TableHead>
               {columns.map((col) => (
                 <TableHead key={col.id} className={col.headerClassName}>
                   {col.sortValue ? (
@@ -313,11 +469,24 @@ export function DataTable<T>({
           </TableHeader>
           <TableBody>
             {paginatedRows.map((row) => {
+              const rowId = getRowId(row)
               const rowExtras = extraActions ? extraActions(row) : []
               const details = getViewDetails ? getViewDetails(row) : null
 
               return (
-                <TableRow key={getRowId(row)}>
+                <TableRow
+                  key={rowId}
+                  data-state={selectedIds.has(rowId) ? "selected" : undefined}
+                >
+                  <TableCell>
+                    <Checkbox
+                      aria-label={`Select row ${rowId}`}
+                      checked={selectedIds.has(rowId)}
+                      onCheckedChange={(checked) =>
+                        toggleSelectRow(rowId, Boolean(checked))
+                      }
+                    />
+                  </TableCell>
                   {columns.map((col) => (
                     <TableCell key={col.id} className={col.className}>
                       {col.cell(row)}

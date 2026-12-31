@@ -238,6 +238,190 @@ export async function POST(request: Request) {
   }
 }
 
+export async function PATCH(request: Request) {
+  try {
+    const body = (await request.json()) as Record<string, unknown>
+    const kind = body?.kind
+    const id = String(body?.id ?? "").trim()
+    if (!id) {
+      return NextResponse.json({ error: "id is required." }, { status: 400 })
+    }
+
+    const db = getDb()
+
+    if (kind === "token") {
+      const workDate = String(body.workDate ?? "").trim()
+      const shift = String(body.shift ?? "Day").trim() || "Day"
+      const brickType = String(body.brickType ?? "").trim()
+      const quantity = Number(body.quantity)
+      const ratePerBrick = Number(body.ratePerBrick)
+      const cementBagsUsed = Math.max(
+        0,
+        Math.trunc(Number(body.cementBagsUsed ?? 0) || 0)
+      )
+      const labours = Array.isArray(body.labours)
+        ? body.labours.map((l) => String(l).trim()).filter(Boolean).join(", ")
+        : body.labours
+          ? String(body.labours).trim()
+          : null
+      const notes = body.notes ? String(body.notes).trim() : null
+
+      if (
+        !workDate ||
+        !brickType ||
+        !Number.isFinite(quantity) ||
+        quantity <= 0 ||
+        !Number.isFinite(ratePerBrick) ||
+        ratePerBrick < 0 ||
+        !labours
+      ) {
+        return NextResponse.json(
+          { error: "Valid token fields are required." },
+          { status: 400 }
+        )
+      }
+
+      const totalAmount = Math.round(quantity * ratePerBrick * 100) / 100
+      const [updated] = await db
+        .update(manufacturingTokens)
+        .set({
+          workDate,
+          shift,
+          brickType,
+          quantity,
+          ratePerBrick,
+          totalAmount,
+          cementBagsUsed,
+          labours,
+          notes,
+        })
+        .where(eq(manufacturingTokens.id, id))
+        .returning()
+
+      if (!updated) {
+        return NextResponse.json({ error: "Token not found." }, { status: 404 })
+      }
+      invalidateCache("mfg:")
+      return NextResponse.json({ item: updated })
+    }
+
+    if (kind === "delivery") {
+      const deliveryDate = String(body.deliveryDate ?? "").trim()
+      const destination = String(body.destination ?? "").trim()
+      const brickType = String(body.brickType ?? "").trim()
+      const quantity = Number(body.quantity)
+      const ratePerBrick = Number(body.ratePerBrick)
+      const labours = Array.isArray(body.labours)
+        ? body.labours.map((l) => String(l).trim()).filter(Boolean).join(", ")
+        : body.labours
+          ? String(body.labours).trim()
+          : null
+      const notes = body.notes ? String(body.notes).trim() : null
+
+      if (
+        !deliveryDate ||
+        !destination ||
+        !brickType ||
+        !Number.isFinite(quantity) ||
+        quantity <= 0 ||
+        !Number.isFinite(ratePerBrick) ||
+        ratePerBrick < 0
+      ) {
+        return NextResponse.json(
+          { error: "Valid delivery fields are required." },
+          { status: 400 }
+        )
+      }
+
+      const totalAmount = Math.round(quantity * ratePerBrick * 100) / 100
+      const [updated] = await db
+        .update(manufacturingDeliveries)
+        .set({
+          deliveryDate,
+          destination,
+          brickType,
+          quantity,
+          ratePerBrick,
+          totalAmount,
+          labours: labours || null,
+          notes,
+        })
+        .where(eq(manufacturingDeliveries.id, id))
+        .returning()
+
+      if (!updated) {
+        return NextResponse.json(
+          { error: "Delivery not found." },
+          { status: 404 }
+        )
+      }
+      invalidateCache("mfg:")
+      return NextResponse.json({ item: updated })
+    }
+
+    if (kind === "labour_work") {
+      const workDate = String(body.workDate ?? "").trim()
+      const workerName = Array.isArray(body.workerNames)
+        ? String(body.workerNames[0] ?? "").trim()
+        : String(body.workerName ?? "").trim()
+      const labourRole = String(body.labourRole ?? "").trim()
+      const daysWorked = Number(body.daysWorked ?? 1)
+      const ratePerDay = Number(body.ratePerDay)
+      const notes = body.notes ? String(body.notes).trim() : null
+
+      if (
+        !workDate ||
+        !workerName ||
+        !labourRole ||
+        !Number.isFinite(daysWorked) ||
+        daysWorked <= 0 ||
+        !Number.isFinite(ratePerDay) ||
+        ratePerDay < 0
+      ) {
+        return NextResponse.json(
+          { error: "Valid labour work fields are required." },
+          { status: 400 }
+        )
+      }
+
+      const totalAmount = Math.round(daysWorked * ratePerDay * 100) / 100
+      const [updated] = await db
+        .update(manufacturingLabourWorks)
+        .set({
+          workDate,
+          workerName,
+          labourRole,
+          daysWorked,
+          ratePerDay,
+          totalAmount,
+          notes,
+        })
+        .where(eq(manufacturingLabourWorks.id, id))
+        .returning()
+
+      if (!updated) {
+        return NextResponse.json(
+          { error: "Labour work not found." },
+          { status: 404 }
+        )
+      }
+      invalidateCache("mfg:")
+      return NextResponse.json({ item: updated })
+    }
+
+    return NextResponse.json(
+      { error: "Invalid manufacturing kind." },
+      { status: 400 }
+    )
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Failed to update manufacturing record."
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
+}
+
 export async function DELETE(request: Request) {
   try {
     const { searchParams } = new URL(request.url)

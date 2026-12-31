@@ -137,8 +137,9 @@ export function ManufacturingManager() {
   const submitLockRef = React.useRef(false)
   const [error, setError] = React.useState<string | null>(null)
 
-  // Add Dialog state
+  // Add / Edit Dialog state
   const [isAddOpen, setIsAddOpen] = React.useState(false)
+  const [editingId, setEditingId] = React.useState<string | null>(null)
   const [dateInput, setDateInput] = React.useState(todayIso)
   const [shiftInput, setShiftInput] = React.useState("Day")
   const [destinationInput, setDestinationInput] = React.useState("")
@@ -254,6 +255,7 @@ export function ManufacturingManager() {
 
   function openAddDialog() {
     setFormError(null)
+    setEditingId(null)
     setDateInput(todayIso())
     setShiftInput("Day")
     setDestinationInput("")
@@ -264,6 +266,55 @@ export function ManufacturingManager() {
     setTokenLabours([])
     setIsRateUnlocked(false)
     setNotesInput("")
+    setIsAddOpen(true)
+  }
+
+  function openEditToken(row: TokenRow) {
+    setActiveTab("token")
+    setFormError(null)
+    setEditingId(row.id)
+    setDateInput(row.workDate)
+    setShiftInput(row.shift)
+    setTypeInput(row.brickType)
+    setQtyOrDaysInput(String(row.quantity))
+    setRateInput(String(row.ratePerBrick))
+    setCementBagsInput(String(row.cementBagsUsed))
+    setTokenLabours(
+      row.labours ? row.labours.split(",").map((s) => s.trim()).filter(Boolean) : []
+    )
+    setIsRateUnlocked(false)
+    setNotesInput(row.notes ?? "")
+    setIsAddOpen(true)
+  }
+
+  function openEditDelivery(row: DeliveryRow) {
+    setActiveTab("delivery")
+    setFormError(null)
+    setEditingId(row.id)
+    setDateInput(row.deliveryDate)
+    setDestinationInput(row.destination)
+    setTypeInput(row.brickType)
+    setQtyOrDaysInput(String(row.quantity))
+    setRateInput(String(row.ratePerBrick))
+    setTokenLabours(
+      row.labours ? row.labours.split(",").map((s) => s.trim()).filter(Boolean) : []
+    )
+    setIsRateUnlocked(false)
+    setNotesInput(row.notes ?? "")
+    setIsAddOpen(true)
+  }
+
+  function openEditLabourWork(row: LabourWorkRow) {
+    setActiveTab("labour_work")
+    setFormError(null)
+    setEditingId(row.id)
+    setDateInput(row.workDate)
+    setTypeInput(row.labourRole)
+    setQtyOrDaysInput(String(row.daysWorked))
+    setRateInput(String(row.ratePerDay))
+    setTokenLabours([row.workerName])
+    setIsRateUnlocked(false)
+    setNotesInput(row.notes ?? "")
     setIsAddOpen(true)
   }
 
@@ -354,9 +405,9 @@ export function ManufacturingManager() {
     setIsSubmitting(true)
     try {
       const res = await fetch("/api/manufacturing", {
-        method: "POST",
+        method: editingId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(editingId ? { ...payload, id: editingId } : payload),
       })
       const data = (await res.json()) as {
         item?: TokenRow | DeliveryRow | LabourWorkRow
@@ -368,7 +419,22 @@ export function ManufacturingManager() {
         return
       }
 
-      if (activeTab === "token") {
+      if (editingId) {
+        if (activeTab === "token") {
+          const updated = data.item as TokenRow
+          setTokens((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
+        } else if (activeTab === "delivery") {
+          const updated = data.item as DeliveryRow
+          setDeliveries((prev) =>
+            prev.map((r) => (r.id === updated.id ? updated : r))
+          )
+        } else {
+          const updated = data.item as LabourWorkRow
+          setLabourWorks((prev) =>
+            prev.map((r) => (r.id === updated.id ? updated : r))
+          )
+        }
+      } else if (activeTab === "token") {
         setTokens((prev) => [data.item as TokenRow, ...prev])
       } else if (activeTab === "delivery") {
         setDeliveries((prev) => [data.item as DeliveryRow, ...prev])
@@ -376,6 +442,7 @@ export function ManufacturingManager() {
         const added = data.items ?? [data.item as LabourWorkRow]
         setLabourWorks((prev) => [...added, ...prev])
       }
+      setEditingId(null)
       setIsAddOpen(false)
     } catch {
       setFormError("Network error while saving record.")
@@ -637,7 +704,7 @@ export function ManufacturingManager() {
                 <DataTable
                   data={tokens}
                   getRowId={(row) => row.id}
-                  searchPlaceholder="Search brick type, shift, labours..."
+                  getDateValue={(row) => row.workDate}
                   filterOptions={[
                     { value: "Day", label: "Day Shift" },
                     { value: "Night", label: "Night Shift" },
@@ -710,6 +777,7 @@ export function ManufacturingManager() {
                       { label: "Notes", value: row.notes || "—" },
                     ],
                   })}
+                  onEdit={(row) => openEditToken(row)}
                   onDelete={(row) =>
                     setDeletingItem({
                       kind: "token",
@@ -750,7 +818,7 @@ export function ManufacturingManager() {
                 <DataTable
                   data={deliveries}
                   getRowId={(row) => row.id}
-                  searchPlaceholder="Search destination, brick type, labours..."
+                  getDateValue={(row) => row.deliveryDate}
                   columns={[
                     {
                       id: "date",
@@ -811,6 +879,7 @@ export function ManufacturingManager() {
                       { label: "Notes", value: row.notes || "—" },
                     ],
                   })}
+                  onEdit={(row) => openEditDelivery(row)}
                   onDelete={(row) =>
                     setDeletingItem({
                       kind: "delivery",
@@ -851,7 +920,7 @@ export function ManufacturingManager() {
                 <DataTable
                   data={labourWorks}
                   getRowId={(row) => row.id}
-                  searchPlaceholder="Search worker, role, date..."
+                  getDateValue={(row) => row.workDate}
                   columns={[
                     {
                       id: "date",
@@ -903,6 +972,7 @@ export function ManufacturingManager() {
                       { label: "Notes", value: row.notes || "—" },
                     ],
                   })}
+                  onEdit={(row) => openEditLabourWork(row)}
                   onDelete={(row) =>
                     setDeletingItem({
                       kind: "labour_work",
@@ -921,11 +991,17 @@ export function ManufacturingManager() {
         <DialogContent className="max-h-[90svh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {activeTab === "token"
-                ? "Log Brick Manufacturing Token"
-                : activeTab === "delivery"
-                  ? "Log Brick Delivery"
-                  : "Log Day-Wage Labour Work"}
+              {editingId
+                ? activeTab === "token"
+                  ? "Edit Brick Manufacturing Token"
+                  : activeTab === "delivery"
+                    ? "Edit Brick Delivery"
+                    : "Edit Day-Wage Labour Work"
+                : activeTab === "token"
+                  ? "Log Brick Manufacturing Token"
+                  : activeTab === "delivery"
+                    ? "Log Brick Delivery"
+                    : "Log Day-Wage Labour Work"}
             </DialogTitle>
             <DialogDescription>
               Select a configured rate from Settings or enter a custom rate.

@@ -129,8 +129,11 @@ export function ConstructionManager() {
   const submitLockRef = React.useRef(false)
   const [error, setError] = React.useState<string | null>(null)
 
-  // New Project dialog state
+  // New / Edit Project dialog state
   const [isProjectOpen, setIsProjectOpen] = React.useState(false)
+  const [editingProjectId, setEditingProjectId] = React.useState<string | null>(
+    null
+  )
   const [pName, setPName] = React.useState("")
   const [pOwnerName, setPOwnerName] = React.useState("")
   const [pOwnerNumber, setPOwnerNumber] = React.useState("")
@@ -144,8 +147,11 @@ export function ConstructionManager() {
   >([{ brickType: "", totalRequiredBricks: "", brickCost: "" }])
   const [formError, setFormError] = React.useState<string | null>(null)
 
-  // New Mason Token dialog state
+  // New / Edit Mason Token dialog state
   const [isTokenOpen, setIsTokenOpen] = React.useState(false)
+  const [editingTokenId, setEditingTokenId] = React.useState<string | null>(
+    null
+  )
   const [tProjectId, setTProjectId] = React.useState("")
   const [tDate, setTDate] = React.useState(todayIso)
   const [tMasonName, setTMasonName] = React.useState("")
@@ -215,6 +221,72 @@ export function ConstructionManager() {
     [projects]
   )
 
+  function openNewProjectDialog() {
+    setFormError(null)
+    setEditingProjectId(null)
+    setPName("")
+    setPOwnerName("")
+    setPOwnerNumber("")
+    setPAddress("")
+    setPGmap("")
+    setPRoundTripKm("0")
+    setPStatus("active")
+    setPSiteCommission("0")
+    setPBrickReqs([{ brickType: "", totalRequiredBricks: "", brickCost: "" }])
+    setIsProjectOpen(true)
+  }
+
+  function openEditProjectDialog(project: ProjectRow) {
+    setFormError(null)
+    setEditingProjectId(project.id)
+    setPName(project.name)
+    setPOwnerName(project.ownerName)
+    setPOwnerNumber(project.ownerNumber)
+    setPAddress(project.address)
+    setPGmap(project.gmapLocation ?? "")
+    setPRoundTripKm(String(project.roundTripKm))
+    setPStatus(project.status)
+    setPSiteCommission(String(project.labourWagePerDay))
+    setPBrickReqs(
+      project.brickRequirements.length > 0
+        ? project.brickRequirements.map((r) => ({
+            brickType: r.brickType,
+            totalRequiredBricks: String(r.totalRequiredBricks),
+            brickCost: String(r.brickCost),
+          }))
+        : [{ brickType: "", totalRequiredBricks: "", brickCost: "" }]
+    )
+    setIsProjectOpen(true)
+  }
+
+  function openNewTokenDialog() {
+    setFormError(null)
+    setEditingTokenId(null)
+    setTProjectId("")
+    setTDate(todayIso())
+    setTMasonName("")
+    setTFloorSection("")
+    setTBrickType("")
+    setTQuantity("")
+    setTRate("")
+    setTNotes("")
+    setIsTokenOpen(true)
+  }
+
+  function openEditTokenDialog(token: MasonTokenRow) {
+    setFormError(null)
+    setEditingTokenId(token.id)
+    setTProjectId(token.projectId)
+    setTDate(token.workDate)
+    setTMasonName(token.masonName)
+    setTFloorSection(token.floorSection)
+    setTBrickType(token.brickType)
+    setTQuantity(String(token.quantity))
+    setTRate(String(token.ratePerBrick))
+    setTNotes(token.notes ?? "")
+    setIsTokenOpen(true)
+  }
+
   async function handleCreateProject(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submitLockRef.current || isSubmitting) return
@@ -238,9 +310,10 @@ export function ConstructionManager() {
     setIsSubmitting(true)
     try {
       const res = await fetch("/api/construction", {
-        method: "POST",
+        method: editingProjectId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          id: editingProjectId ?? undefined,
           kind: "project",
           name: pName.trim(),
           ownerName: pOwnerName.trim(),
@@ -259,10 +332,17 @@ export function ConstructionManager() {
       })
       const data = (await res.json()) as { project?: ProjectRow; error?: string }
       if (!res.ok || !data.project) {
-        setFormError(data.error ?? "Failed to create project.")
+        setFormError(data.error ?? "Failed to save project.")
         return
       }
-      setProjects((prev) => [data.project!, ...prev])
+      if (editingProjectId) {
+        setProjects((prev) =>
+          prev.map((p) => (p.id === data.project!.id ? data.project! : p))
+        )
+      } else {
+        setProjects((prev) => [data.project!, ...prev])
+      }
+      setEditingProjectId(null)
       setIsProjectOpen(false)
       setPName("")
       setPOwnerName("")
@@ -292,9 +372,10 @@ export function ConstructionManager() {
     setIsSubmitting(true)
     try {
       const res = await fetch("/api/construction", {
-        method: "POST",
+        method: editingTokenId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          id: editingTokenId ?? undefined,
           kind: "mason_token",
           projectId: tProjectId,
           workDate: tDate,
@@ -308,10 +389,17 @@ export function ConstructionManager() {
       })
       const data = (await res.json()) as { token?: MasonTokenRow; error?: string }
       if (!res.ok || !data.token) {
-        setFormError(data.error ?? "Failed to submit token.")
+        setFormError(data.error ?? "Failed to save token.")
         return
       }
-      setTokens((prev) => [data.token!, ...prev])
+      if (editingTokenId) {
+        setTokens((prev) =>
+          prev.map((t) => (t.id === data.token!.id ? data.token! : t))
+        )
+      } else {
+        setTokens((prev) => [data.token!, ...prev])
+      }
+      setEditingTokenId(null)
       setIsTokenOpen(false)
       setTMasonName("")
       setTFloorSection("")
@@ -479,13 +567,7 @@ export function ConstructionManager() {
           </TabsList>
 
           {activeTab === "projects" ? (
-            <Button
-              type="button"
-              onClick={() => {
-                setFormError(null)
-                setIsProjectOpen(true)
-              }}
-            >
+            <Button type="button" onClick={openNewProjectDialog}>
               <PlusIcon data-icon="inline-start" />
               New Project
             </Button>
@@ -493,11 +575,7 @@ export function ConstructionManager() {
             <Button
               type="button"
               disabled={projects.length === 0}
-              onClick={() => {
-                setFormError(null)
-                setTDate(todayIso())
-                setIsTokenOpen(true)
-              }}
+              onClick={openNewTokenDialog}
             >
               <PlusIcon data-icon="inline-start" />
               Submit Mason Token
@@ -534,7 +612,7 @@ export function ConstructionManager() {
                 <DataTable
                   data={projects}
                   getRowId={(p) => p.id}
-                  searchPlaceholder="Search project, owner, address..."
+                  getDateValue={(p) => p.createdAt}
                   filterOptions={[
                     { value: "active", label: "Active" },
                     { value: "completed", label: "Completed" },
@@ -648,6 +726,7 @@ export function ConstructionManager() {
                       onClick: () => void exportProjectPdf(p),
                     },
                   ]}
+                  onEdit={(p) => openEditProjectDialog(p)}
                   onDelete={(p) =>
                     setDeletingItem({
                       kind: "project",
@@ -690,7 +769,7 @@ export function ConstructionManager() {
                 <DataTable
                   data={tokens}
                   getRowId={(t) => t.id}
-                  searchPlaceholder="Search mason, project, floor, brick..."
+                  getDateValue={(t) => t.workDate}
                   filterOptions={[
                     { value: "pending", label: "Pending" },
                     { value: "approved", label: "Approved" },
@@ -797,6 +876,7 @@ export function ConstructionManager() {
                         ]
                       : []
                   }
+                  onEdit={(t) => openEditTokenDialog(t)}
                   onDelete={(t) =>
                     setDeletingItem({
                       kind: "mason_token",
@@ -818,7 +898,11 @@ export function ConstructionManager() {
       >
         <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>New Construction Project</DialogTitle>
+            <DialogTitle>
+              {editingProjectId
+                ? "Edit Construction Project"
+                : "New Construction Project"}
+            </DialogTitle>
             <DialogDescription>
               Configure site details, brick requirements, and project-specific
               labour wage rate.
@@ -1076,7 +1160,11 @@ export function ConstructionManager() {
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Creating..." : "Create Project"}
+                {isSubmitting
+                  ? "Saving..."
+                  : editingProjectId
+                    ? "Save Changes"
+                    : "Create Project"}
               </Button>
             </DialogFooter>
           </form>
@@ -1090,7 +1178,11 @@ export function ConstructionManager() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Submit Mason Bricklaying Token</DialogTitle>
+            <DialogTitle>
+              {editingTokenId
+                ? "Edit Mason Bricklaying Token"
+                : "Submit Mason Bricklaying Token"}
+            </DialogTitle>
             <DialogDescription>
               Log mason bricklaying work; rate per brick is paid from brick
               cost.
@@ -1216,7 +1308,11 @@ export function ConstructionManager() {
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Submitting..." : "Submit Token"}
+                {isSubmitting
+                  ? "Saving..."
+                  : editingTokenId
+                    ? "Save Changes"
+                    : "Submit Token"}
               </Button>
             </DialogFooter>
           </form>

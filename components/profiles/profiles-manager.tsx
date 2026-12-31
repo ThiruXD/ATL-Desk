@@ -445,7 +445,7 @@ export function ProfilesManager() {
                 <DataTable
                   data={filteredProfiles}
                   getRowId={(p) => p.id}
-                  searchPlaceholder="Search name, email, role..."
+                  getDateValue={(p) => p.createdAt}
                   emptyState={
                     <Empty>
                       <EmptyHeader>

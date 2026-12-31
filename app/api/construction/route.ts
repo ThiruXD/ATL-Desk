@@ -341,6 +341,154 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ project: updated })
     }
 
+    if (kind === "project") {
+      const name = String(body.name ?? "").trim()
+      const ownerName = String(body.ownerName ?? "").trim()
+      const ownerNumber = String(body.ownerNumber ?? "").trim()
+      const address = String(body.address ?? "").trim()
+      const gmapLocation = body.gmapLocation
+        ? String(body.gmapLocation).trim()
+        : null
+      const roundTripKm = Number(body.roundTripKm ?? 0)
+      const status =
+        body.status === "on_hold" ||
+        body.status === "completed" ||
+        body.status === "archived"
+          ? body.status
+          : "active"
+      const labourWagePerDay = Number(body.labourWagePerDay ?? 0)
+      const rawReqs = Array.isArray(body.brickRequirements)
+        ? body.brickRequirements
+        : []
+
+      if (!name || !ownerName || !ownerNumber || !address) {
+        return NextResponse.json(
+          { error: "Project name, owner, number, and address are required." },
+          { status: 400 }
+        )
+      }
+
+      const [updated] = await db
+        .update(constructionProjects)
+        .set({
+          name,
+          ownerName,
+          ownerNumber,
+          address,
+          gmapLocation,
+          roundTripKm:
+            Number.isFinite(roundTripKm) && roundTripKm >= 0 ? roundTripKm : 0,
+          status,
+          labourWagePerDay: Number.isFinite(labourWagePerDay)
+            ? labourWagePerDay
+            : 0,
+          updatedAt: new Date(),
+        })
+        .where(eq(constructionProjects.id, id))
+        .returning()
+
+      if (!updated) {
+        return NextResponse.json(
+          { error: "Project not found." },
+          { status: 404 }
+        )
+      }
+
+      await db
+        .delete(projectBrickRequirements)
+        .where(eq(projectBrickRequirements.projectId, id))
+
+      const insertedReqs = []
+      const now = new Date()
+      for (const req of rawReqs) {
+        const r = req as Record<string, unknown>
+        const brickType = String(r.brickType ?? "").trim()
+        const totalRequiredBricks = Number(r.totalRequiredBricks)
+        const brickCost = Number(r.brickCost)
+        if (
+          brickType &&
+          Number.isFinite(totalRequiredBricks) &&
+          totalRequiredBricks > 0 &&
+          Number.isFinite(brickCost) &&
+          brickCost >= 0
+        ) {
+          const [reqRow] = await db
+            .insert(projectBrickRequirements)
+            .values({
+              id: crypto.randomUUID(),
+              projectId: id,
+              brickType,
+              totalRequiredBricks,
+              brickCost,
+              createdAt: now,
+            })
+            .returning()
+          insertedReqs.push(reqRow)
+        }
+      }
+
+      invalidateCache("construction:")
+      return NextResponse.json({
+        project: {
+          ...updated,
+          createdAt: updated.createdAt.toISOString(),
+          brickRequirements: insertedReqs,
+        },
+      })
+    }
+
+    if (kind === "mason_token") {
+      const projectId = String(body.projectId ?? "").trim()
+      const workDate = String(body.workDate ?? "").trim()
+      const masonName = String(body.masonName ?? "").trim()
+      const floorSection = String(body.floorSection ?? "").trim()
+      const brickType = String(body.brickType ?? "").trim()
+      const quantity = Number(body.quantity)
+      const ratePerBrick = Number(body.ratePerBrick)
+      const notes = body.notes ? String(body.notes).trim() : null
+
+      if (
+        !projectId ||
+        !workDate ||
+        !masonName ||
+        !floorSection ||
+        !brickType ||
+        !Number.isFinite(quantity) ||
+        quantity <= 0 ||
+        !Number.isFinite(ratePerBrick) ||
+        ratePerBrick < 0
+      ) {
+        return NextResponse.json(
+          { error: "Valid mason token fields are required." },
+          { status: 400 }
+        )
+      }
+
+      const totalAmount = Math.round(quantity * ratePerBrick * 100) / 100
+      const [updated] = await db
+        .update(masonBricklayingTokens)
+        .set({
+          projectId,
+          workDate,
+          masonName,
+          floorSection,
+          brickType,
+          quantity,
+          ratePerBrick,
+          totalAmount,
+          notes,
+        })
+        .where(eq(masonBricklayingTokens.id, id))
+        .returning()
+
+      if (!updated) {
+        return NextResponse.json({ error: "Token not found." }, { status: 404 })
+      }
+
+      invalidateCache("construction:")
+      return NextResponse.json({ token: updated })
+    }
+
     return NextResponse.json({ error: "Invalid patch kind." }, { status: 400 })
   } catch (error) {
     const message =

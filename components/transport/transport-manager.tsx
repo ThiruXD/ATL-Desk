@@ -143,8 +143,9 @@ export function TransportManager() {
   const [error, setError] = React.useState<string | null>(null)
   const [formError, setFormError] = React.useState<string | null>(null)
 
-  // Add Dialogs
+  // Add / Edit Dialogs
   const [isAddOpen, setIsAddOpen] = React.useState(false)
+  const [editingId, setEditingId] = React.useState<string | null>(null)
 
   // Factory / Driver / Vehicle fields
   const [entityName, setEntityName] = React.useState("")
@@ -285,12 +286,63 @@ export function TransportManager() {
 
   function openAddDialog() {
     setFormError(null)
+    setEditingId(null)
     setEntityName("")
     setEntityPhone("")
     setEntityExtra("")
     setEntityDriverId("")
     setLoadDate(todayIso())
     setLoadCount("1")
+    setIsAddOpen(true)
+  }
+
+  function openEditFactory(row: FactoryRow) {
+    setActiveTab("factories")
+    setFormError(null)
+    setEditingId(row.id)
+    setEntityName(row.name)
+    setEntityPhone(row.phone ?? "")
+    setEntityExtra(row.contactName ?? "")
+    setIsAddOpen(true)
+  }
+
+  function openEditDriver(row: DriverRow) {
+    setActiveTab("drivers")
+    setFormError(null)
+    setEditingId(row.id)
+    setEntityName(row.name)
+    setEntityPhone(row.phone ?? "")
+    setEntityExtra(row.licenseNo ?? "")
+    setIsAddOpen(true)
+  }
+
+  function openEditVehicle(row: VehicleRow) {
+    setActiveTab("vehicles")
+    setFormError(null)
+    setEditingId(row.id)
+    setEntityName(row.registrationNo)
+    setEntityExtra(row.vehicleType)
+    setEntityDriverId(row.assignedDriverId ?? "")
+    setIsAddOpen(true)
+  }
+
+  function openEditLoad(row: LoadRow) {
+    setActiveTab("loads")
+    setFormError(null)
+    setEditingId(row.id)
+    setLoadDate(row.loadDate)
+    setLoadType(row.loadType)
+    setLoadFactoryId(row.graniteFactoryId ?? "")
+    setLoadProjectId(row.projectId ?? "")
+    setLoadVehicleId(row.vehicleId ?? "")
+    setLoadDriverId(row.driverId ?? "")
+    setLoadCount(String(row.loadCount))
+    setLoadRate(String(row.driverRatePerLoad))
+    setLoadBrickType(row.brickType ?? "")
+    setLoadBrickQty(row.brickQuantity ? String(row.brickQuantity) : "")
+    setLoadMaterialName(row.materialName ?? "")
+    setLoadTons(row.quantityTons ? String(row.quantityTons) : "")
+    setLoadBags(row.quantityBags ? String(row.quantityBags) : "")
     setIsAddOpen(true)
   }
 
@@ -361,9 +413,9 @@ export function TransportManager() {
                 }
 
       const res = await fetch("/api/transport", {
-        method: "POST",
+        method: editingId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(editingId ? { ...payload, id: editingId } : payload),
       })
       const data = (await res.json()) as { item?: unknown; error?: string }
       if (!res.ok || !data.item) {
@@ -371,7 +423,29 @@ export function TransportManager() {
         return
       }
 
-      if (activeTab === "factories") {
+      if (editingId) {
+        if (activeTab === "factories") {
+          const updated = data.item as FactoryRow
+          setFactories((prev) =>
+            prev.map((r) => (r.id === updated.id ? updated : r))
+          )
+        } else if (activeTab === "drivers") {
+          const updated = data.item as DriverRow
+          setDrivers((prev) =>
+            prev.map((r) => (r.id === updated.id ? updated : r))
+          )
+        } else if (activeTab === "vehicles") {
+          const updated = data.item as VehicleRow
+          setVehicles((prev) =>
+            prev.map((r) => (r.id === updated.id ? updated : r))
+          )
+        } else {
+          const updated = data.item as LoadRow
+          setLoads((prev) =>
+            prev.map((r) => (r.id === updated.id ? updated : r))
+          )
+        }
+      } else if (activeTab === "factories") {
         setFactories((prev) => [...prev, data.item as FactoryRow])
       } else if (activeTab === "drivers") {
         setDrivers((prev) => [...prev, data.item as DriverRow])
@@ -380,6 +454,7 @@ export function TransportManager() {
       } else {
         setLoads((prev) => [data.item as LoadRow, ...prev])
       }
+      setEditingId(null)
       setIsAddOpen(false)
     } catch {
       setFormError("Network error while saving transport record.")
@@ -587,7 +662,7 @@ export function TransportManager() {
                 <DataTable
                   data={visibleLoads}
                   getRowId={(l) => l.id}
-                  searchPlaceholder="Search driver, vehicle, factory, project..."
+                  getDateValue={(l) => l.loadDate}
                   filterOptions={[
                     { value: "slurry_haulage", label: "Slurry Haulage" },
                     { value: "project_brick_delivery", label: "Brick Delivery" },
@@ -741,6 +816,7 @@ export function TransportManager() {
                         ]
                       : []
                   }
+                  onEdit={(l) => openEditLoad(l)}
                   onDelete={(l) =>
                     setDeletingItem({
                       kind: "load",
@@ -776,7 +852,6 @@ export function TransportManager() {
                 <DataTable
                   data={factories}
                   getRowId={(f) => f.id}
-                  searchPlaceholder="Search factories..."
                   columns={[
                     {
                       id: "name",
@@ -814,6 +889,7 @@ export function TransportManager() {
                       { label: "Status", value: f.isActive ? "Active" : "Inactive" },
                     ],
                   })}
+                  onEdit={(f) => openEditFactory(f)}
                   onDelete={(f) =>
                     setDeletingItem({
                       kind: "factory",
@@ -849,7 +925,6 @@ export function TransportManager() {
                 <DataTable
                   data={drivers}
                   getRowId={(d) => d.id}
-                  searchPlaceholder="Search drivers..."
                   columns={[
                     {
                       id: "name",
@@ -887,6 +962,7 @@ export function TransportManager() {
                       { label: "Status", value: d.isActive ? "Active" : "Inactive" },
                     ],
                   })}
+                  onEdit={(d) => openEditDriver(d)}
                   onDelete={(d) =>
                     setDeletingItem({
                       kind: "driver",
@@ -922,7 +998,6 @@ export function TransportManager() {
                 <DataTable
                   data={vehicles}
                   getRowId={(v) => v.id}
-                  searchPlaceholder="Search reg no, type, driver..."
                   columns={[
                     {
                       id: "reg",
@@ -963,6 +1038,7 @@ export function TransportManager() {
                       },
                     ],
                   })}
+                  onEdit={(v) => openEditVehicle(v)}
                   onDelete={(v) =>
                     setDeletingItem({
                       kind: "vehicle",
@@ -985,13 +1061,21 @@ export function TransportManager() {
         <DialogContent className="max-h-[90svh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {activeTab === "loads"
-                ? "Log Transport Load"
-                : activeTab === "factories"
-                  ? "Add Granite Factory"
-                  : activeTab === "drivers"
-                    ? "Add Driver"
-                    : "Add Vehicle"}
+              {editingId
+                ? activeTab === "loads"
+                  ? "Edit Transport Load"
+                  : activeTab === "factories"
+                    ? "Edit Granite Factory"
+                    : activeTab === "drivers"
+                      ? "Edit Driver"
+                      : "Edit Vehicle"
+                : activeTab === "loads"
+                  ? "Log Transport Load"
+                  : activeTab === "factories"
+                    ? "Add Granite Factory"
+                    : activeTab === "drivers"
+                      ? "Add Driver"
+                      : "Add Vehicle"}
             </DialogTitle>
             <DialogDescription>
               {activeTab === "loads"

@@ -239,13 +239,153 @@ export async function PATCH(request: Request) {
   try {
     const body = (await request.json()) as Record<string, unknown>
     const id = String(body?.id ?? "").trim()
-    const settlementStatus = body?.settlementStatus
+    const kind = body?.kind
 
-    if (!id || (settlementStatus !== "pending" && settlementStatus !== "settled")) {
-      return NextResponse.json({ error: "Valid id and settlementStatus are required." }, { status: 400 })
+    if (!id) {
+      return NextResponse.json({ error: "id is required." }, { status: 400 })
     }
 
     const db = getDb()
+
+    if (kind === "factory") {
+      const name = String(body.name ?? "").trim()
+      if (!name) {
+        return NextResponse.json({ error: "Factory name is required." }, { status: 400 })
+      }
+      const [updated] = await db
+        .update(graniteFactories)
+        .set({
+          name,
+          contactName: body.contactName ? String(body.contactName).trim() : null,
+          phone: body.phone ? String(body.phone).trim() : null,
+          address: body.address ? String(body.address).trim() : null,
+        })
+        .where(eq(graniteFactories.id, id))
+        .returning()
+
+      if (!updated) {
+        return NextResponse.json({ error: "Factory not found." }, { status: 404 })
+      }
+      invalidateCache("transport:")
+      return NextResponse.json({ item: updated })
+    }
+
+    if (kind === "driver") {
+      const name = String(body.name ?? "").trim()
+      if (!name) {
+        return NextResponse.json({ error: "Driver name is required." }, { status: 400 })
+      }
+      const [updated] = await db
+        .update(drivers)
+        .set({
+          name,
+          phone: body.phone ? String(body.phone).trim() : null,
+          licenseNo: body.licenseNo ? String(body.licenseNo).trim() : null,
+        })
+        .where(eq(drivers.id, id))
+        .returning()
+
+      if (!updated) {
+        return NextResponse.json({ error: "Driver not found." }, { status: 404 })
+      }
+      invalidateCache("transport:")
+      return NextResponse.json({ item: updated })
+    }
+
+    if (kind === "vehicle") {
+      const registrationNo = String(body.registrationNo ?? "").trim().toUpperCase()
+      const vehicleType = String(body.vehicleType ?? "").trim()
+      if (!registrationNo || !vehicleType) {
+        return NextResponse.json(
+          { error: "Registration no and vehicle type are required." },
+          { status: 400 }
+        )
+      }
+      const [updated] = await db
+        .update(vehicles)
+        .set({
+          registrationNo,
+          vehicleType,
+          assignedDriverId: body.assignedDriverId
+            ? String(body.assignedDriverId).trim()
+            : null,
+        })
+        .where(eq(vehicles.id, id))
+        .returning()
+
+      if (!updated) {
+        return NextResponse.json({ error: "Vehicle not found." }, { status: 404 })
+      }
+      invalidateCache("transport:")
+      return NextResponse.json({ item: updated })
+    }
+
+    if (kind === "load") {
+      const loadDate = String(body.loadDate ?? "").trim()
+      const loadType = body.loadType
+      if (
+        !loadDate ||
+        (loadType !== "slurry_haulage" &&
+          loadType !== "project_brick_delivery" &&
+          loadType !== "raw_material")
+      ) {
+        return NextResponse.json(
+          { error: "Valid load date and load type are required." },
+          { status: 400 }
+        )
+      }
+      const loadCount = Math.max(1, Math.trunc(Number(body.loadCount ?? 1) || 1))
+      const driverRatePerLoad = Number(body.driverRatePerLoad ?? 0)
+      const safeRate =
+        Number.isFinite(driverRatePerLoad) && driverRatePerLoad >= 0
+          ? driverRatePerLoad
+          : 0
+      const driverTotalPayout = Math.round(loadCount * safeRate * 100) / 100
+
+      const [updated] = await db
+        .update(transportLoads)
+        .set({
+          loadDate,
+          loadType,
+          graniteFactoryId: body.graniteFactoryId
+            ? String(body.graniteFactoryId).trim()
+            : null,
+          projectId: body.projectId ? String(body.projectId).trim() : null,
+          driverId: body.driverId ? String(body.driverId).trim() : null,
+          vehicleId: body.vehicleId ? String(body.vehicleId).trim() : null,
+          loadCount,
+          driverRatePerLoad: safeRate,
+          driverTotalPayout,
+          brickType: body.brickType ? String(body.brickType).trim() : null,
+          brickQuantity: body.brickQuantity
+            ? Math.trunc(Number(body.brickQuantity))
+            : null,
+          materialName: body.materialName
+            ? String(body.materialName).trim()
+            : null,
+          quantityTons: body.quantityTons ? Number(body.quantityTons) : 0,
+          quantityBags: body.quantityBags
+            ? Math.trunc(Number(body.quantityBags))
+            : 0,
+        })
+        .where(eq(transportLoads.id, id))
+        .returning()
+
+      if (!updated) {
+        return NextResponse.json({ error: "Load not found." }, { status: 404 })
+      }
+      invalidateCache("transport:")
+      return NextResponse.json({ item: updated })
+    }
+
+    const settlementStatus = body?.settlementStatus
+    if (settlementStatus !== "pending" && settlementStatus !== "settled") {
+      return NextResponse.json(
+        { error: "Valid id and settlementStatus are required." },
+        { status: 400 }
+      )
+    }
+
     const [updated] = await db
       .update(transportLoads)
       .set({ settlementStatus })
@@ -260,7 +400,9 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ item: updated })
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Failed to update load settlement."
+      error instanceof Error
+        ? error.message
+        : "Failed to update transport record."
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }
