@@ -25,6 +25,9 @@ export const user = sqliteTable(
     image: text("image"),
     dicebearUrl: text("dicebear_url"),
     phone: text("phone"),
+    joinedDate: text("joined_date"),
+    aadharNumber: text("aadhar_number"),
+    labourManagerId: text("labour_manager_id"),
     linkedEntityId: text("linked_entity_id"),
     isActive: integer("is_active", { mode: "boolean" })
       .notNull()

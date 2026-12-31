@@ -17,6 +17,9 @@ function serializeUserRow(row: {
   image: string | null
   dicebearUrl: string | null
   phone: string | null
+  joinedDate: string | null
+  aadharNumber: string | null
+  labourManagerId: string | null
   role: string
   linkedEntityId: string | null
   isActive: boolean
@@ -30,6 +33,9 @@ function serializeUserRow(row: {
     image: row.image,
     dicebearUrl: row.dicebearUrl,
     phone: row.phone,
+    joinedDate: row.joinedDate,
+    aadharNumber: row.aadharNumber,
+    labourManagerId: row.labourManagerId,
     role: isValidRole(row.role) ? row.role : "labour",
     linkedEntityId: row.linkedEntityId,
     isActive: row.isActive,
@@ -83,6 +89,9 @@ export async function GET(request: Request) {
           image: user.image,
           dicebearUrl: user.dicebearUrl,
           phone: user.phone,
+          joinedDate: user.joinedDate,
+          aadharNumber: user.aadharNumber,
+          labourManagerId: user.labourManagerId,
           role: user.role,
           linkedEntityId: user.linkedEntityId,
           isActive: user.isActive,
@@ -167,6 +176,9 @@ export async function POST(request: Request) {
         image: parsed.data.image,
         dicebearUrl: parsed.data.dicebearUrl,
         phone: parsed.data.phone,
+        joinedDate: parsed.data.joinedDate,
+        aadharNumber: parsed.data.aadharNumber,
+        labourManagerId: parsed.data.labourManagerId,
         role: parsed.data.role,
         linkedEntityId: parsed.data.linkedEntityId,
         isActive: parsed.data.isActive,
@@ -275,6 +287,9 @@ export async function PATCH(request: Request) {
         image: parsed.data.image,
         dicebearUrl: parsed.data.dicebearUrl,
         phone: parsed.data.phone,
+        joinedDate: parsed.data.joinedDate,
+        aadharNumber: parsed.data.aadharNumber,
+        labourManagerId: parsed.data.labourManagerId,
         role: parsed.data.role,
         linkedEntityId: parsed.data.linkedEntityId,
         isActive: parsed.data.isActive,

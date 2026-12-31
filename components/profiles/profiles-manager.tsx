@@ -25,6 +25,7 @@ import {
   type DiceBearStyle,
   getDiceBearAvatarUrl,
 } from "@/lib/avatar"
+import { formatDisplayDate } from "@/lib/utils"
 import { useUploadThing } from "@/lib/uploadthing"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -127,6 +128,11 @@ export function ProfilesManager() {
     React.useState<DiceBearStyle>("initials")
   const [phone, setPhone] = React.useState("")
   const [role, setRole] = React.useState<UserRole>("labour")
+  const [joinedDate, setJoinedDate] = React.useState(() =>
+    new Date().toISOString().slice(0, 10)
+  )
+  const [aadharNumber, setAadharNumber] = React.useState("")
+  const [labourManagerId, setLabourManagerId] = React.useState("")
   const [linkedEntityId, setLinkedEntityId] = React.useState("")
   const [formError, setFormError] = React.useState<string | null>(null)
 
@@ -141,6 +147,9 @@ export function ProfilesManager() {
     React.useState<DiceBearStyle>("initials")
   const [editPhone, setEditPhone] = React.useState("")
   const [editRole, setEditRole] = React.useState<UserRole>("labour")
+  const [editJoinedDate, setEditJoinedDate] = React.useState("")
+  const [editAadharNumber, setEditAadharNumber] = React.useState("")
+  const [editLabourManagerId, setEditLabourManagerId] = React.useState("")
   const [editLinkedEntityId, setEditLinkedEntityId] = React.useState("")
   const [editIsActive, setEditIsActive] = React.useState(true)
 
@@ -254,6 +263,12 @@ export function ProfilesManager() {
           image: isAdmin ? image.trim() || null : null,
           dicebearUrl: dicebearUrl.trim() || null,
           phone: phone.trim() || null,
+          joinedDate: role === "labour" ? joinedDate : null,
+          aadharNumber:
+            role === "labour"
+              ? aadharNumber.replace(/[\s-]/g, "").trim()
+              : null,
+          labourManagerId: role === "labour" ? labourManagerId || null : null,
           role,
           linkedEntityId: linkedEntityId.trim() || null,
           isActive: true,
@@ -275,6 +290,9 @@ export function ProfilesManager() {
       setImage("")
       setDicebearUrl("")
       setPhone("")
+      setJoinedDate(new Date().toISOString().slice(0, 10))
+      setAadharNumber("")
+      setLabourManagerId("")
       setLinkedEntityId("")
       setIsAddOpen(false)
     } catch {
@@ -294,6 +312,11 @@ export function ProfilesManager() {
     setEditDicebearUrl(profile.dicebearUrl ?? "")
     setEditPhone(profile.phone ?? "")
     setEditRole(profile.role)
+    setEditJoinedDate(
+      profile.joinedDate ?? new Date().toISOString().slice(0, 10)
+    )
+    setEditAadharNumber(profile.aadharNumber ?? "")
+    setEditLabourManagerId(profile.labourManagerId ?? "")
     setEditLinkedEntityId(profile.linkedEntityId ?? "")
     setEditIsActive(profile.isActive)
   }
@@ -315,6 +338,13 @@ export function ProfilesManager() {
           image: isAdmin ? editImage.trim() || null : editingProfile.image,
           dicebearUrl: editDicebearUrl.trim() || null,
           phone: editPhone.trim() || null,
+          joinedDate: editRole === "labour" ? editJoinedDate : null,
+          aadharNumber:
+            editRole === "labour"
+              ? editAadharNumber.replace(/[\s-]/g, "").trim()
+              : null,
+          labourManagerId:
+            editRole === "labour" ? editLabourManagerId || null : null,
           role: editRole,
           linkedEntityId: editLinkedEntityId.trim() || null,
           isActive: editIsActive,
@@ -382,6 +412,19 @@ export function ProfilesManager() {
       setProfiles((prev) => prev.filter((p) => !deletedIds.has(p.id)))
     }
   }
+
+  const labourManagerOptions = React.useMemo(
+    () =>
+      profiles
+        .filter((p) => p.role === "labour_manager" && p.isActive)
+        .map((p) => ({ value: p.id, label: p.name })),
+    [profiles]
+  )
+
+  const labourManagerMap = React.useMemo(
+    () => new Map(profiles.map((p) => [p.id, p.name])),
+    [profiles]
+  )
 
   const filteredProfiles =
     roleFilter === "all"
@@ -623,6 +666,25 @@ export function ProfilesManager() {
                       { label: "Email", value: profile.email },
                       { label: "Phone", value: profile.phone ?? "—" },
                       { label: "Role", value: profile.role },
+                      ...(profile.role === "labour"
+                        ? [
+                            {
+                              label: "Joined Date",
+                              value: formatDisplayDate(profile.joinedDate),
+                            },
+                            {
+                              label: "Aadhar Number",
+                              value: profile.aadharNumber ?? "—",
+                            },
+                            {
+                              label: "Labour Manager",
+                              value:
+                                labourManagerMap.get(
+                                  profile.labourManagerId ?? ""
+                                ) ?? "—",
+                            },
+                          ]
+                        : []),
                       {
                         label: "Vertical",
                         value: getRoleMetadata(profile.role).vertical,
@@ -821,6 +883,75 @@ export function ProfilesManager() {
                   </SelectContent>
                 </Select>
               </Field>
+
+              {role === "labour" && (
+                <>
+                  <Field>
+                    <FieldLabel htmlFor="profile-joined-date">
+                      Joined Date
+                    </FieldLabel>
+                    <Input
+                      id="profile-joined-date"
+                      type="date"
+                      value={joinedDate}
+                      onChange={(e) => setJoinedDate(e.target.value)}
+                      required
+                    />
+                  </Field>
+
+                  <Field>
+                    <FieldLabel htmlFor="profile-aadhar">
+                      Aadhar Number
+                    </FieldLabel>
+                    <Input
+                      id="profile-aadhar"
+                      inputMode="numeric"
+                      maxLength={14}
+                      placeholder="12-digit Aadhar number"
+                      value={aadharNumber}
+                      onChange={(e) => setAadharNumber(e.target.value)}
+                      required
+                    />
+                  </Field>
+
+                  <Field>
+                    <FieldLabel htmlFor="profile-labour-manager">
+                      Labour Manager
+                    </FieldLabel>
+                    {labourManagerOptions.length > 0 ? (
+                      <Select
+                        items={[
+                          { value: null, label: "Select labour manager" },
+                          ...labourManagerOptions,
+                        ]}
+                        value={labourManagerId || null}
+                        onValueChange={(v) => setLabourManagerId(v ?? "")}
+                      >
+                        <SelectTrigger
+                          id="profile-labour-manager"
+                          className="w-full"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {labourManagerOptions.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <p className="text-xs text-destructive">
+                        No active Labour Manager profiles found. Add a Labour
+                        Manager first.
+                      </p>
+                    )}
+                  </Field>
+                </>
+              )}
             </FieldGroup>
 
             {formError && (
@@ -951,6 +1082,74 @@ export function ProfilesManager() {
                   </SelectContent>
                 </Select>
               </Field>
+              {editRole === "labour" && (
+                <>
+                  <Field>
+                    <FieldLabel htmlFor="edit-profile-joined-date">
+                      Joined Date
+                    </FieldLabel>
+                    <Input
+                      id="edit-profile-joined-date"
+                      type="date"
+                      value={editJoinedDate}
+                      onChange={(e) => setEditJoinedDate(e.target.value)}
+                      required
+                    />
+                  </Field>
+
+                  <Field>
+                    <FieldLabel htmlFor="edit-profile-aadhar">
+                      Aadhar Number
+                    </FieldLabel>
+                    <Input
+                      id="edit-profile-aadhar"
+                      inputMode="numeric"
+                      maxLength={14}
+                      placeholder="12-digit Aadhar number"
+                      value={editAadharNumber}
+                      onChange={(e) => setEditAadharNumber(e.target.value)}
+                      required
+                    />
+                  </Field>
+
+                  <Field>
+                    <FieldLabel htmlFor="edit-profile-labour-manager">
+                      Labour Manager
+                    </FieldLabel>
+                    {labourManagerOptions.length > 0 ? (
+                      <Select
+                        items={[
+                          { value: null, label: "Select labour manager" },
+                          ...labourManagerOptions,
+                        ]}
+                        value={editLabourManagerId || null}
+                        onValueChange={(v) => setEditLabourManagerId(v ?? "")}
+                      >
+                        <SelectTrigger
+                          id="edit-profile-labour-manager"
+                          className="w-full"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {labourManagerOptions.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <p className="text-xs text-destructive">
+                        No active Labour Manager profiles found. Add a Labour
+                        Manager first.
+                      </p>
+                    )}
+                  </Field>
+                </>
+              )}
               <Field>
                 <FieldLabel htmlFor="edit-profile-entity">
                   Linked Entity ID (optional)

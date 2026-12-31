@@ -7,6 +7,9 @@ export interface ProfileRecord {
   image: string | null
   dicebearUrl: string | null
   phone: string | null
+  joinedDate: string | null
+  aadharNumber: string | null
+  labourManagerId: string | null
   role: UserRole
   linkedEntityId: string | null
   isActive: boolean
@@ -20,6 +23,9 @@ export interface ProfileInput {
   image: string | null
   dicebearUrl: string | null
   phone: string | null
+  joinedDate: string | null
+  aadharNumber: string | null
+  labourManagerId: string | null
   role: UserRole
   linkedEntityId: string | null
   isActive: boolean
@@ -73,6 +79,46 @@ export function validateProfileInput(
       ? record.phone.trim()
       : null
 
+  const rawJoinedDate =
+    typeof record.joinedDate === "string" && record.joinedDate.trim()
+      ? record.joinedDate.trim()
+      : null
+
+  const rawAadhar =
+    typeof record.aadharNumber === "string"
+      ? record.aadharNumber.replace(/[\s-]/g, "").trim()
+      : ""
+
+  const rawLabourManagerId =
+    typeof record.labourManagerId === "string" && record.labourManagerId.trim()
+      ? record.labourManagerId.trim()
+      : null
+
+  if (role === "labour") {
+    if (!rawJoinedDate) {
+      return {
+        valid: false,
+        error: "Joined date is required for labour profiles.",
+      }
+    }
+    if (!/^\d{12}$/.test(rawAadhar)) {
+      return {
+        valid: false,
+        error: "A valid 12-digit Aadhar number is required for labour profiles.",
+      }
+    }
+    if (!rawLabourManagerId) {
+      return {
+        valid: false,
+        error: "Labour Manager is required for labour profiles.",
+      }
+    }
+  }
+
+  const joinedDate = role === "labour" ? rawJoinedDate : null
+  const aadharNumber = role === "labour" ? rawAadhar || null : null
+  const labourManagerId = role === "labour" ? rawLabourManagerId : null
+
   const linkedEntityId =
     typeof record.linkedEntityId === "string" && record.linkedEntityId.trim()
       ? record.linkedEntityId.trim()
@@ -89,6 +135,9 @@ export function validateProfileInput(
       image,
       dicebearUrl,
       phone,
+      joinedDate,
+      aadharNumber,
+      labourManagerId,
       role,
       linkedEntityId,
       isActive,
