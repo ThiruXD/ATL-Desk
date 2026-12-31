@@ -6,6 +6,7 @@ import {
   CalendarClockIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  CopyIcon,
   FactoryIcon,
   PencilIcon,
   PlusIcon,
@@ -169,6 +170,8 @@ export function ManufacturingManager() {
   const [labourPage, setLabourPage] = React.useState(1)
   const [isRateUnlocked, setIsRateUnlocked] = React.useState(false)
   const [isRateConfirmOpen, setIsRateConfirmOpen] = React.useState(false)
+  const [duplicateTarget, setDuplicateTarget] =
+    React.useState<DeliveryRow | null>(null)
   const [notesInput, setNotesInput] = React.useState("")
   const [formError, setFormError] = React.useState<string | null>(null)
 
@@ -374,6 +377,26 @@ export function ManufacturingManager() {
     setFormError(null)
     setEditingId(row.id)
     setDateInput(row.deliveryDate)
+    setDestinationInput(row.destination)
+    setDriverInput(row.driver ? row.driver : "__none__")
+    setVehicleInput(row.vehicle ? row.vehicle : "__none__")
+    setTypeInput(row.brickType)
+    setDeliveryWorkInput(row.deliveryWork ?? "")
+    setQtyOrDaysInput(String(row.quantity))
+    setRateInput(String(row.ratePerBrick))
+    setTokenLabours(
+      row.labours ? row.labours.split(",").map((s) => s.trim()).filter(Boolean) : []
+    )
+    setIsRateUnlocked(false)
+    setNotesInput(row.notes ?? "")
+    setIsAddOpen(true)
+  }
+
+  function openDuplicateDelivery(row: DeliveryRow) {
+    setActiveTab("delivery")
+    setFormError(null)
+    setEditingId(null)
+    setDateInput(todayIso())
     setDestinationInput(row.destination)
     setDriverInput(row.driver ? row.driver : "__none__")
     setVehicleInput(row.vehicle ? row.vehicle : "__none__")
@@ -971,6 +994,13 @@ export function ManufacturingManager() {
                     amount: row.quantity,
                   })}
                   onEdit={(row) => openEditDelivery(row)}
+                  extraActions={(row) => [
+                    {
+                      label: "Duplicate",
+                      icon: <CopyIcon />,
+                      onClick: () => setDuplicateTarget(row),
+                    },
+                  ]}
                   onDelete={(row) =>
                     setDeletingItem({
                       kind: "delivery",
@@ -1623,6 +1653,44 @@ export function ManufacturingManager() {
               }}
             >
               Unlock Rate
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(duplicateTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDuplicateTarget(null)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Duplicate Brick Delivery?</DialogTitle>
+            <DialogDescription>
+              Create a new Brick Delivery pre-filled with{" "}
+              {duplicateTarget?.destination} ({duplicateTarget?.brickType} —{" "}
+              {duplicateTarget?.quantity.toLocaleString("en-IN")} pcs)?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDuplicateTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                if (duplicateTarget) {
+                  openDuplicateDelivery(duplicateTarget)
+                }
+                setDuplicateTarget(null)
+              }}
+            >
+              Proceed
             </Button>
           </DialogFooter>
         </DialogContent>

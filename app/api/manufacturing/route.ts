@@ -219,8 +219,10 @@ export async function POST(request: Request) {
         })
         .returning()
 
-      // Auto-log driver load on Transport when a driver is selected
-      if (driver && driver.toLowerCase() !== "none") {
+      // Mark one delivery token as one load of the driver and vehicle on Transport
+      const hasDriver = Boolean(driver && driver.toLowerCase() !== "none")
+      const hasVehicle = Boolean(vehicle && vehicle.toLowerCase() !== "none")
+      if (hasDriver || hasVehicle) {
         const [projectRow, vehicleRow, existingDriverRow, driverRateRows] =
           await Promise.all([
             db
@@ -228,18 +230,20 @@ export async function POST(request: Request) {
               .from(constructionProjects)
               .where(eq(constructionProjects.name, destination))
               .limit(1),
-            vehicle && vehicle.toLowerCase() !== "none"
+            hasVehicle && vehicle
               ? db
                   .select({ id: vehicles.id, vehicleType: vehicles.vehicleType })
                   .from(vehicles)
                   .where(eq(vehicles.registrationNo, vehicle))
                   .limit(1)
               : Promise.resolve([]),
-            db
-              .select({ id: drivers.id })
-              .from(drivers)
-              .where(eq(drivers.name, driver))
-              .limit(1),
+            hasDriver && driver
+              ? db
+                  .select({ id: drivers.id })
+                  .from(drivers)
+                  .where(eq(drivers.name, driver))
+                  .limit(1)
+              : Promise.resolve([]),
             db
               .select({
                 vehicleType: transportDriverRates.vehicleType,
@@ -250,7 +254,7 @@ export async function POST(request: Request) {
           ])
 
         let resolvedDriverId = existingDriverRow[0]?.id ?? null
-        if (!resolvedDriverId) {
+        if (!resolvedDriverId && hasDriver && driver) {
           const [driverUser] = await db
             .select({
               id: user.id,

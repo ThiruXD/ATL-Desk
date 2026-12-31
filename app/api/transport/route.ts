@@ -260,9 +260,7 @@ export async function POST(request: Request) {
       const loadType = body.loadType
       if (
         !loadDate ||
-        (loadType !== "slurry_haulage" &&
-          loadType !== "project_brick_delivery" &&
-          loadType !== "raw_material")
+        (loadType !== "slurry_haulage" && loadType !== "raw_material")
       ) {
         return NextResponse.json({ error: "Valid load date and load type are required." }, { status: 400 })
       }

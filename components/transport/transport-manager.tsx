@@ -120,7 +120,6 @@ function formatMoney(value: number) {
 
 const LOAD_TYPE_ITEMS = [
   { value: "slurry_haulage", label: "Granite Slurry Haulage" },
-  { value: "project_brick_delivery", label: "Own-Project Brick Delivery" },
   { value: "raw_material", label: "Raw Material Load (Tons / Bags)" },
 ]
 
