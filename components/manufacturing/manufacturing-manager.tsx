@@ -90,6 +90,8 @@ interface DeliveryRow {
   quantity: number
   ratePerBrick: number
   totalAmount: number
+  driver: string | null
+  vehicle: string | null
   labours: string | null
   notes: string | null
 }
@@ -129,6 +131,15 @@ export function ManufacturingManager() {
   const [labourProfiles, setLabourProfiles] = React.useState<
     Array<{ value: string; label: string }>
   >([])
+  const [projectOptions, setProjectOptions] = React.useState<
+    Array<{ value: string; label: string }>
+  >([])
+  const [driverOptions, setDriverOptions] = React.useState<
+    Array<{ id: string; value: string; label: string }>
+  >([])
+  const [vehicleOptions, setVehicleOptions] = React.useState<
+    Array<{ value: string; label: string; assignedDriverId: string | null }>
+  >([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const submitLockRef = React.useRef(false)
@@ -140,6 +151,8 @@ export function ManufacturingManager() {
   const [dateInput, setDateInput] = React.useState(todayIso)
   const [shiftInput, setShiftInput] = React.useState("Day")
   const [destinationInput, setDestinationInput] = React.useState("")
+  const [driverInput, setDriverInput] = React.useState("")
+  const [vehicleInput, setVehicleInput] = React.useState("")
   const [typeInput, setTypeInput] = React.useState("")
   const [qtyOrDaysInput, setQtyOrDaysInput] = React.useState("")
   const [rateInput, setRateInput] = React.useState("")
@@ -166,11 +179,14 @@ export function ManufacturingManager() {
 
     async function load() {
       try {
-        const [mfgRes, settingsRes, profilesRes] = await Promise.all([
-          fetch("/api/manufacturing"),
-          fetch("/api/settings/brick-costs"),
-          fetch("/api/profiles?role=labour&compact=1"),
-        ])
+        const [mfgRes, settingsRes, profilesRes, constructionRes, transportRes] =
+          await Promise.all([
+            fetch("/api/manufacturing"),
+            fetch("/api/settings/brick-costs"),
+            fetch("/api/profiles?role=labour&compact=1"),
+            fetch("/api/construction"),
+            fetch("/api/transport"),
+          ])
         const mfgData = (await mfgRes.json()) as {
           tokens?: TokenRow[]
           deliveries?: DeliveryRow[]
@@ -184,6 +200,18 @@ export function ManufacturingManager() {
         }
         const profilesData = (await profilesRes.json()) as {
           profiles?: Array<{ id: string; name: string }>
+        }
+        const constructionData = (await constructionRes.json()) as {
+          projects?: Array<{ id: string; name: string }>
+        }
+        const transportData = (await transportRes.json()) as {
+          drivers?: Array<{ id: string; name: string }>
+          vehicles?: Array<{
+            id: string
+            registrationNo: string
+            vehicleType: string
+            assignedDriverId: string | null
+          }>
         }
 
         if (cancelled) return
@@ -202,6 +230,26 @@ export function ManufacturingManager() {
           (profilesData.profiles ?? []).map((p) => ({
             value: p.name,
             label: p.name,
+          }))
+        )
+        setProjectOptions(
+          (constructionData.projects ?? []).map((p) => ({
+            value: p.name,
+            label: p.name,
+          }))
+        )
+        setDriverOptions(
+          (transportData.drivers ?? []).map((d) => ({
+            id: d.id,
+            value: d.name,
+            label: d.name,
+          }))
+        )
+        setVehicleOptions(
+          (transportData.vehicles ?? []).map((v) => ({
+            value: `${v.registrationNo} (${v.vehicleType})`,
+            label: `${v.registrationNo} (${v.vehicleType})`,
+            assignedDriverId: v.assignedDriverId,
           }))
         )
       } catch {
@@ -256,6 +304,8 @@ export function ManufacturingManager() {
     setDateInput(todayIso())
     setShiftInput("Day")
     setDestinationInput("")
+    setDriverInput("")
+    setVehicleInput("")
     setTypeInput("")
     setQtyOrDaysInput(activeTab === "labour_work" ? "1" : "")
     setRateInput("")
@@ -290,6 +340,8 @@ export function ManufacturingManager() {
     setEditingId(row.id)
     setDateInput(row.deliveryDate)
     setDestinationInput(row.destination)
+    setDriverInput(row.driver ?? "")
+    setVehicleInput(row.vehicle ?? "")
     setTypeInput(row.brickType)
     setQtyOrDaysInput(String(row.quantity))
     setRateInput(String(row.ratePerBrick))
@@ -358,6 +410,8 @@ export function ManufacturingManager() {
               brickType: typeInput.trim(),
               quantity: qty,
               ratePerBrick: rate,
+              driver: driverInput.trim() || null,
+              vehicle: vehicleInput.trim() || null,
               labours: tokenLabours,
               notes: notesInput.trim() || null,
             }
@@ -782,7 +836,16 @@ export function ManufacturingManager() {
                       sortValue: (r) => r.destination,
                       filterValue: (r) => r.destination,
                       className: "font-medium",
-                      cell: (row) => row.destination,
+                      cell: (row) => (
+                        <div>
+                          <div>{row.destination}</div>
+                          {(row.driver || row.vehicle) && (
+                            <div className="text-xs font-normal text-muted-foreground">
+                              {[row.driver, row.vehicle].filter(Boolean).join(" · ")}
+                            </div>
+                          )}
+                        </div>
+                      ),
                     },
                     {
                       id: "brick",
@@ -819,6 +882,8 @@ export function ManufacturingManager() {
                     fields: [
                       { label: "Date", value: row.deliveryDate },
                       { label: "Destination", value: row.destination },
+                      { label: "Driver", value: row.driver || "—" },
+                      { label: "Vehicle", value: row.vehicle || "—" },
                       { label: "Brick Type", value: row.brickType },
                       { label: "Quantity", value: `${row.quantity.toLocaleString()} pcs` },
                       { label: "Rate / Brick", value: formatMoney(row.ratePerBrick) },
@@ -833,6 +898,8 @@ export function ManufacturingManager() {
                     date: row.deliveryDate,
                     details: {
                       Destination: row.destination,
+                      Driver: row.driver || "-",
+                      Vehicle: row.vehicle || "-",
                       "Brick Type": row.brickType,
                       Labours: row.labours || "-",
                       "Total Amount": formatMoney(row.totalAmount),
@@ -1024,16 +1091,128 @@ export function ManufacturingManager() {
               )}
 
               {activeTab === "delivery" && (
-                <Field>
-                  <FieldLabel htmlFor="mfg-destination">Destination</FieldLabel>
-                  <Input
-                    id="mfg-destination"
-                    value={destinationInput}
-                    onChange={(e) => setDestinationInput(e.target.value)}
-                    placeholder="Project or Dealer name"
-                    required
-                  />
-                </Field>
+                <>
+                  <Field>
+                    <FieldLabel htmlFor="mfg-destination">
+                      Destination Project
+                    </FieldLabel>
+                    {projectOptions.length > 0 ? (
+                      <Select
+                        items={[
+                          { value: null, label: "Select project" },
+                          ...projectOptions,
+                        ]}
+                        value={destinationInput || null}
+                        onValueChange={(val) =>
+                          setDestinationInput(val ?? "")
+                        }
+                      >
+                        <SelectTrigger id="mfg-destination" className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {projectOptions.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input
+                        id="mfg-destination"
+                        value={destinationInput}
+                        onChange={(e) => setDestinationInput(e.target.value)}
+                        placeholder="Project name"
+                        required
+                      />
+                    )}
+                  </Field>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field>
+                      <FieldLabel htmlFor="mfg-del-vehicle">Vehicle</FieldLabel>
+                      {vehicleOptions.length > 0 ? (
+                        <Select
+                          items={[
+                            { value: null, label: "Select vehicle" },
+                            ...vehicleOptions,
+                          ]}
+                          value={vehicleInput || null}
+                          onValueChange={(val) => {
+                            const next = val ?? ""
+                            setVehicleInput(next)
+                            const found = vehicleOptions.find(
+                              (v) => v.value === next
+                            )
+                            if (found?.assignedDriverId) {
+                              const drv = driverOptions.find(
+                                (d) => d.id === found.assignedDriverId
+                              )
+                              if (drv) setDriverInput(drv.value)
+                            }
+                          }}
+                        >
+                          <SelectTrigger id="mfg-del-vehicle" className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {vehicleOptions.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                  {item.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <Input
+                          id="mfg-del-vehicle"
+                          value={vehicleInput}
+                          onChange={(e) => setVehicleInput(e.target.value)}
+                          placeholder="Vehicle reg no"
+                        />
+                      )}
+                    </Field>
+
+                    <Field>
+                      <FieldLabel htmlFor="mfg-del-driver">Driver</FieldLabel>
+                      {driverOptions.length > 0 ? (
+                        <Select
+                          items={[
+                            { value: null, label: "Select driver" },
+                            ...driverOptions,
+                          ]}
+                          value={driverInput || null}
+                          onValueChange={(val) => setDriverInput(val ?? "")}
+                        >
+                          <SelectTrigger id="mfg-del-driver" className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {driverOptions.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                  {item.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <Input
+                          id="mfg-del-driver"
+                          value={driverInput}
+                          onChange={(e) => setDriverInput(e.target.value)}
+                          placeholder="Driver name"
+                        />
+                      )}
+                    </Field>
+                  </div>
+                </>
               )}
 
               <Field>

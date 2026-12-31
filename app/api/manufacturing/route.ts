@@ -46,6 +46,8 @@ export async function GET(request: Request) {
             quantity: manufacturingDeliveries.quantity,
             ratePerBrick: manufacturingDeliveries.ratePerBrick,
             totalAmount: manufacturingDeliveries.totalAmount,
+            driver: manufacturingDeliveries.driver,
+            vehicle: manufacturingDeliveries.vehicle,
             labours: manufacturingDeliveries.labours,
             notes: manufacturingDeliveries.notes,
           })
@@ -158,6 +160,8 @@ export async function POST(request: Request) {
       const brickType = String(body.brickType ?? "").trim()
       const quantity = Number(body.quantity)
       const ratePerBrick = Number(body.ratePerBrick)
+      const driver = body.driver ? String(body.driver).trim() : null
+      const vehicle = body.vehicle ? String(body.vehicle).trim() : null
       const labours = Array.isArray(body.labours)
         ? body.labours.map((l) => String(l).trim()).filter(Boolean).join(", ")
         : body.labours
@@ -180,6 +184,8 @@ export async function POST(request: Request) {
           quantity,
           ratePerBrick,
           totalAmount,
+          driver: driver || null,
+          vehicle: vehicle || null,
           labours: labours || null,
           notes,
           createdAt: now,
@@ -311,6 +317,8 @@ export async function PATCH(request: Request) {
       const brickType = String(body.brickType ?? "").trim()
       const quantity = Number(body.quantity)
       const ratePerBrick = Number(body.ratePerBrick)
+      const driver = body.driver ? String(body.driver).trim() : null
+      const vehicle = body.vehicle ? String(body.vehicle).trim() : null
       const labours = Array.isArray(body.labours)
         ? body.labours.map((l) => String(l).trim()).filter(Boolean).join(", ")
         : body.labours
@@ -343,6 +351,8 @@ export async function PATCH(request: Request) {
           quantity,
           ratePerBrick,
           totalAmount,
+          driver: driver || null,
+          vehicle: vehicle || null,
           labours: labours || null,
           notes,
         })
