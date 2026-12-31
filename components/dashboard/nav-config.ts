@@ -41,7 +41,7 @@ export const DASHBOARD_NAV_ITEMS: readonly NavItem[] = [
   },
   {
     title: "Settings",
-    href: "/#settings",
+    href: "/settings",
     icon: SettingsIcon,
     mobileNav: false,
   },

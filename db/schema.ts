@@ -197,3 +197,61 @@ export const exportArchives = sqliteTable(
     index("export_archives_format_idx").on(table.format),
   ]
 )
+
+/**
+ * Settings: Brick manufacturing cost per brick by brick type.
+ */
+export const brickManufacturingCosts = sqliteTable(
+  "brick_manufacturing_costs",
+  {
+    id: text("id").primaryKey(),
+    brickType: text("brick_type").notNull().unique(),
+    costPerBrick: real("cost_per_brick").notNull(),
+    isActive: integer("is_active", { mode: "boolean" })
+      .notNull()
+      .default(true),
+    updatedById: text("updated_by_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index("brick_mfg_costs_active_idx").on(table.isActive),
+    index("brick_mfg_costs_updated_at_idx").on(table.updatedAt),
+    index("brick_mfg_costs_updated_by_idx").on(table.updatedById),
+  ]
+)
+
+/**
+ * Settings: Brick delivery cost per brick by brick type.
+ */
+export const brickDeliveryCosts = sqliteTable(
+  "brick_delivery_costs",
+  {
+    id: text("id").primaryKey(),
+    brickType: text("brick_type").notNull().unique(),
+    costPerBrick: real("cost_per_brick").notNull(),
+    isActive: integer("is_active", { mode: "boolean" })
+      .notNull()
+      .default(true),
+    updatedById: text("updated_by_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index("brick_delivery_costs_active_idx").on(table.isActive),
+    index("brick_delivery_costs_updated_at_idx").on(table.updatedAt),
+    index("brick_delivery_costs_updated_by_idx").on(table.updatedById),
+  ]
+)
