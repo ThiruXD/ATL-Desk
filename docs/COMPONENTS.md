@@ -90,3 +90,14 @@ Used across **Overview**, **Manufacturing**, **Construction**, **Transport**, **
 - **`TransportManager` (`components/transport/transport-manager.tsx`):** Load-count payouts, granite factories, drivers, vehicles, and settlement actions.
 - **`ProfilesManager` (`components/profiles/profiles-manager.tsx`):** 12-role RBAC management and Roles & Access Matrix.
 - **`BrickCostsManager` (`components/settings/brick-costs-manager.tsx`):** Manufacturing, Day-Wage, Delivery, and Transport Driver Load rate configuration.
+
+
+## Recent UI & Workflow Additions
+
+- **Mobile Sidebar Cancel & Outside-Click Dismissal (`components/dashboard/app-shell.tsx`, `components/ui/sidebar.tsx`, `components/ui/sheet.tsx`):** Added a mobile-only close button (`XIcon`) at the top-right of `AppSidebarBrandHeader`, auto-close on mobile nav tap, and explicit `modal` + `onOverlayClick` backdrop dismissal.
+- **Manufacturing Manager (`components/manufacturing/manufacturing-manager.tsx`):**
+  - **Brick Delivery:** Active-only searchable `Select Active Project` pop-up (5 per page), project brick-requirement syncing, `None` option for Vehicle and Driver, and **Duplicate** row action with confirmation dialog.
+  - **Day-Wage Labour Work:** Single-token submission for multiple selected labours, active `Project` picker, and fixed 1-day-per-token calculation.
+- **Transport Manager (`components/transport/transport-manager.tsx`):** Removed manual `Own-Project Brick Delivery` entry (auto-logged from Manufacturing deliveries), removed Assigned Driver from Vehicles, and added `Average Mileage (km/L)` to Vehicles.
+- **Settings (`components/settings/brick-costs-manager.tsx`):** Selectable active vehicles in `Add Transport Driver Load Rate` and `Edit Transport Driver Load Rate`.
+- **Consistent Loading & Update States:** All DB-connected Add buttons disable during initial load, inline Approve/Reject/Settle actions guard against double-clicks, and Edit dialogs display **Update** / **Updating...**.

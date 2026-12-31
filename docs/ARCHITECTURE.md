@@ -81,3 +81,27 @@ Every `GET` endpoint uses explicit column projections, `parsePagination()`, and 
 - **In-Isolate TTL Cache (`lib/db/cache.ts`):** `getCached(key, ttlMs, loader)` caches low-churn reads (`5 min` for Settings, `1 min` for Profiles & verticals) and `invalidateCache(prefix)` evicts keys on mutations.
 - **Browser HTTP Caching:** `GET` routes return `Cache-Control: private, max-age=..., stale-while-revalidate=...`.
 - **Archive-Before-Purge (`lib/db/retention.ts`):** `archiveAndPurgeFieldEntries()` exports older operational rows to Backblaze B2 as CSV, logs `b2_key` in `export_archives`, and purges raw rows from Turso.
+
+
+## Export Summary Engine (`lib/exports/summary.ts`)
+
+All table and report exports include overall totals (money, bricks, loads, total records/tokens) and category/type-wise breakdowns:
+
+- **CSV Exports (`components/ui/data-table.tsx` + `lib/exports/csv.ts`):** Appends an `OVERALL SUMMARY` block and a `CATEGORY / TYPE-WISE BREAKDOWN` table below the exported rows.
+- **Excel Exports (`components/ui/data-table.tsx` + `lib/exports/xlsx.ts`):** Appends a `TOTAL` row with Excel `SUM(...)` formulas on the `Selected` sheet and adds a second `Summary` sheet with overall totals and category/type-wise breakdowns.
+- **PDF & Thermal Prints (`lib/exports/pdf.ts`, `lib/exports/thermal-print.ts`):**
+  - `generateProjectPdf()` includes `Total Qty`, `Grand Total`, and a `Category-wise Breakdown`.
+  - Thermal prints (`printRecordsSlip()` and Bluetooth thermal tokens) print individual slips without summary totals.
+
+## Turso Free-Tier & Page-Row Query Efficiency
+
+- **Default Page Size (`lib/db/pagination.ts`):** `DEFAULT_PAGE_SIZE = 10` (matching `DataTable`'s 10-row default), with `onPageSizeChange` fetching 25/50/100 rows on demand.
+- **Compact Lookup Endpoints:**
+  - `GET /api/construction?compact=1&status=active`: Returns only active project names and brick requirements without reading `mason_bricklaying_tokens`.
+  - `GET /api/transport?compact=1`: Returns only `drivers` and `vehicles` without reading `granite_factories` or `transport_loads`.
+  - `GET /api/manufacturing?kind=token|delivery|labour_work`: Queries only the requested manufacturing table when changing page size.
+
+## Cross-Module Workflows
+
+- **Brick Delivery → Transport Load Sync (`app/api/manufacturing/route.ts`):** Logging a Brick Delivery with a driver/vehicle (not `None`) automatically creates 1 `project_brick_delivery` load in `transport_loads` using `transport_driver_rates`.
+- **Day-Wage Labour Work (`app/api/manufacturing/route.ts`):** Logs a single token row per submission (`workerName` comma-separated, `daysWorked = 1`, `totalAmount = workers * ratePerDay`) linked to an active construction `project`.

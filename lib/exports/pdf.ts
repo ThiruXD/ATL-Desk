@@ -77,6 +77,11 @@ export async function generateProjectPdf(params: {
   drawTableHeader()
 
   let grandTotal = 0
+  let totalQuantity = 0
+  const byCategory = new Map<
+    string,
+    { count: number; qty: number; amount: number }
+  >()
   for (const item of params.items) {
     if (y < margin + 50) {
       page = pdfDoc.addPage([pageWidth, pageHeight])
@@ -85,6 +90,13 @@ export async function generateProjectPdf(params: {
     }
 
     grandTotal += item.totalAmount
+    totalQuantity += item.quantity
+    const cat = byCategory.get(item.category) ?? { count: 0, qty: 0, amount: 0 }
+    cat.count += 1
+    cat.qty += item.quantity
+    cat.amount += item.totalAmount
+    byCategory.set(item.category, cat)
+
     drawText(item.date.slice(0, 10), margin, y, { size: 9 })
     drawText(item.category.slice(0, 14), margin + 72, y, { size: 9 })
     drawText(item.description.slice(0, 36), margin + 152, y, { size: 9 })
@@ -102,10 +114,35 @@ export async function generateProjectPdf(params: {
     color: rgb(0.2, 0.2, 0.22),
   })
   y -= 18
-  drawText(`Grand Total: ${grandTotal.toFixed(2)}`, margin + 380, y, {
-    size: 11,
-    bold: true,
-  })
+  drawText(
+    `Entries: ${params.items.length}   |   Total Qty: ${totalQuantity}   |   Grand Total: ${grandTotal.toFixed(2)}`,
+    margin,
+    y,
+    { size: 10, bold: true }
+  )
+
+  if (byCategory.size > 0) {
+    y -= 20
+    if (y < margin + 60) {
+      page = pdfDoc.addPage([pageWidth, pageHeight])
+      y = pageHeight - margin
+    }
+    drawText("Category-wise Breakdown:", margin, y, { size: 10, bold: true })
+    y -= 14
+    for (const [category, stats] of byCategory.entries()) {
+      if (y < margin + 30) {
+        page = pdfDoc.addPage([pageWidth, pageHeight])
+        y = pageHeight - margin
+      }
+      drawText(
+        `${category}: ${stats.count} entries | Qty: ${stats.qty} | Total: ${stats.amount.toFixed(2)}`,
+        margin + 8,
+        y,
+        { size: 9 }
+      )
+      y -= 14
+    }
+  }
 
   return pdfDoc.save()
 }

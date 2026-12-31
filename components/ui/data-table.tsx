@@ -75,6 +75,11 @@ import {
 } from "@/components/ui/table"
 import { generateCsv } from "@/lib/exports/csv"
 import {
+  buildExportSummary,
+  buildSummaryAoa,
+  parseNumericCell,
+} from "@/lib/exports/summary"
+import {
   generateThermalPrintBatch,
   isAndroid,
   printRecordsSlip,
@@ -312,17 +317,44 @@ export function DataTable<T>({
   function handleBulkExport(format: "csv" | "xlsx") {
     if (selectedRows.length === 0) return
     const { headers, body } = buildExportTable(selectedRows)
+    const summary = buildExportSummary(headers, body)
+    const summaryAoa = buildSummaryAoa(summary)
     const stamp = new Date().toISOString().slice(0, 10)
 
     const blob =
       format === "csv"
-        ? new Blob([generateCsv(headers, body)], {
+        ? new Blob([generateCsv(headers, [...body, [], ...summaryAoa])], {
           type: "text/csv;charset=utf-8",
         })
         : (() => {
-          const ws = XLSX.utils.aoa_to_sheet([headers, ...body])
+          const summableIndices = new Set(
+            summary.summableColumns.map((c) => c.index)
+          )
+          const numericBody = body.map((row) =>
+            row.map((cell, idx) => {
+              if (!summableIndices.has(idx)) return cell
+              const parsed = parseNumericCell(cell)
+              return parsed !== null ? parsed : cell
+            })
+          )
+          const ws = XLSX.utils.aoa_to_sheet([headers, ...numericBody])
+          const firstDataRow = 2
+          const lastDataRow = numericBody.length + 1
+          const totalsRow = headers.map((_, idx) => {
+            if (idx === 0) return `TOTAL (${numericBody.length})`
+            if (!summableIndices.has(idx)) return ""
+            const colLetter = XLSX.utils.encode_col(idx)
+            return numericBody.length > 0
+              ? { f: `SUM(${colLetter}${firstDataRow}:${colLetter}${lastDataRow})`, t: "n" }
+              : 0
+          })
+          XLSX.utils.sheet_add_aoa(ws, [totalsRow], {
+            origin: `A${lastDataRow + 1}`,
+          })
+          const summarySheet = XLSX.utils.aoa_to_sheet(summaryAoa)
           const wb = XLSX.utils.book_new()
           XLSX.utils.book_append_sheet(wb, ws, "Selected")
+          XLSX.utils.book_append_sheet(wb, summarySheet, "Summary")
           const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" })
           return new Blob([new Uint8Array(buf)], {
             type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
