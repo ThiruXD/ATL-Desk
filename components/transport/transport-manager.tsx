@@ -347,17 +347,10 @@ export function TransportManager() {
       const payload =
         activeTab === "factories"
           ? {
-            kind: "factory",
-            name: entityName.trim(),
-            phone: entityPhone.trim() || null,
-            contactName: entityExtra.trim() || null,
-          }
-          : activeTab === "drivers"
-            ? {
-              kind: "driver",
+              kind: "factory",
               name: entityName.trim(),
               phone: entityPhone.trim() || null,
-              licenseNo: entityExtra.trim() || null,
+              contactName: entityExtra.trim() || null,
             }
           : activeTab === "vehicles"
             ? {

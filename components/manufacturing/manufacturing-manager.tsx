@@ -87,6 +87,7 @@ interface DeliveryRow {
   deliveryDate: string
   destination: string
   brickType: string
+  deliveryWork: string | null
   quantity: number
   ratePerBrick: number
   totalAmount: number
@@ -154,6 +155,7 @@ export function ManufacturingManager() {
   const [driverInput, setDriverInput] = React.useState("")
   const [vehicleInput, setVehicleInput] = React.useState("")
   const [typeInput, setTypeInput] = React.useState("")
+  const [deliveryWorkInput, setDeliveryWorkInput] = React.useState("")
   const [qtyOrDaysInput, setQtyOrDaysInput] = React.useState("")
   const [rateInput, setRateInput] = React.useState("")
   const [cementBagsInput, setCementBagsInput] = React.useState("0")
@@ -268,20 +270,25 @@ export function ManufacturingManager() {
   }, [])
 
   const activeSelectItems = React.useMemo(() => {
-    if (activeTab === "token") {
+    if (activeTab === "token" || activeTab === "delivery") {
       return mfgRates.map((r) => ({ value: r.brickType, label: r.brickType }))
-    }
-    if (activeTab === "delivery") {
-      return deliveryRates.map((r) => ({
-        value: r.brickType,
-        label: r.brickType,
-      }))
     }
     return wageRates.map((r) => ({
       value: r.labourRole,
       label: r.labourRole,
     }))
-  }, [activeTab, mfgRates, deliveryRates, wageRates])
+  }, [activeTab, mfgRates, wageRates])
+
+  const deliveryWorkOptions = React.useMemo(() => {
+    if (activeTab !== "delivery" || !typeInput) return []
+    return deliveryRates
+      .filter((r) => r.brickType === typeInput)
+      .map((r) => ({
+        value: r.workType ?? "Ground Floor",
+        label: `${r.workType ?? "Ground Floor"} (${r.costPerBrick}/brick)`,
+        costPerBrick: r.costPerBrick,
+      }))
+  }, [activeTab, typeInput, deliveryRates])
 
   function handleTypeSelect(val: string | null) {
     if (!val) return
@@ -290,8 +297,14 @@ export function ManufacturingManager() {
       const found = mfgRates.find((r) => r.brickType === val)
       if (found) setRateInput(String(found.costPerBrick))
     } else if (activeTab === "delivery") {
-      const found = deliveryRates.find((r) => r.brickType === val)
-      if (found) setRateInput(String(found.costPerBrick))
+      const matching = deliveryRates.filter((r) => r.brickType === val)
+      if (matching.length > 0) {
+        setDeliveryWorkInput(matching[0].workType ?? "Ground Floor")
+        setRateInput(String(matching[0].costPerBrick))
+      } else {
+        setDeliveryWorkInput("")
+        setRateInput("")
+      }
     } else {
       const found = wageRates.find((r) => r.labourRole === val)
       if (found) setRateInput(String(found.costPerDay))
@@ -307,6 +320,7 @@ export function ManufacturingManager() {
     setDriverInput("")
     setVehicleInput("")
     setTypeInput("")
+    setDeliveryWorkInput("")
     setQtyOrDaysInput(activeTab === "labour_work" ? "1" : "")
     setRateInput("")
     setCementBagsInput("")
@@ -343,6 +357,7 @@ export function ManufacturingManager() {
     setDriverInput(row.driver ?? "")
     setVehicleInput(row.vehicle ?? "")
     setTypeInput(row.brickType)
+    setDeliveryWorkInput(row.deliveryWork ?? "")
     setQtyOrDaysInput(String(row.quantity))
     setRateInput(String(row.ratePerBrick))
     setTokenLabours(
@@ -408,6 +423,7 @@ export function ManufacturingManager() {
               deliveryDate: dateInput,
               destination: destinationInput.trim(),
               brickType: typeInput.trim(),
+              deliveryWork: deliveryWorkInput.trim() || null,
               quantity: qty,
               ratePerBrick: rate,
               driver: driverInput.trim() || null,
@@ -855,7 +871,10 @@ export function ManufacturingManager() {
                       className: "text-xs",
                       cell: (row) => (
                         <div>
-                          <div>{row.brickType}</div>
+                          <div>
+                            {row.brickType}
+                            {row.deliveryWork ? ` · ${row.deliveryWork}` : ""}
+                          </div>
                           <div className="font-mono text-muted-foreground">
                             {row.quantity.toLocaleString()} pcs
                           </div>
@@ -885,6 +904,7 @@ export function ManufacturingManager() {
                       { label: "Driver", value: row.driver || "—" },
                       { label: "Vehicle", value: row.vehicle || "—" },
                       { label: "Brick Type", value: row.brickType },
+                      { label: "Unload / Work", value: row.deliveryWork || "—" },
                       { label: "Quantity", value: `${row.quantity.toLocaleString()} pcs` },
                       { label: "Rate / Brick", value: formatMoney(row.ratePerBrick) },
                       { label: "Labours", value: row.labours || "—" },
@@ -901,6 +921,7 @@ export function ManufacturingManager() {
                       Driver: row.driver || "-",
                       Vehicle: row.vehicle || "-",
                       "Brick Type": row.brickType,
+                      "Unload Work": row.deliveryWork || "-",
                       Labours: row.labours || "-",
                       "Total Amount": formatMoney(row.totalAmount),
                     },
@@ -1252,6 +1273,51 @@ export function ManufacturingManager() {
                   />
                 )}
               </Field>
+
+              {activeTab === "delivery" && (
+                <Field>
+                  <FieldLabel htmlFor="mfg-delivery-work">
+                    Unload / Work Type
+                  </FieldLabel>
+                  {deliveryWorkOptions.length > 0 ? (
+                    <Select
+                      items={[
+                        { value: null, label: "Select unload work / floor" },
+                        ...deliveryWorkOptions,
+                      ]}
+                      value={deliveryWorkInput || null}
+                      onValueChange={(val) => {
+                        const next = val ?? ""
+                        setDeliveryWorkInput(next)
+                        const found = deliveryWorkOptions.find(
+                          (o) => o.value === next
+                        )
+                        if (found) setRateInput(String(found.costPerBrick))
+                      }}
+                    >
+                      <SelectTrigger id="mfg-delivery-work" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {deliveryWorkOptions.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input
+                      id="mfg-delivery-work"
+                      value={deliveryWorkInput}
+                      onChange={(e) => setDeliveryWorkInput(e.target.value)}
+                      placeholder="e.g. Ground Floor, First Floor"
+                    />
+                  )}
+                </Field>
+              )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field>

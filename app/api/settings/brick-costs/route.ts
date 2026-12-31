@@ -19,6 +19,7 @@ import {
 function serializeBrickRow(row: {
   id: string
   brickType: string
+  workType?: string
   costPerBrick: number
   isActive: boolean
   updatedAt: Date
@@ -26,6 +27,7 @@ function serializeBrickRow(row: {
   return {
     id: row.id,
     brickType: row.brickType,
+    ...(row.workType ? { workType: row.workType } : {}),
     costPerBrick: row.costPerBrick,
     isActive: row.isActive,
     updatedAt: row.updatedAt.toISOString(),
@@ -87,12 +89,16 @@ export async function GET() {
             .select({
               id: brickDeliveryCosts.id,
               brickType: brickDeliveryCosts.brickType,
+              workType: brickDeliveryCosts.workType,
               costPerBrick: brickDeliveryCosts.costPerBrick,
               isActive: brickDeliveryCosts.isActive,
               updatedAt: brickDeliveryCosts.updatedAt,
             })
             .from(brickDeliveryCosts)
-            .orderBy(asc(brickDeliveryCosts.brickType)),
+            .orderBy(
+              asc(brickDeliveryCosts.brickType),
+              asc(brickDeliveryCosts.workType)
+            ),
           db
             .select({
               id: labourDayWages.id,
@@ -201,13 +207,29 @@ export async function POST(request: Request) {
       )
     }
 
-    const table =
-      parsed.data.category === "manufacturing"
-        ? brickManufacturingCosts
-        : brickDeliveryCosts
+    if (parsed.data.category === "delivery") {
+      const [created] = await db
+        .insert(brickDeliveryCosts)
+        .values({
+          id,
+          brickType: parsed.data.label,
+          workType: parsed.data.workType ?? "Ground Floor",
+          costPerBrick: parsed.data.amount,
+          isActive: parsed.data.isActive ?? true,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning()
+
+      invalidateCache("settings:")
+      return NextResponse.json(
+        { item: serializeBrickRow(created) },
+        { status: 201 }
+      )
+    }
 
     const [created] = await db
-      .insert(table)
+      .insert(brickManufacturingCosts)
       .values({
         id,
         brickType: parsed.data.label,
@@ -296,20 +318,36 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ item: serializeTransportRateRow(updated) })
     }
 
-    const table =
-      parsed.data.category === "manufacturing"
-        ? brickManufacturingCosts
-        : brickDeliveryCosts
+    if (parsed.data.category === "delivery") {
+      const [updated] = await db
+        .update(brickDeliveryCosts)
+        .set({
+          brickType: parsed.data.label,
+          workType: parsed.data.workType ?? "Ground Floor",
+          costPerBrick: parsed.data.amount,
+          isActive: parsed.data.isActive ?? true,
+          updatedAt: new Date(),
+        })
+        .where(eq(brickDeliveryCosts.id, id))
+        .returning()
+
+      if (!updated) {
+        return NextResponse.json({ error: "Entry not found." }, { status: 404 })
+      }
+
+      invalidateCache("settings:")
+      return NextResponse.json({ item: serializeBrickRow(updated) })
+    }
 
     const [updated] = await db
-      .update(table)
+      .update(brickManufacturingCosts)
       .set({
         brickType: parsed.data.label,
         costPerBrick: parsed.data.amount,
         isActive: parsed.data.isActive ?? true,
         updatedAt: new Date(),
       })
-      .where(eq(table.id, id))
+      .where(eq(brickManufacturingCosts.id, id))
       .returning()
 
     if (!updated) {

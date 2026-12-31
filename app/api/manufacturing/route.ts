@@ -43,6 +43,7 @@ export async function GET(request: Request) {
             deliveryDate: manufacturingDeliveries.deliveryDate,
             destination: manufacturingDeliveries.destination,
             brickType: manufacturingDeliveries.brickType,
+            deliveryWork: manufacturingDeliveries.deliveryWork,
             quantity: manufacturingDeliveries.quantity,
             ratePerBrick: manufacturingDeliveries.ratePerBrick,
             totalAmount: manufacturingDeliveries.totalAmount,
@@ -158,6 +159,9 @@ export async function POST(request: Request) {
       const deliveryDate = String(body.deliveryDate ?? "").trim()
       const destination = String(body.destination ?? "").trim()
       const brickType = String(body.brickType ?? "").trim()
+      const deliveryWork = body.deliveryWork
+        ? String(body.deliveryWork).trim()
+        : null
       const quantity = Number(body.quantity)
       const ratePerBrick = Number(body.ratePerBrick)
       const driver = body.driver ? String(body.driver).trim() : null
@@ -181,6 +185,7 @@ export async function POST(request: Request) {
           deliveryDate,
           destination,
           brickType,
+          deliveryWork: deliveryWork || null,
           quantity,
           ratePerBrick,
           totalAmount,
@@ -315,6 +320,9 @@ export async function PATCH(request: Request) {
       const deliveryDate = String(body.deliveryDate ?? "").trim()
       const destination = String(body.destination ?? "").trim()
       const brickType = String(body.brickType ?? "").trim()
+      const deliveryWork = body.deliveryWork
+        ? String(body.deliveryWork).trim()
+        : null
       const quantity = Number(body.quantity)
       const ratePerBrick = Number(body.ratePerBrick)
       const driver = body.driver ? String(body.driver).trim() : null
@@ -348,6 +356,7 @@ export async function PATCH(request: Request) {
           deliveryDate,
           destination,
           brickType,
+          deliveryWork: deliveryWork || null,
           quantity,
           ratePerBrick,
           totalAmount,

@@ -5,6 +5,7 @@ import {
   real,
   sqliteTable,
   text,
+  uniqueIndex,
 } from "drizzle-orm/sqlite-core"
 
 import { USER_ROLES } from "@/lib/rbac"
@@ -242,7 +243,8 @@ export const brickDeliveryCosts = sqliteTable(
   "brick_delivery_costs",
   {
     id: text("id").primaryKey(),
-    brickType: text("brick_type").notNull().unique(),
+    brickType: text("brick_type").notNull(),
+    workType: text("work_type").notNull().default("Ground Floor"),
     costPerBrick: real("cost_per_brick").notNull(),
     isActive: integer("is_active", { mode: "boolean" })
       .notNull()
@@ -256,6 +258,10 @@ export const brickDeliveryCosts = sqliteTable(
       .default(sql`(unixepoch() * 1000)`),
   },
   (table) => [
+    uniqueIndex("brick_delivery_costs_type_work_uidx").on(
+      table.brickType,
+      table.workType
+    ),
     index("brick_delivery_costs_active_idx").on(table.isActive),
     index("brick_delivery_costs_updated_at_idx").on(table.updatedAt),
     index("brick_delivery_costs_updated_by_idx").on(table.updatedById),
@@ -325,6 +331,7 @@ export const manufacturingTokens = sqliteTable(
     workDate: text("work_date").notNull(),
     shift: text("shift").notNull().default("Day"),
     brickType: text("brick_type").notNull(),
+    deliveryWork: text("delivery_work"),
     quantity: integer("quantity").notNull(),
     ratePerBrick: real("rate_per_brick").notNull(),
     totalAmount: real("total_amount").notNull(),
@@ -348,6 +355,7 @@ export const manufacturingDeliveries = sqliteTable(
     deliveryDate: text("delivery_date").notNull(),
     destination: text("destination").notNull(),
     brickType: text("brick_type").notNull(),
+    deliveryWork: text("delivery_work"),
     quantity: integer("quantity").notNull(),
     ratePerBrick: real("rate_per_brick").notNull(),
     totalAmount: real("total_amount").notNull(),
@@ -450,6 +458,7 @@ export const masonBricklayingTokens = sqliteTable(
     masonName: text("mason_name").notNull(),
     floorSection: text("floor_section").notNull(),
     brickType: text("brick_type").notNull(),
+    deliveryWork: text("delivery_work"),
     quantity: integer("quantity").notNull(),
     ratePerBrick: real("rate_per_brick").notNull(),
     totalAmount: real("total_amount").notNull(),

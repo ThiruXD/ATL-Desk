@@ -44,6 +44,14 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   CardSkeleton,
   TableSkeleton,
 } from "@/components/ui/skeleton-presets"
@@ -82,6 +90,7 @@ export function BrickCostsManager() {
   // Add dialog state
   const [isAddOpen, setIsAddOpen] = React.useState(false)
   const [labelInput, setLabelInput] = React.useState("")
+  const [workTypeInput, setWorkTypeInput] = React.useState("Ground Floor")
   const [amountInput, setAmountInput] = React.useState("")
   const [formError, setFormError] = React.useState<string | null>(null)
 
@@ -90,10 +99,12 @@ export function BrickCostsManager() {
     category: BrickCostCategory
     id: string
     label: string
+    workType?: string
     amount: number
     isActive: boolean
   } | null>(null)
   const [editLabel, setEditLabel] = React.useState("")
+  const [editWorkType, setEditWorkType] = React.useState("Ground Floor")
   const [editAmount, setEditAmount] = React.useState("")
 
   // Delete confirmation dialog state
@@ -187,6 +198,9 @@ export function BrickCostsManager() {
         body: JSON.stringify({
           category: activeTab,
           label: trimmedLabel,
+          ...(activeTab === "delivery"
+            ? { workType: workTypeInput.trim() || "Ground Floor" }
+            : {}),
           amount: numericAmount,
         }),
       })
@@ -234,6 +248,7 @@ export function BrickCostsManager() {
       }
 
       setLabelInput("")
+      setWorkTypeInput("Ground Floor")
       setAmountInput("")
       setIsAddOpen(false)
     } catch {
@@ -246,10 +261,17 @@ export function BrickCostsManager() {
 
   function openEditDialog(
     category: BrickCostCategory,
-    item: { id: string; label: string; amount: number; isActive: boolean }
+    item: {
+      id: string
+      label: string
+      workType?: string
+      amount: number
+      isActive: boolean
+    }
   ) {
     setEditingItem({ category, ...item })
     setEditLabel(item.label)
+    setEditWorkType(item.workType ?? "Ground Floor")
     setEditAmount(String(item.amount))
   }
 
@@ -276,6 +298,9 @@ export function BrickCostsManager() {
           id: editingItem.id,
           category: editingItem.category,
           label: editLabel.trim(),
+          ...(editingItem.category === "delivery"
+            ? { workType: editWorkType.trim() || "Ground Floor" }
+            : {}),
           amount: numericAmount,
           isActive: editingItem.isActive,
         }),
@@ -422,7 +447,13 @@ export function BrickCostsManager() {
 
   function renderCostTable(
     category: BrickCostCategory,
-    rows: Array<{ id: string; label: string; amount: number; isActive: boolean }>
+    rows: Array<{
+      id: string
+      label: string
+      workType?: string
+      amount: number
+      isActive: boolean
+    }>
   ) {
     if (isLoading) {
       return <TableSkeleton columns={4} rows={4} />
@@ -494,6 +525,23 @@ export function BrickCostsManager() {
             className: "font-medium",
             cell: (row) => row.label,
           },
+          ...(category === "delivery"
+            ? [
+                {
+                  id: "workType",
+                  header: "Unload / Work",
+                  sortValue: (row: (typeof rows)[number]) =>
+                    row.workType ?? "Ground Floor",
+                  filterValue: (row: (typeof rows)[number]) =>
+                    row.workType ?? "Ground Floor",
+                  cell: (row: (typeof rows)[number]) => (
+                    <Badge variant="outline">
+                      {row.workType ?? "Ground Floor"}
+                    </Badge>
+                  ),
+                },
+              ]
+            : []),
           {
             id: "amount",
             header: amountTitle,
@@ -514,9 +562,20 @@ export function BrickCostsManager() {
           },
         ]}
         getViewDetails={(row) => ({
-          title: row.label,
+          title:
+            category === "delivery"
+              ? `${row.label} (${row.workType ?? "Ground Floor"})`
+              : row.label,
           fields: [
             { label: labelTitle, value: row.label },
+            ...(category === "delivery"
+              ? [
+                  {
+                    label: "Unload / Work",
+                    value: row.workType ?? "Ground Floor",
+                  },
+                ]
+              : []),
             { label: amountTitle, value: formatCurrency(row.amount) },
             { label: "Status", value: row.isActive ? "Active" : "Inactive" },
           ],
@@ -724,6 +783,7 @@ export function BrickCostsManager() {
                 delivery.map((item) => ({
                   id: item.id,
                   label: item.brickType,
+                  workType: item.workType ?? "Ground Floor",
                   amount: item.costPerBrick,
                   isActive: item.isActive,
                 }))
@@ -797,20 +857,62 @@ export function BrickCostsManager() {
                       ? "Vehicle / Load Type"
                       : "Bricks Type"}
                 </FieldLabel>
-                <Input
-                  id="cost-label-input"
-                  placeholder={
-                    activeTab === "day_wage"
-                      ? "e.g. Kiln Operator, Mason, Helper"
-                      : activeTab === "transport_rate"
-                        ? "e.g. Tractor, Tipper, JCB"
-                        : "e.g. Red Clay Brick"
-                  }
-                  value={labelInput}
-                  aria-invalid={Boolean(formError) || undefined}
-                  onChange={(e) => setLabelInput(e.target.value)}
-                />
+                {activeTab === "delivery" && manufacturing.length > 0 ? (
+                  <Select
+                    items={[
+                      { value: null, label: "Select manufacturing brick type" },
+                      ...manufacturing.map((m) => ({
+                        value: m.brickType,
+                        label: m.brickType,
+                      })),
+                    ]}
+                    value={labelInput || null}
+                    onValueChange={(val) => setLabelInput(val ?? "")}
+                  >
+                    <SelectTrigger id="cost-label-input" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {manufacturing.map((m) => (
+                          <SelectItem key={m.id} value={m.brickType}>
+                            {m.brickType}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Input
+                    id="cost-label-input"
+                    placeholder={
+                      activeTab === "day_wage"
+                        ? "e.g. Kiln Operator, Mason, Helper"
+                        : activeTab === "transport_rate"
+                          ? "e.g. Tractor, Tipper, JCB"
+                          : "e.g. Red Clay Brick"
+                    }
+                    value={labelInput}
+                    aria-invalid={Boolean(formError) || undefined}
+                    onChange={(e) => setLabelInput(e.target.value)}
+                  />
+                )}
               </Field>
+
+              {activeTab === "delivery" && (
+                <Field>
+                  <FieldLabel htmlFor="cost-work-type-input">
+                    Unload / Work Type
+                  </FieldLabel>
+                  <Input
+                    id="cost-work-type-input"
+                    placeholder="e.g. Ground Floor, First Floor, Second Floor"
+                    value={workTypeInput}
+                    onChange={(e) => setWorkTypeInput(e.target.value)}
+                    required
+                  />
+                </Field>
+              )}
 
               <Field data-invalid={Boolean(formError) || undefined}>
                 <FieldLabel htmlFor="cost-amount-input">
@@ -885,7 +987,9 @@ export function BrickCostsManager() {
                 <FieldLabel htmlFor="edit-cost-label">
                   {editingItem?.category === "day_wage"
                     ? "Labour Role"
-                    : "Bricks Type"}
+                    : editingItem?.category === "transport_rate"
+                      ? "Vehicle / Load Type"
+                      : "Bricks Type"}
                 </FieldLabel>
                 <Input
                   id="edit-cost-label"
@@ -894,6 +998,19 @@ export function BrickCostsManager() {
                   required
                 />
               </Field>
+              {editingItem?.category === "delivery" && (
+                <Field>
+                  <FieldLabel htmlFor="edit-cost-work-type">
+                    Unload / Work Type
+                  </FieldLabel>
+                  <Input
+                    id="edit-cost-work-type"
+                    value={editWorkType}
+                    onChange={(e) => setEditWorkType(e.target.value)}
+                    required
+                  />
+                </Field>
+              )}
               <Field>
                 <FieldLabel htmlFor="edit-cost-amount">
                   {editingItem?.category === "day_wage"

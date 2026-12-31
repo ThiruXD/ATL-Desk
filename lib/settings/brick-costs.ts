@@ -7,6 +7,7 @@ export type BrickCostCategory =
 export interface BrickCostRecord {
   id: string
   brickType: string
+  workType?: string
   costPerBrick: number
   isActive: boolean
   updatedAt: string
@@ -31,6 +32,7 @@ export interface TransportDriverRateRecord {
 export interface CostSettingInput {
   category: BrickCostCategory
   label: string
+  workType?: string
   amount: number
   isActive?: boolean
 }
@@ -107,11 +109,17 @@ export function validateCostSettingInput(payload: unknown):
   const isActive =
     typeof record.isActive === "boolean" ? record.isActive : true
 
+  const workType =
+    typeof record.workType === "string" && record.workType.trim()
+      ? record.workType.trim()
+      : "Ground Floor"
+
   return {
     valid: true,
     data: {
       category,
       label: rawLabel,
+      workType,
       amount: Math.round(amount * 10000) / 10000,
       isActive,
     },
