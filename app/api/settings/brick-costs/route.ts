@@ -7,6 +7,7 @@ import {
   brickManufacturingCosts,
   labourDayWages,
   transportDriverRates,
+  vehicles,
 } from "@/db/schema"
 import { getCached, invalidateCache } from "@/lib/db/cache"
 import {
@@ -73,7 +74,7 @@ export async function GET() {
   try {
     const payload = await getCached(SETTINGS_CACHE_KEY, SETTINGS_TTL_MS, async () => {
       const db = getDb()
-      const [manufacturing, delivery, dayWages, transportRates] =
+      const [manufacturing, delivery, dayWages, transportRates, vehicleRows] =
         await Promise.all([
           db
             .select({
@@ -119,6 +120,15 @@ export async function GET() {
             })
             .from(transportDriverRates)
             .orderBy(asc(transportDriverRates.vehicleType)),
+          db
+            .select({
+              id: vehicles.id,
+              registrationNo: vehicles.registrationNo,
+              vehicleType: vehicles.vehicleType,
+              isActive: vehicles.isActive,
+            })
+            .from(vehicles)
+            .orderBy(asc(vehicles.vehicleType), asc(vehicles.registrationNo)),
         ])
 
       return {
@@ -126,6 +136,7 @@ export async function GET() {
         delivery: delivery.map(serializeBrickRow),
         dayWages: dayWages.map(serializeWageRow),
         transportRates: transportRates.map(serializeTransportRateRow),
+        vehicles: vehicleRows,
       }
     })
 
@@ -149,6 +160,7 @@ export async function GET() {
         delivery: [],
         dayWages: [],
         transportRates: [],
+        vehicles: [],
       },
       { status: setupRequired ? 503 : 500 }
     )

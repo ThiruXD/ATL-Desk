@@ -63,6 +63,13 @@ import type {
   TransportDriverRateRecord,
 } from "@/lib/settings/brick-costs"
 
+type VehicleOption = {
+  id: string
+  registrationNo: string
+  vehicleType: string
+  isActive: boolean
+}
+
 function formatCurrency(value: number) {
   return value.toLocaleString(undefined, {
     minimumFractionDigits: 2,
@@ -81,6 +88,7 @@ export function BrickCostsManager() {
   const [transportRates, setTransportRates] = React.useState<
     TransportDriverRateRecord[]
   >([])
+  const [vehicles, setVehicles] = React.useState<VehicleOption[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const submitLockRef = React.useRef(false)
@@ -126,6 +134,7 @@ export function BrickCostsManager() {
           delivery?: BrickCostRecord[]
           dayWages?: LabourDayWageRecord[]
           transportRates?: TransportDriverRateRecord[]
+          vehicles?: VehicleOption[]
           error?: string
           setupRequired?: boolean
         }
@@ -143,6 +152,7 @@ export function BrickCostsManager() {
         setDelivery(data.delivery ?? [])
         setDayWages(data.dayWages ?? [])
         setTransportRates(data.transportRates ?? [])
+        setVehicles(data.vehicles ?? [])
       } catch {
         if (!cancelled) {
           setError("Network error while loading cost settings.")
@@ -160,6 +170,26 @@ export function BrickCostsManager() {
       cancelled = true
     }
   }, [])
+
+  const vehicleSelectItems = React.useMemo(() => {
+    const byType = new Map<string, { value: string; regs: string[] }>()
+    for (const v of vehicles) {
+      if (!v.isActive) continue
+      const type = v.vehicleType.trim()
+      if (!type) continue
+      const key = type.toLowerCase()
+      const existing = byType.get(key)
+      if (existing) {
+        existing.regs.push(v.registrationNo)
+      } else {
+        byType.set(key, { value: type, regs: [v.registrationNo] })
+      }
+    }
+    return Array.from(byType.values()).map((entry) => ({
+      value: entry.value,
+      label: `${entry.value} (${entry.regs.join(", ")})`,
+    }))
+  }, [vehicles])
 
   async function handleAdd(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -882,6 +912,29 @@ export function BrickCostsManager() {
                       </SelectGroup>
                     </SelectContent>
                   </Select>
+                ) : activeTab === "transport_rate" &&
+                  vehicleSelectItems.length > 0 ? (
+                  <Select
+                    items={[
+                      { value: null, label: "Select vehicle" },
+                      ...vehicleSelectItems,
+                    ]}
+                    value={labelInput || null}
+                    onValueChange={(val) => setLabelInput(val ?? "")}
+                  >
+                    <SelectTrigger id="cost-label-input" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {vehicleSelectItems.map((v) => (
+                          <SelectItem key={v.value} value={v.value}>
+                            {v.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 ) : (
                   <Input
                     id="cost-label-input"
@@ -972,12 +1025,16 @@ export function BrickCostsManager() {
                 ? "Edit Labour Manufacturing Cost"
                 : editingItem?.category === "day_wage"
                   ? "Edit Labour Day-Wage Rate"
-                  : "Edit Labour Delivery Cost"}
+                  : editingItem?.category === "transport_rate"
+                    ? "Edit Transport Driver Load Rate"
+                    : "Edit Labour Delivery Cost"}
             </DialogTitle>
             <DialogDescription>
               {editingItem?.category === "day_wage"
                 ? "Update the labour role or cost per day."
-                : "Update the brick type name or cost per brick."}
+                : editingItem?.category === "transport_rate"
+                  ? "Update the vehicle type or cost per load."
+                  : "Update the brick type name or cost per brick."}
             </DialogDescription>
           </DialogHeader>
 
@@ -991,12 +1048,48 @@ export function BrickCostsManager() {
                       ? "Vehicle / Load Type"
                       : "Bricks Type"}
                 </FieldLabel>
-                <Input
-                  id="edit-cost-label"
-                  value={editLabel}
-                  onChange={(e) => setEditLabel(e.target.value)}
-                  required
-                />
+                {editingItem?.category === "transport_rate" &&
+                vehicleSelectItems.length > 0 ? (
+                  <Select
+                    items={[
+                      ...(editLabel &&
+                      !vehicleSelectItems.some((v) => v.value === editLabel)
+                        ? [{ value: editLabel, label: editLabel }]
+                        : []),
+                      ...vehicleSelectItems,
+                    ]}
+                    value={editLabel || null}
+                    onValueChange={(val) => setEditLabel(val ?? "")}
+                  >
+                    <SelectTrigger id="edit-cost-label" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {editLabel &&
+                          !vehicleSelectItems.some(
+                            (v) => v.value === editLabel
+                          ) && (
+                            <SelectItem value={editLabel}>
+                              {editLabel}
+                            </SelectItem>
+                          )}
+                        {vehicleSelectItems.map((v) => (
+                          <SelectItem key={v.value} value={v.value}>
+                            {v.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Input
+                    id="edit-cost-label"
+                    value={editLabel}
+                    onChange={(e) => setEditLabel(e.target.value)}
+                    required
+                  />
+                )}
               </Field>
               {editingItem?.category === "delivery" && (
                 <Field>
@@ -1015,7 +1108,9 @@ export function BrickCostsManager() {
                 <FieldLabel htmlFor="edit-cost-amount">
                   {editingItem?.category === "day_wage"
                     ? "Cost per Day"
-                    : "Cost per Brick"}
+                    : editingItem?.category === "transport_rate"
+                      ? "Cost per Load"
+                      : "Cost per Brick"}
                 </FieldLabel>
                 <Input
                   id="edit-cost-amount"
@@ -1055,7 +1150,9 @@ export function BrickCostsManager() {
           ? "Labour Manufacturing"
           : deletingItem?.category === "day_wage"
             ? "Labour Day-Wage"
-            : "Labour Delivery"
+            : deletingItem?.category === "transport_rate"
+              ? "Transport Driver Load"
+              : "Labour Delivery"
           } rates. This action cannot be undone.`}
         isDeleting={isDeleting}
         onConfirm={confirmDelete}

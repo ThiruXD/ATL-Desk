@@ -258,6 +258,7 @@ export async function POST(request: Request) {
         .returning()
 
       invalidateCache("transport:")
+      invalidateCache("settings:brick-costs")
       return NextResponse.json({ item: created }, { status: 201 })
     }
 
@@ -396,6 +397,7 @@ export async function PATCH(request: Request) {
         return NextResponse.json({ error: "Vehicle not found." }, { status: 404 })
       }
       invalidateCache("transport:")
+      invalidateCache("settings:brick-costs")
       return NextResponse.json({ item: updated })
     }
 
@@ -509,6 +511,7 @@ export async function DELETE(request: Request) {
       await db.delete(drivers).where(eq(drivers.id, id))
     } else if (kind === "vehicle") {
       await db.delete(vehicles).where(eq(vehicles.id, id))
+      invalidateCache("settings:brick-costs")
     } else {
       await db.delete(transportLoads).where(eq(transportLoads.id, id))
     }
