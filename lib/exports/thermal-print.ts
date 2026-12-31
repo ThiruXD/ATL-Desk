@@ -1,3 +1,12 @@
+export interface ThermalPrintData {
+  tokenId: string
+  tokenType: "Manufacturing" | "Loading" | "Duty" | "Construction"
+  date: string
+  details: Record<string, string | number>
+  amount: number
+  companyName?: string
+}
+
 export interface ThermalField {
   label: string
   value: string
@@ -6,34 +15,157 @@ export interface ThermalField {
 export interface ThermalRecord {
   title: string
   fields: readonly ThermalField[]
-  qrValue?: string
 }
 
-/**
- * Formats one or more records using Mate Technologies' `mate.bluetoothprint`
- * compact thermal printer markup (`<BAF>Content`) without QR codes.
- */
-export function buildBluetoothThermalString(
-  records: readonly ThermalRecord[]
-): string {
-  const lines: string[] = ["<112>ATL DESK", "<010>----------------"]
+type TextAlign = 0 | 1 | 2
+type TextBold = 0 | 1
+type TextFormat = 0 | 1 | 2 | 3
 
-  records.forEach((record, index) => {
-    lines.push(`<110>${record.title}`)
-    for (const field of record.fields) {
-      lines.push(`<000>${field.label}:${field.value}`)
-    }
-    if (index < records.length - 1) {
-      lines.push("<010>----------------")
-    }
+function formatText(
+  content: string,
+  bold: TextBold = 0,
+  align: TextAlign = 0,
+  format: TextFormat = 0
+): string {
+  return `<${bold}${align}${format}>${content}`
+}
+
+function createDivider(): string {
+  return formatText("--------------------------------", 0, 1, 0)
+}
+
+function createDottedDivider(): string {
+  return formatText("- - - - - - - - - - - - - - - -", 0, 1, 0)
+}
+
+export function generateThermalPrintString(data: ThermalPrintData): string {
+  const companyName = data.companyName || "ATL ENTERPRISES"
+  let printStr = ""
+
+  printStr += formatText(companyName, 1, 1, 2)
+  printStr += formatText("Business Management CRM", 0, 1, 0)
+  printStr += createDivider()
+
+  printStr += formatText(data.tokenId, 1, 1, 1)
+  printStr += formatText(`[ ${data.tokenType.toUpperCase()} ]`, 1, 1, 0)
+  printStr += formatText(`Date: ${data.date}`, 0, 1, 0)
+  printStr += createDottedDivider()
+
+  Object.entries(data.details).forEach(([key, value]) => {
+    const formattedValue =
+      typeof value === "number" ? value.toLocaleString("en-IN") : value
+    printStr += formatText(`${key}: ${formattedValue}`, 0, 0, 0)
   })
 
-  return lines.join("\n")
+  if (data.amount > 0) {
+    printStr += createDivider()
+    printStr += formatText("BRICK QUANTITY", 1, 1, 0)
+    printStr += formatText(`${data.amount.toLocaleString("en-IN")} Bricks`, 1, 1, 2)
+  }
+  printStr += createDottedDivider()
+
+  printStr += formatText("Thank you for your work!", 0, 1, 0)
+  printStr += formatText(`Printed: ${new Date().toLocaleString("en-IN")}`, 0, 1, 0)
+
+  return printStr
+}
+
+export function generateThermalPrintBatch(
+  items: readonly ThermalPrintData[]
+): string {
+  return items.map((item) => generateThermalPrintString(item)).join("")
+}
+
+export function isAndroid(): boolean {
+  if (typeof navigator === "undefined") return false
+  return /android/i.test(navigator.userAgent)
+}
+
+export function isBluetoothPrintAppInstalled(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (!isAndroid()) {
+      resolve(false)
+      return
+    }
+    resolve(true)
+  })
+}
+
+export function openBluetoothPrintApp(printString: string): boolean {
+  if (!isAndroid()) {
+    return false
+  }
+
+  try {
+    const encodedData = encodeURIComponent(printString)
+    const intentUrl = `intent://print?data=${encodedData}#Intent;scheme=bluetoothprint;package=mate.bluetoothprint;S.browser_fallback_url=https://play.google.com/store/apps/details?id=mate.bluetoothprint;end`
+
+    window.location.href = intentUrl
+    return true
+  } catch (error) {
+    console.error("Failed to open Bluetooth Print app:", error)
+    return false
+  }
+}
+
+export function shareToBluetoothPrint(printString: string): boolean {
+  if (!isAndroid()) {
+    return false
+  }
+
+  try {
+    if (navigator.share) {
+      navigator
+        .share({
+          text: printString,
+        })
+        .catch(console.error)
+      return true
+    }
+
+    const intentUrl = `intent:#Intent;action=android.intent.action.SEND;type=text/plain;S.android.intent.extra.TEXT=${encodeURIComponent(printString)};package=mate.bluetoothprint;S.browser_fallback_url=https://play.google.com/store/apps/details?id=mate.bluetoothprint;end`
+
+    window.location.href = intentUrl
+    return true
+  } catch (error) {
+    console.error("Failed to share to Bluetooth Print app:", error)
+    return false
+  }
+}
+
+export function printViaThermal(data: ThermalPrintData): {
+  success: boolean
+  method: "bluetooth" | "browser" | "none"
+} {
+  const printString = generateThermalPrintString(data)
+
+  if (isAndroid()) {
+    const success = shareToBluetoothPrint(printString)
+    if (success) {
+      return { success: true, method: "bluetooth" }
+    }
+  }
+
+  return { success: false, method: "none" }
+}
+
+export function copyPrintDataToClipboard(
+  data: ThermalPrintData
+): Promise<boolean> {
+  const printString = generateThermalPrintString(data)
+
+  if (navigator.clipboard) {
+    return navigator.clipboard
+      .writeText(printString)
+      .then(() => true)
+      .catch(() => false)
+  }
+
+  return Promise.resolve(false)
 }
 
 /**
- * Opens a compact printable slip window for one or more records
- * (compatible with standard and 58mm/80mm thermal printers).
+ * Opens a compact printable slip window for one or more records.
  */
 export function printRecordsSlip(
   title: string,
@@ -75,7 +207,7 @@ export function printRecordsSlip(
   </head>
   <body>
     <header>
-      <h1>ATL DESK</h1>
+      <h1>ATL ENTERPRISES</h1>
     </header>
     ${sectionsHtml}
   </body>

@@ -75,8 +75,11 @@ import {
 } from "@/components/ui/table"
 import { generateCsv } from "@/lib/exports/csv"
 import {
-  buildBluetoothThermalString,
+  generateThermalPrintBatch,
+  isAndroid,
   printRecordsSlip,
+  shareToBluetoothPrint,
+  type ThermalPrintData,
   type ThermalRecord,
 } from "@/lib/exports/thermal-print"
 import { cn } from "@/lib/utils"
@@ -117,6 +120,7 @@ interface DataTableProps<T> {
     title: string
     fields: DataTableDetailField[]
   }
+  getThermalData?: (row: T) => ThermalPrintData
   onEdit?: (row: T) => void
   onDelete?: (row: T) => void
   onBulkDelete?: (rows: T[]) => Promise<void> | void
@@ -140,6 +144,7 @@ export function DataTable<T>({
   pageSizeOptions = DEFAULT_PAGE_SIZES,
   emptyState,
   getViewDetails,
+  getThermalData,
   onEdit,
   onDelete,
   onBulkDelete,
@@ -337,7 +342,6 @@ export function DataTable<T>({
         return {
           title: d.title,
           fields: d.fields,
-          qrValue: getRowId(row),
         }
       }
       return {
@@ -350,7 +354,30 @@ export function DataTable<T>({
               ? String(c.sortValue(row))
               : "",
         })),
-        qrValue: getRowId(row),
+      }
+    })
+  }
+
+  function buildThermalPayloadItems(rowsToPrint: readonly T[]): ThermalPrintData[] {
+    return rowsToPrint.map((row) => {
+      if (getThermalData) {
+        return getThermalData(row)
+      }
+      const fallbackDate = getDateValue
+        ? getDateValue(row).slice(0, 10)
+        : new Date().toISOString().slice(0, 10)
+      const details: Record<string, string | number> = {}
+      if (getViewDetails) {
+        for (const f of getViewDetails(row).fields) {
+          details[f.label] = f.value
+        }
+      }
+      return {
+        tokenId: getRowId(row).slice(0, 8).toUpperCase(),
+        tokenType: "Manufacturing",
+        date: fallbackDate,
+        details,
+        amount: 0,
       }
     })
   }
@@ -363,23 +390,29 @@ export function DataTable<T>({
 
   function handleThermalBluetooth(rowsToPrint: readonly T[]) {
     if (rowsToPrint.length === 0) return
-    const records = buildThermalRecords(rowsToPrint)
-    const payload = buildBluetoothThermalString(records)
+    const payload = generateThermalPrintBatch(
+      buildThermalPayloadItems(rowsToPrint)
+    )
     setThermalCopied(false)
+    if (isAndroid() && shareToBluetoothPrint(payload)) {
+      return
+    }
     setThermalPayload(payload)
   }
 
-  async function shareToBluetoothPrint() {
+  async function handleShareToBluetoothPrint() {
     if (!thermalPayload) return
+    if (shareToBluetoothPrint(thermalPayload)) {
+      return
+    }
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({
-          title: "ATL Desk Thermal Slip",
           text: thermalPayload,
         })
         return
       } catch {
-        // User cancelled or share unsupported; fallback to copy
+        // Fallback to copy
       }
     }
     await copyThermalPayload()
@@ -702,7 +735,6 @@ export function DataTable<T>({
                                         {
                                           title: details.title,
                                           fields: details.fields,
-                                          qrValue: rowId,
                                         },
                                       ])
                                     }
@@ -916,7 +948,7 @@ export function DataTable<T>({
             </Button>
             <Button
               type="button"
-              onClick={() => void shareToBluetoothPrint()}
+              onClick={() => void handleShareToBluetoothPrint()}
             >
               <Share2Icon data-icon="inline-start" />
               Send to Bluetooth Print

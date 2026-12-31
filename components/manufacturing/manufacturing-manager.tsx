@@ -710,6 +710,19 @@ export function ManufacturingManager() {
                       { label: "Notes", value: row.notes || "—" },
                     ],
                   })}
+                  getThermalData={(row) => ({
+                    tokenId: row.id.slice(0, 8).toUpperCase(),
+                    tokenType: "Manufacturing",
+                    date: row.workDate,
+                    details: {
+                      Shift: row.shift,
+                      "Brick Type": row.brickType,
+                      "Cement Bags": row.cementBagsUsed,
+                      Labours: row.labours || "-",
+                      "Total Amount": formatMoney(row.totalAmount),
+                    },
+                    amount: row.quantity,
+                  })}
                   onEdit={(row) => openEditToken(row)}
                   onDelete={(row) =>
                     setDeletingItem({
@@ -814,6 +827,18 @@ export function ManufacturingManager() {
                       { label: "Notes", value: row.notes || "—" },
                     ],
                   })}
+                  getThermalData={(row) => ({
+                    tokenId: row.id.slice(0, 8).toUpperCase(),
+                    tokenType: "Loading",
+                    date: row.deliveryDate,
+                    details: {
+                      Destination: row.destination,
+                      "Brick Type": row.brickType,
+                      Labours: row.labours || "-",
+                      "Total Amount": formatMoney(row.totalAmount),
+                    },
+                    amount: row.quantity,
+                  })}
                   onEdit={(row) => openEditDelivery(row)}
                   onDelete={(row) =>
                     setDeletingItem({
@@ -908,6 +933,18 @@ export function ManufacturingManager() {
                       { label: "Total Amount", value: formatMoney(row.totalAmount) },
                       { label: "Notes", value: row.notes || "—" },
                     ],
+                  })}
+                  getThermalData={(row) => ({
+                    tokenId: row.id.slice(0, 8).toUpperCase(),
+                    tokenType: "Duty",
+                    date: row.workDate,
+                    details: {
+                      Worker: row.workerName,
+                      Role: row.labourRole,
+                      Days: row.daysWorked,
+                      "Total Wage": formatMoney(row.totalAmount),
+                    },
+                    amount: 0,
                   })}
                   onEdit={(row) => openEditLabourWork(row)}
                   onDelete={(row) =>
