@@ -508,18 +508,27 @@ export function BrickCostsManager() {
           setAmountInput("")
         }}
       >
-        <TabsList>
-          <TabsTrigger value="manufacturing">
-            <FactoryIcon />
-            <span>Labour Manufacturing</span>
+        <TabsList className="grid h-auto w-full grid-cols-3 sm:inline-flex sm:h-8 sm:w-fit">
+          <TabsTrigger value="manufacturing" className="min-w-0 px-2 py-1.5 sm:px-2.5">
+            <FactoryIcon className="hidden sm:block" />
+            <span className="truncate">
+              <span className="sm:hidden">Mfg.</span>
+              <span className="hidden sm:inline">Labour Manufacturing</span>
+            </span>
           </TabsTrigger>
-          <TabsTrigger value="day_wage">
-            <CalendarClockIcon />
-            <span>Labour Day-Wage</span>
+          <TabsTrigger value="day_wage" className="min-w-0 px-2 py-1.5 sm:px-2.5">
+            <CalendarClockIcon className="hidden sm:block" />
+            <span className="truncate">
+              <span className="sm:hidden">Day-Wage</span>
+              <span className="hidden sm:inline">Labour Day-Wage</span>
+            </span>
           </TabsTrigger>
-          <TabsTrigger value="delivery">
-            <TruckIcon />
-            <span>Labour Delivery</span>
+          <TabsTrigger value="delivery" className="min-w-0 px-2 py-1.5 sm:px-2.5">
+            <TruckIcon className="hidden sm:block" />
+            <span className="truncate">
+              <span className="sm:hidden">Delivery</span>
+              <span className="hidden sm:inline">Labour Delivery</span>
+            </span>
           </TabsTrigger>
         </TabsList>
 

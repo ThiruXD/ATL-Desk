@@ -176,8 +176,8 @@ export function AppShell({
         <SidebarRail />
       </Sidebar>
 
-      <SidebarInset>
-        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-4 transition-colors duration-200">
+      <SidebarInset className="min-w-0">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-3 transition-colors duration-200 sm:px-4">
           <div className="flex items-center gap-2">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mr-2 h-4" />
@@ -187,7 +187,7 @@ export function AppShell({
           <ThemeToggle />
         </header>
 
-        <main className="flex flex-1 flex-col gap-6 p-4 pb-20 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200 md:p-6 md:pb-6">
+        <main className="flex min-w-0 flex-1 flex-col gap-4 p-3 pb-20 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200 sm:gap-6 sm:p-6 md:pb-6">
           {children}
         </main>
       </SidebarInset>
@@ -195,12 +195,12 @@ export function AppShell({
       {/* Mobile bottom navigation for field users */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
         {isLoading ? (
           <MobileNavSkeleton items={mobileItems.length} />
         ) : (
-          <ul className="grid h-16 grid-cols-4 items-center">
+          <ul className="grid h-14 grid-cols-4 items-center">
             {mobileItems.map((item) => {
               const Icon = item.icon
               const isActive =
@@ -209,18 +209,18 @@ export function AppShell({
                   : pathname.startsWith(item.href)
 
               return (
-                <li key={item.title} className="h-full">
+                <li key={item.title} className="h-full min-w-0">
                   <Link
                     href={item.href}
                     className={cn(
-                      "flex h-full flex-col items-center justify-center gap-1 text-xs transition-[color,transform] duration-150 ease-out active:scale-95",
+                      "flex h-full flex-col items-center justify-center gap-0.5 px-1 text-[11px] leading-tight transition-[color,transform] duration-150 ease-out active:scale-95",
                       isActive
                         ? "font-medium text-foreground"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
-                    <Icon className="size-4" />
-                    <span className="truncate">{item.title}</span>
+                    <Icon className="size-4 shrink-0" />
+                    <span className="max-w-full truncate">{item.title}</span>
                   </Link>
                 </li>
               )
