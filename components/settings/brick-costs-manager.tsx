@@ -14,6 +14,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import {
   Card,
   CardContent,
@@ -340,19 +341,19 @@ export function BrickCostsManager() {
   const avgManufacturing =
     manufacturing.length > 0
       ? manufacturing.reduce((sum, item) => sum + item.costPerBrick, 0) /
-        manufacturing.length
+      manufacturing.length
       : 0
 
   const avgDelivery =
     delivery.length > 0
       ? delivery.reduce((sum, item) => sum + item.costPerBrick, 0) /
-        delivery.length
+      delivery.length
       : 0
 
   const avgDayWage =
     dayWages.length > 0
       ? dayWages.reduce((sum, item) => sum + item.costPerDay, 0) /
-        dayWages.length
+      dayWages.length
       : 0
 
   function renderCostTable(
@@ -762,47 +763,21 @@ export function BrickCostsManager() {
         </DialogContent>
       </Dialog>
 
-      <Dialog
+        <ConfirmDeleteDialog
         open={Boolean(deletingItem)}
         onOpenChange={(open) => {
-          if (!open && !isDeleting) setDeletingItem(null)
+          if (!open) setDeletingItem(null)
         }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete {deletingItem?.label}?</DialogTitle>
-            <DialogDescription>
-              This will permanently remove &ldquo;{deletingItem?.label}&rdquo;
-              from{" "}
-              {deletingItem?.category === "manufacturing"
-                ? "Labour Manufacturing"
-                : deletingItem?.category === "day_wage"
-                  ? "Labour Day-Wage"
-                  : "Labour Delivery"}{" "}
-              rates. This action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isDeleting}
-              onClick={() => setDeletingItem(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={isDeleting}
-              onClick={confirmDelete}
-            >
-              <Trash2Icon data-icon="inline-start" />
-              {isDeleting ? "Deleting..." : "Delete"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      title={`Delete ${deletingItem?.label ?? ""}?`}
+      description={`This will permanently remove "${deletingItem?.label ?? ""}" from ${deletingItem?.category === "manufacturing"
+          ? "Labour Manufacturing"
+          : deletingItem?.category === "day_wage"
+            ? "Labour Day-Wage"
+            : "Labour Delivery"
+        } rates. This action cannot be undone.`}
+      isDeleting={isDeleting}
+      onConfirm={confirmDelete}
+      />
     </div>
   )
 }

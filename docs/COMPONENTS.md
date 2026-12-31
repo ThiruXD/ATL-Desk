@@ -27,6 +27,8 @@ ATL Desk uses **`shadcn/ui`** configured with the **`base-mira`** style (`@base-
 5. **Icons inside components:**
    - Use `data-icon="inline-start"` or `data-icon="inline-end"` for icons inside `Button`.
    - Do not add manual `size-4` / `w-4 h-4` classes to icons inside shadcn/Base UI components.
+6. **Confirm before deleting (required everywhere):**
+   - Every destructive delete action across all modules must prompt with `ConfirmDeleteDialog` (`components/ui/confirm-delete-dialog.tsx`) before executing the mutation.
 
 ---
 
@@ -54,6 +56,7 @@ ATL Desk uses **`shadcn/ui`** configured with the **`base-mira`** style (`@base-
 | Component | File | Purpose | Skeleton Counterpart |
 | --- | --- | --- | --- |
 | `Alert`, `AlertTitle`, `AlertDescription` | `components/ui/alert.tsx` | Error & setup callouts | — |
+| `ConfirmDeleteDialog` | `components/ui/confirm-delete-dialog.tsx` | Required confirmation dialog before any delete | — |
 | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` | `components/ui/card.tsx` | Full card composition | `CardSkeleton` |
 | `Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription` | `components/ui/empty.tsx` | Empty state displays | — |
 | `Label` | `components/ui/label.tsx` | Accessible form labels | — |
