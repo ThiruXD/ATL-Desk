@@ -83,7 +83,7 @@ interface VehicleRow {
   id: string
   registrationNo: string
   vehicleType: string
-  assignedDriverId: string | null
+  averageMileage: number | null
   isActive: boolean
 }
 
@@ -147,11 +147,11 @@ export function TransportManager() {
   const [isAddOpen, setIsAddOpen] = React.useState(false)
   const [editingId, setEditingId] = React.useState<string | null>(null)
 
-  // Factory / Driver / Vehicle fields
+  // Factory / Vehicle fields
   const [entityName, setEntityName] = React.useState("")
   const [entityPhone, setEntityPhone] = React.useState("")
   const [entityExtra, setEntityExtra] = React.useState("")
-  const [entityDriverId, setEntityDriverId] = React.useState("")
+  const [entityMileage, setEntityMileage] = React.useState("")
 
   // Load fields
   const [loadDate, setLoadDate] = React.useState(todayIso)
@@ -275,7 +275,6 @@ export function TransportManager() {
     setLoadVehicleId(vehicleId)
     const v = vehicleMap.get(vehicleId)
     if (!v) return
-    if (v.assignedDriverId) setLoadDriverId(v.assignedDriverId)
     const matchingRate = driverRates.find(
       (r) => r.vehicleType.toLowerCase() === v.vehicleType.toLowerCase()
     )
@@ -290,7 +289,7 @@ export function TransportManager() {
     setEntityName("")
     setEntityPhone("")
     setEntityExtra("")
-    setEntityDriverId("")
+    setEntityMileage("")
     setLoadDate(todayIso())
     setLoadCount("1")
     setIsAddOpen(true)
@@ -312,7 +311,7 @@ export function TransportManager() {
     setEditingId(row.id)
     setEntityName(row.registrationNo)
     setEntityExtra(row.vehicleType)
-    setEntityDriverId(row.assignedDriverId ?? "")
+    setEntityMileage(row.averageMileage != null ? String(row.averageMileage) : "")
     setIsAddOpen(true)
   }
 
@@ -357,7 +356,9 @@ export function TransportManager() {
                 kind: "vehicle",
                 registrationNo: entityName.trim(),
                 vehicleType: entityExtra.trim(),
-                assignedDriverId: entityDriverId || null,
+                averageMileage: entityMileage.trim()
+                  ? Number(entityMileage)
+                  : null,
               }
             : {
                 kind: "load",
@@ -941,15 +942,14 @@ export function TransportManager() {
                       cell: (v) => <Badge variant="info">{v.vehicleType}</Badge>,
                     },
                     {
-                      id: "driver",
-                      header: "Assigned Driver",
-                      sortValue: (v) =>
-                        driverMap.get(v.assignedDriverId ?? "")?.name ?? "",
-                      filterValue: (v) =>
-                        driverMap.get(v.assignedDriverId ?? "")?.name ?? "",
-                      className: "text-xs text-muted-foreground",
+                      id: "mileage",
+                      header: "Avg Mileage",
+                      sortValue: (v) => v.averageMileage ?? 0,
+                      className: "font-mono text-xs",
                       cell: (v) =>
-                        driverMap.get(v.assignedDriverId ?? "")?.name ?? "—",
+                        v.averageMileage != null
+                          ? `${v.averageMileage} km/L`
+                          : "—",
                     },
                   ]}
                   getViewDetails={(v) => ({
@@ -958,9 +958,11 @@ export function TransportManager() {
                       { label: "Registration No", value: v.registrationNo },
                       { label: "Vehicle Type", value: v.vehicleType },
                       {
-                        label: "Assigned Driver",
+                        label: "Average Mileage",
                         value:
-                          driverMap.get(v.assignedDriverId ?? "")?.name ?? "—",
+                          v.averageMileage != null
+                            ? `${v.averageMileage} km/L`
+                            : "—",
                       },
                     ],
                   })}
@@ -1048,29 +1050,20 @@ export function TransportManager() {
                     required={activeTab === "vehicles"}
                   />
                 </Field>
-                {activeTab === "vehicles" && driverSelectItems.length > 0 && (
+                {activeTab === "vehicles" && (
                   <Field>
-                    <FieldLabel htmlFor="tr-drv">
-                      Assigned Driver (optional)
+                    <FieldLabel htmlFor="tr-mileage">
+                      Average Mileage (km/L)
                     </FieldLabel>
-                    <Select
-                      items={driverSelectItems}
-                      value={entityDriverId || null}
-                      onValueChange={(v) => setEntityDriverId(v ?? "")}
-                    >
-                      <SelectTrigger id="tr-drv" className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {driverSelectItems.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                              {item.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
+                    <Input
+                      id="tr-mileage"
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      placeholder="e.g. 12.5"
+                      value={entityMileage}
+                      onChange={(e) => setEntityMileage(e.target.value)}
+                    />
                   </Field>
                 )}
               </FieldGroup>

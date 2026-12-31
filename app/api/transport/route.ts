@@ -79,7 +79,7 @@ export async function GET(request: Request) {
             id: vehicles.id,
             registrationNo: vehicles.registrationNo,
             vehicleType: vehicles.vehicleType,
-            assignedDriverId: vehicles.assignedDriverId,
+            averageMileage: vehicles.averageMileage,
             isActive: vehicles.isActive,
           })
           .from(vehicles)
@@ -220,30 +220,22 @@ export async function POST(request: Request) {
     if (kind === "vehicle") {
       const registrationNo = String(body.registrationNo ?? "").trim().toUpperCase()
       const vehicleType = String(body.vehicleType ?? "").trim()
-      const assignedDriverId = body.assignedDriverId
-        ? String(body.assignedDriverId).trim()
-        : null
+      const rawMileage = body.averageMileage
+      const averageMileage =
+        rawMileage !== undefined && rawMileage !== null && rawMileage !== ""
+          ? Number(rawMileage)
+          : null
       if (!registrationNo || !vehicleType) {
         return NextResponse.json({ error: "Registration number and vehicle type are required." }, { status: 400 })
       }
-      if (assignedDriverId) {
-        const [driverUser] = await db
-          .select({ id: user.id, name: user.name, phone: user.phone, isActive: user.isActive })
-          .from(user)
-          .where(eq(user.id, assignedDriverId))
-          .limit(1)
-        if (driverUser) {
-          await db
-            .insert(drivers)
-            .values({
-              id: driverUser.id,
-              name: driverUser.name,
-              phone: driverUser.phone,
-              isActive: driverUser.isActive,
-              createdAt: now,
-            })
-            .onConflictDoNothing()
-        }
+      if (
+        averageMileage !== null &&
+        (!Number.isFinite(averageMileage) || averageMileage < 0)
+      ) {
+        return NextResponse.json(
+          { error: "Average mileage must be a valid non-negative number." },
+          { status: 400 }
+        )
       }
       const [created] = await db
         .insert(vehicles)
@@ -251,7 +243,8 @@ export async function POST(request: Request) {
           id,
           registrationNo,
           vehicleType,
-          assignedDriverId,
+          averageMileage,
+          assignedDriverId: null,
           isActive: true,
           createdAt: now,
         })
@@ -375,9 +368,23 @@ export async function PATCH(request: Request) {
     if (kind === "vehicle") {
       const registrationNo = String(body.registrationNo ?? "").trim().toUpperCase()
       const vehicleType = String(body.vehicleType ?? "").trim()
+      const rawMileage = body.averageMileage
+      const averageMileage =
+        rawMileage !== undefined && rawMileage !== null && rawMileage !== ""
+          ? Number(rawMileage)
+          : null
       if (!registrationNo || !vehicleType) {
         return NextResponse.json(
           { error: "Registration no and vehicle type are required." },
+          { status: 400 }
+        )
+      }
+      if (
+        averageMileage !== null &&
+        (!Number.isFinite(averageMileage) || averageMileage < 0)
+      ) {
+        return NextResponse.json(
+          { error: "Average mileage must be a valid non-negative number." },
           { status: 400 }
         )
       }
@@ -386,9 +393,8 @@ export async function PATCH(request: Request) {
         .set({
           registrationNo,
           vehicleType,
-          assignedDriverId: body.assignedDriverId
-            ? String(body.assignedDriverId).trim()
-            : null,
+          averageMileage,
+          assignedDriverId: null,
         })
         .where(eq(vehicles.id, id))
         .returning()

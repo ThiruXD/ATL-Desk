@@ -524,6 +524,7 @@ export const vehicles = sqliteTable(
     id: text("id").primaryKey(),
     registrationNo: text("registration_no").notNull().unique(),
     vehicleType: text("vehicle_type").notNull(),
+    averageMileage: real("average_mileage"),
     assignedDriverId: text("assigned_driver_id").references(() => drivers.id, {
       onDelete: "set null",
     }),
