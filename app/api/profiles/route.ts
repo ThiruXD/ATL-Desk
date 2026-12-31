@@ -14,6 +14,7 @@ function serializeUserRow(row: {
   name: string
   email: string
   image: string | null
+  dicebearUrl: string | null
   phone: string | null
   role: string
   linkedEntityId: string | null
@@ -26,6 +27,7 @@ function serializeUserRow(row: {
     name: row.name,
     email: row.email,
     image: row.image,
+    dicebearUrl: row.dicebearUrl,
     phone: row.phone,
     role: isValidRole(row.role) ? row.role : "labour",
     linkedEntityId: row.linkedEntityId,
@@ -75,6 +77,7 @@ export async function GET(request: Request) {
           name: user.name,
           email: user.email,
           image: user.image,
+          dicebearUrl: user.dicebearUrl,
           phone: user.phone,
           role: user.role,
           linkedEntityId: user.linkedEntityId,
@@ -158,6 +161,7 @@ export async function POST(request: Request) {
         name: parsed.data.name,
         email: parsed.data.email,
         image: parsed.data.image,
+        dicebearUrl: parsed.data.dicebearUrl,
         phone: parsed.data.phone,
         role: parsed.data.role,
         linkedEntityId: parsed.data.linkedEntityId,
@@ -265,6 +269,7 @@ export async function PATCH(request: Request) {
         name: parsed.data.name,
         email: parsed.data.email,
         image: parsed.data.image,
+        dicebearUrl: parsed.data.dicebearUrl,
         phone: parsed.data.phone,
         role: parsed.data.role,
         linkedEntityId: parsed.data.linkedEntityId,

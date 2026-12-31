@@ -23,6 +23,7 @@ export const user = sqliteTable(
       .notNull()
       .default(false),
     image: text("image"),
+    dicebearUrl: text("dicebear_url"),
     phone: text("phone"),
     linkedEntityId: text("linked_entity_id"),
     isActive: integer("is_active", { mode: "boolean" })

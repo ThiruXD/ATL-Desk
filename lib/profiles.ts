@@ -5,6 +5,7 @@ export interface ProfileRecord {
   name: string
   email: string
   image: string | null
+  dicebearUrl: string | null
   phone: string | null
   role: UserRole
   linkedEntityId: string | null
@@ -17,6 +18,7 @@ export interface ProfileInput {
   name: string
   email: string
   image: string | null
+  dicebearUrl: string | null
   phone: string | null
   role: UserRole
   linkedEntityId: string | null
@@ -61,6 +63,11 @@ export function validateProfileInput(
       ? record.image.trim()
       : null
 
+  const dicebearUrl =
+    typeof record.dicebearUrl === "string" && record.dicebearUrl.trim()
+      ? record.dicebearUrl.trim()
+      : null
+
   const phone =
     typeof record.phone === "string" && record.phone.trim()
       ? record.phone.trim()
@@ -80,6 +87,7 @@ export function validateProfileInput(
       name,
       email,
       image,
+      dicebearUrl,
       phone,
       role,
       linkedEntityId,

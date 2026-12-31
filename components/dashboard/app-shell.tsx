@@ -14,10 +14,9 @@ import {
 import { BrandLogo } from "@/components/brand-logo"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { signOut, useSession } from "@/lib/auth-client"
-import { resolveProfileAvatar } from "@/lib/avatar"
 import { isValidRole, ROLE_METADATA } from "@/lib/rbac"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
+import { FlippableAvatar } from "@/components/ui/flippable-avatar"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -163,7 +162,13 @@ export function AppShell({
   const router = useRouter()
   const { data: session } = useSession()
   const sessionUser = session?.user as
-    | { name?: string; email?: string; role?: string; image?: string | null }
+    | {
+        name?: string
+        email?: string
+        role?: string
+        image?: string | null
+        dicebearUrl?: string | null
+      }
     | undefined
   const userName = sessionUser?.name?.trim() || "ATL Operator"
   const userRole = isValidRole(sessionUser?.role ?? null)
@@ -216,16 +221,13 @@ export function AppShell({
                       <SidebarMenuButton size="lg" tooltip="Account & Role" />
                     }
                   >
-                    <Avatar>
-                      <AvatarImage
-                        src={resolveProfileAvatar(
-                          sessionUser?.image,
-                          sessionUser?.email || userName
-                        )}
-                        alt={userName}
-                      />
-                      <AvatarFallback>{userInitials}</AvatarFallback>
-                    </Avatar>
+                    <FlippableAvatar
+                      image={sessionUser?.image}
+                      dicebearUrl={sessionUser?.dicebearUrl}
+                      seed={sessionUser?.email || userName}
+                      name={userName}
+                      initials={userInitials}
+                    />
                     <div className="grid flex-1 text-left text-sm leading-tight">
                       <span className="truncate font-medium">{userName}</span>
                       <span className="truncate text-xs text-muted-foreground">

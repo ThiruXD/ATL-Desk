@@ -26,6 +26,10 @@ function createAuth() {
           type: "string",
           required: false,
         },
+        dicebearUrl: {
+          type: "string",
+          required: false,
+        },
         linkedEntityId: {
           type: "string",
           required: false,

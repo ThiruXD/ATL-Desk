@@ -12,13 +12,12 @@ import {
 } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { FlippableAvatar } from "@/components/ui/flippable-avatar"
 import { useSession } from "@/lib/auth-client"
 import {
   DICEBEAR_STYLES,
   type DiceBearStyle,
   getDiceBearAvatarUrl,
-  resolveProfileAvatar,
 } from "@/lib/avatar"
 import { useUploadThing } from "@/lib/uploadthing"
 import { Badge } from "@/components/ui/badge"
@@ -117,6 +116,7 @@ export function ProfilesManager() {
   const [name, setName] = React.useState("")
   const [email, setEmail] = React.useState("")
   const [image, setImage] = React.useState("")
+  const [dicebearUrl, setDicebearUrl] = React.useState("")
   const [diceBearStyle, setDiceBearStyle] =
     React.useState<DiceBearStyle>("initials")
   const [phone, setPhone] = React.useState("")
@@ -130,6 +130,7 @@ export function ProfilesManager() {
   const [editName, setEditName] = React.useState("")
   const [editEmail, setEditEmail] = React.useState("")
   const [editImage, setEditImage] = React.useState("")
+  const [editDicebearUrl, setEditDicebearUrl] = React.useState("")
   const [editDiceBearStyle, setEditDiceBearStyle] =
     React.useState<DiceBearStyle>("initials")
   const [editPhone, setEditPhone] = React.useState("")
@@ -235,7 +236,8 @@ export function ProfilesManager() {
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
-          image: image.trim() || null,
+          image: isAdmin ? image.trim() || null : null,
+          dicebearUrl: dicebearUrl.trim() || null,
           phone: phone.trim() || null,
           role,
           linkedEntityId: linkedEntityId.trim() || null,
@@ -256,6 +258,7 @@ export function ProfilesManager() {
       setName("")
       setEmail("")
       setImage("")
+      setDicebearUrl("")
       setPhone("")
       setLinkedEntityId("")
       setIsAddOpen(false)
@@ -273,6 +276,7 @@ export function ProfilesManager() {
     setEditName(profile.name)
     setEditEmail(profile.email)
     setEditImage(profile.image ?? "")
+    setEditDicebearUrl(profile.dicebearUrl ?? "")
     setEditPhone(profile.phone ?? "")
     setEditRole(profile.role)
     setEditLinkedEntityId(profile.linkedEntityId ?? "")
@@ -293,7 +297,8 @@ export function ProfilesManager() {
           id: editingProfile.id,
           name: editName.trim(),
           email: editEmail.trim(),
-          image: editImage.trim() || null,
+          image: isAdmin ? editImage.trim() || null : editingProfile.image,
+          dicebearUrl: editDicebearUrl.trim() || null,
           phone: editPhone.trim() || null,
           role: editRole,
           linkedEntityId: editLinkedEntityId.trim() || null,
@@ -539,18 +544,14 @@ export function ProfilesManager() {
                         `${p.name} ${p.email} ${p.phone ?? ""}`,
                       cell: (profile) => (
                         <div className="flex items-center gap-2.5">
-                          <Avatar size="sm">
-                            <AvatarImage
-                              src={resolveProfileAvatar(
-                                profile.image,
-                                profile.email || profile.name
-                              )}
-                              alt={profile.name}
-                            />
-                            <AvatarFallback>
-                              {getInitials(profile.name)}
-                            </AvatarFallback>
-                          </Avatar>
+                          <FlippableAvatar
+                            size="sm"
+                            image={profile.image}
+                            dicebearUrl={profile.dicebearUrl}
+                            seed={profile.email || profile.name}
+                            name={profile.name}
+                            initials={getInitials(profile.name)}
+                          />
                           <div className="min-w-0">
                             <div className="truncate font-medium">
                               {profile.name}
@@ -749,19 +750,14 @@ export function ProfilesManager() {
               <Field>
                 <FieldLabel>Profile Avatar (DiceBear / UploadThing)</FieldLabel>
                 <div className="flex flex-wrap items-center gap-3 rounded-md border p-2.5">
-                  <Avatar size="lg">
-                    <AvatarImage
-                      src={resolveProfileAvatar(
-                        image,
-                        email || name || "ATL",
-                        diceBearStyle
-                      )}
-                      alt={name || "Avatar preview"}
-                    />
-                    <AvatarFallback>
-                      {getInitials(name || "AT")}
-                    </AvatarFallback>
-                  </Avatar>
+                  <FlippableAvatar
+                    size="lg"
+                    image={image}
+                    dicebearUrl={dicebearUrl}
+                    seed={email || name || "ATL"}
+                    name={name || "Avatar preview"}
+                    initials={getInitials(name || "AT")}
+                  />
                   <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                     <div className="w-32">
                       <Select
@@ -771,7 +767,7 @@ export function ProfilesManager() {
                           if (!v) return
                           const style = v as DiceBearStyle
                           setDiceBearStyle(style)
-                          setImage(
+                          setDicebearUrl(
                             getDiceBearAvatarUrl(
                               email || name || "ATL",
                               style
@@ -798,7 +794,7 @@ export function ProfilesManager() {
                       variant="ghost"
                       size="sm"
                       onClick={() =>
-                        setImage(
+                        setDicebearUrl(
                           getDiceBearAvatarUrl(
                             `${email || name || "ATL"}-${Date.now()}`,
                             diceBearStyle
@@ -944,19 +940,14 @@ export function ProfilesManager() {
               <Field>
                 <FieldLabel>Profile Avatar (DiceBear / UploadThing)</FieldLabel>
                 <div className="flex flex-wrap items-center gap-3 rounded-md border p-2.5">
-                  <Avatar size="lg">
-                    <AvatarImage
-                      src={resolveProfileAvatar(
-                        editImage,
-                        editEmail || editName || "ATL",
-                        editDiceBearStyle
-                      )}
-                      alt={editName || "Avatar preview"}
-                    />
-                    <AvatarFallback>
-                      {getInitials(editName || "AT")}
-                    </AvatarFallback>
-                  </Avatar>
+                  <FlippableAvatar
+                    size="lg"
+                    image={editImage}
+                    dicebearUrl={editDicebearUrl}
+                    seed={editEmail || editName || "ATL"}
+                    name={editName || "Avatar preview"}
+                    initials={getInitials(editName || "AT")}
+                  />
                   <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                     <div className="w-32">
                       <Select
@@ -966,7 +957,7 @@ export function ProfilesManager() {
                           if (!v) return
                           const style = v as DiceBearStyle
                           setEditDiceBearStyle(style)
-                          setEditImage(
+                          setEditDicebearUrl(
                             getDiceBearAvatarUrl(
                               editEmail || editName || "ATL",
                               style
@@ -993,7 +984,7 @@ export function ProfilesManager() {
                       variant="ghost"
                       size="sm"
                       onClick={() =>
-                        setEditImage(
+                        setEditDicebearUrl(
                           getDiceBearAvatarUrl(
                             `${editEmail || editName || "ATL"}-${Date.now()}`,
                             editDiceBearStyle

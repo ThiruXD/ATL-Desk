@@ -19,6 +19,13 @@ export function getDiceBearAvatarUrl(
 }
 
 /**
+ * Returns true when the URL is a DiceBear generated avatar.
+ */
+export function isDiceBearUrl(url: string | null | undefined): boolean {
+  return Boolean(url?.trim().startsWith("https://api.dicebear.com/"))
+}
+
+/**
  * Returns the stored UploadThing / custom avatar URL if present, otherwise falls back to DiceBear.
  */
 export function resolveProfileAvatar(
