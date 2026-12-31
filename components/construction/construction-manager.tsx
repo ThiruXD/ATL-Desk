@@ -168,6 +168,9 @@ export function ConstructionManager() {
     label: string
   } | null>(null)
   const [isDeleting, setIsDeleting] = React.useState(false)
+  const [updatingTokenId, setUpdatingTokenId] = React.useState<string | null>(
+    null
+  )
 
   React.useEffect(() => {
     let cancelled = false
@@ -418,15 +421,25 @@ export function ConstructionManager() {
     tokenId: string,
     approvalStatus: "approved" | "rejected"
   ) {
-    const res = await fetch("/api/construction", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "token_approval", id: tokenId, approvalStatus }),
-    })
-    if (res.ok) {
-      setTokens((prev) =>
-        prev.map((t) => (t.id === tokenId ? { ...t, approvalStatus } : t))
-      )
+    if (updatingTokenId) return
+    setUpdatingTokenId(tokenId)
+    try {
+      const res = await fetch("/api/construction", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "token_approval",
+          id: tokenId,
+          approvalStatus,
+        }),
+      })
+      if (res.ok) {
+        setTokens((prev) =>
+          prev.map((t) => (t.id === tokenId ? { ...t, approvalStatus } : t))
+        )
+      }
+    } finally {
+      setUpdatingTokenId(null)
     }
   }
 
@@ -591,14 +604,18 @@ export function ConstructionManager() {
           </TabsList>
 
           {activeTab === "projects" ? (
-            <Button type="button" onClick={openNewProjectDialog}>
+            <Button
+              type="button"
+              disabled={isLoading}
+              onClick={openNewProjectDialog}
+            >
               <PlusIcon data-icon="inline-start" />
               New Project
             </Button>
           ) : (
             <Button
               type="button"
-              disabled={projects.length === 0}
+              disabled={isLoading || projects.length === 0}
               onClick={openNewTokenDialog}
             >
               <PlusIcon data-icon="inline-start" />
@@ -904,12 +921,18 @@ export function ConstructionManager() {
                     t.approvalStatus === "pending"
                       ? [
                           {
-                            label: "Approve",
+                            label:
+                              updatingTokenId === t.id
+                                ? "Updating..."
+                                : "Approve",
                             icon: <CheckIcon />,
                             onClick: () => void handleApproval(t.id, "approved"),
                           },
                           {
-                            label: "Reject",
+                            label:
+                              updatingTokenId === t.id
+                                ? "Updating..."
+                                : "Reject",
                             icon: <XIcon />,
                             onClick: () => void handleApproval(t.id, "rejected"),
                           },

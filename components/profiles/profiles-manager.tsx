@@ -429,7 +429,7 @@ export function ProfilesManager() {
                 </div>
                 <Button
                   type="button"
-                  disabled={setupRequired}
+                  disabled={isLoading || setupRequired}
                   className="shrink-0"
                   onClick={() => {
                     setFormError(null)

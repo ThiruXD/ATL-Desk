@@ -737,7 +737,7 @@ export function BrickCostsManager() {
 
           <Button
             type="button"
-            disabled={setupRequired}
+            disabled={isLoading || setupRequired}
             className="w-full sm:w-auto"
             onClick={() => {
               setFormError(null)
@@ -1015,7 +1015,7 @@ export function BrickCostsManager() {
       <Dialog
         open={Boolean(editingItem)}
         onOpenChange={(open) => {
-          if (!open) setEditingItem(null)
+          if (!open && !isSubmitting) setEditingItem(null)
         }}
       >
         <DialogContent>

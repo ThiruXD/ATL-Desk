@@ -761,7 +761,7 @@ export function ManufacturingManager() {
             </TabsTrigger>
           </TabsList>
 
-          <Button type="button" onClick={openAddDialog}>
+          <Button type="button" disabled={isLoading} onClick={openAddDialog}>
             <PlusIcon data-icon="inline-start" />
             {activeTab === "token"
               ? "Add Token"

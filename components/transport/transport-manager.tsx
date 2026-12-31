@@ -174,6 +174,9 @@ export function TransportManager() {
     label: string
   } | null>(null)
   const [isDeleting, setIsDeleting] = React.useState(false)
+  const [settlingLoadId, setSettlingLoadId] = React.useState<string | null>(
+    null
+  )
 
   React.useEffect(() => {
     let cancelled = false
@@ -441,17 +444,23 @@ export function TransportManager() {
   }
 
   async function handleSettle(loadId: string) {
-    const res = await fetch("/api/transport", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: loadId, settlementStatus: "settled" }),
-    })
-    if (res.ok) {
-      setLoads((prev) =>
-        prev.map((l) =>
-          l.id === loadId ? { ...l, settlementStatus: "settled" } : l
+    if (settlingLoadId) return
+    setSettlingLoadId(loadId)
+    try {
+      const res = await fetch("/api/transport", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: loadId, settlementStatus: "settled" }),
+      })
+      if (res.ok) {
+        setLoads((prev) =>
+          prev.map((l) =>
+            l.id === loadId ? { ...l, settlementStatus: "settled" } : l
+          )
         )
-      )
+      }
+    } finally {
+      setSettlingLoadId(null)
     }
   }
 
@@ -598,7 +607,7 @@ export function TransportManager() {
             </TabsTrigger>
           </TabsList>
 
-          <Button type="button" onClick={openAddDialog}>
+          <Button type="button" disabled={isLoading} onClick={openAddDialog}>
             <PlusIcon data-icon="inline-start" />
             {activeTab === "loads"
               ? "Log Load"
@@ -804,7 +813,10 @@ export function TransportManager() {
                     l.settlementStatus === "pending"
                       ? [
                         {
-                          label: "Mark Settled",
+                          label:
+                            settlingLoadId === l.id
+                              ? "Settling..."
+                              : "Mark Settled",
                           icon: <CheckIcon />,
                           onClick: () => void handleSettle(l.id),
                         },
