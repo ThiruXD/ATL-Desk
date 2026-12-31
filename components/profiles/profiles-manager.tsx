@@ -830,7 +830,7 @@ export function ProfilesManager() {
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Saving..." : "Save Changes"}
+                {isSubmitting ? "Updating..." : "Update"}
               </Button>
             </DialogFooter>
           </form>

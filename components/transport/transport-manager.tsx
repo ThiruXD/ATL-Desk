@@ -1343,7 +1343,13 @@ export function TransportManager() {
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Saving..." : "Save"}
+                {isSubmitting
+                  ? editingId
+                    ? "Updating..."
+                    : "Saving..."
+                  : editingId
+                    ? "Update"
+                    : "Save"}
               </Button>
             </DialogFooter>
           </form>

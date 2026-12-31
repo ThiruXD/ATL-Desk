@@ -1630,8 +1630,14 @@ export function ManufacturingManager() {
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                <PlusIcon data-icon="inline-start" />
-                {isSubmitting ? "Saving..." : "Save"}
+                {!editingId && <PlusIcon data-icon="inline-start" />}
+                {isSubmitting
+                  ? editingId
+                    ? "Updating..."
+                    : "Saving..."
+                  : editingId
+                    ? "Update"
+                    : "Save"}
               </Button>
             </DialogFooter>
           </form>

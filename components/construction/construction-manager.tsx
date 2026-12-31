@@ -1226,9 +1226,11 @@ export function ConstructionManager() {
               </Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting
-                  ? "Saving..."
+                  ? editingProjectId
+                    ? "Updating..."
+                    : "Saving..."
                   : editingProjectId
-                    ? "Save Changes"
+                    ? "Update"
                     : "Create Project"}
               </Button>
             </DialogFooter>
@@ -1374,9 +1376,11 @@ export function ConstructionManager() {
               </Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting
-                  ? "Saving..."
+                  ? editingTokenId
+                    ? "Updating..."
+                    : "Saving..."
                   : editingTokenId
-                    ? "Save Changes"
+                    ? "Update"
                     : "Submit Token"}
               </Button>
             </DialogFooter>
