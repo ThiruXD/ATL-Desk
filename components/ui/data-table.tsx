@@ -124,6 +124,7 @@ interface DataTableProps<T> {
   pageSizeOptions?: readonly number[]
   onPageSizeChange?: (pageSize: number) => void
   onFilteredDataChange?: (rows: readonly T[]) => void
+  onSelectedRowsChange?: (rows: readonly T[]) => void
   getExportSummaryRows?: (rows: readonly T[]) => unknown[][]
   emptyState?: React.ReactNode
   getViewDetails?: (row: T) => {
@@ -156,6 +157,7 @@ export function DataTable<T>({
   pageSizeOptions = DEFAULT_PAGE_SIZES,
   onPageSizeChange,
   onFilteredDataChange,
+  onSelectedRowsChange,
   getExportSummaryRows,
   emptyState,
   getViewDetails,
@@ -336,9 +338,21 @@ export function DataTable<T>({
     (dateFrom || dateTo ? 1 : 0)
 
   const selectedRows = React.useMemo(
-    () => data.filter((row) => selectedIds.has(getRowId(row))),
-    [data, selectedIds, getRowId]
+    () => data.filter((row) => selectedIds.has(getRowIdRef.current(row))),
+    [data, selectedIds]
   )
+
+  const onSelectedRowsChangeRef = React.useRef(onSelectedRowsChange)
+  onSelectedRowsChangeRef.current = onSelectedRowsChange
+  const lastSelectedSignatureRef = React.useRef<string | null>(null)
+
+  React.useEffect(() => {
+    if (!onSelectedRowsChangeRef.current) return
+    const signature = selectedRows.map((r) => getRowIdRef.current(r)).join("|")
+    if (lastSelectedSignatureRef.current === signature) return
+    lastSelectedSignatureRef.current = signature
+    onSelectedRowsChangeRef.current(selectedRows)
+  }, [selectedRows])
 
   function buildExportTable(rowsToExport: readonly T[]) {
     if (getViewDetails) {

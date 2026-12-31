@@ -98,13 +98,15 @@ atl-desk/
 - **Overview (`/`):** Foundation KPI summary cards and `DataTable` module status overview.
 - **Manufacturing (`/manufacturing`):**
   - **Brick Manufacturing Tokens:** Selectable `Day`/`Night` shift, brick type rate auto-fill with `PencilIcon` rate-unlock confirmation, cement bags used, and searchable 5-per-page `Select Labours` checkbox pop-up.
-  - **Bricks Delivery & Day-Wage Labour Works:** Full CRUD + edit dialogs, `Select Labours` pop-up, and thermal/CSV/XLSX export via checkbox selection.
+  - **Bricks Delivery:** Active-only searchable 5-per-page `Select Active Project` pop-up, project brick-requirement syncing, `None` option for Vehicle & Driver, **Duplicate** row action with confirmation, and auto-logged driver load (`1 token = 1 load`) on Transport.
+  - **Day-Wage Labour Works:** Single-token submission for multiple selected labours, active `Project` picker, and fixed 1-day-per-token calculation.
+  - **Dynamic Statistics & Exports:** Default-hidden section-specific stats (`Show/Hide Statistics`) with brick-type wrap/unwrap (manufactured bricks & cement used), driver-wise loads, and `Role × workers` shifts, reactive to table filters (Category, Date, Labour) and ticked checkboxes, plus CSV/XLSX exports with dynamic summary breakdowns (thermal prints excluded).
 - **Construction (`/construction`):**
   - **Projects:** `Project Name`, `Owner Name`, `Owner Number`, `Address`, `GMAP Location`, `Round Trip (km)`, `Status` (`Active`/`Completed`), **Site Commission / Day**, deduplicated **Brick Requirements** (Manufacturing brick types), and **Project PDF** export.
   - **Mason Bricklaying Tokens:** Submission & **Approve / Reject** workflow (`pending` → `approved` / `rejected`).
-- **Transport (`/transport`):** Manages `granite_factories`, `drivers`, `vehicles`, and `transport_loads` for load-count **Granite Slurry Haulage** (using configurable driver rates from Settings), **Own-Project Brick Deliveries**, and **Raw Material Loads** (tons & bags) with settlement tracking.
+- **Transport (`/transport`):** Manages `granite_factories`, `vehicles` (with `Average Mileage (km/L)`), and `transport_loads` for load-count **Granite Slurry Haulage**, auto-logged **Own-Project Brick Deliveries**, and **Raw Material Loads** (tons & bags) with settlement tracking.
 - **Profiles & Access (`/profiles`):** User profile management, 12-role RBAC assignment, role filter, and **Roles & Access Matrix (12)**.
-- **Settings (`/settings`):** Configures **Labour Manufacturing (Per Brick)**, **Labour Day-Wage (Per Day)**, **Labour Delivery (Per Brick)**, and **Transport Driver Load Rates (Per Load)**.
+- **Settings (`/settings`):** Configures **Labour Manufacturing (Per Brick)**, **Labour Day-Wage (Per Day)**, **Labour Delivery (Per Brick)**, and **Transport Driver Load Rates (Per Load)** (with selectable active vehicles).
 
 ## Getting Started
 

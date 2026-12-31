@@ -77,7 +77,7 @@ Every `GET` endpoint uses explicit column projections, `parsePagination()`, and 
 
 ## 7. Turso Free-Tier Efficiency, Caching & Backblaze B2 Retention
 
-- **Explicit Column Projections & Bounded Pagination (`lib/db/pagination.ts`):** List endpoints use `parsePagination()` (`DEFAULT_PAGE_SIZE = 50`, `MAX_PAGE_SIZE = 100`) and select only needed columns.
+- **Explicit Column Projections & Bounded Pagination (`lib/db/pagination.ts`):** List endpoints use `parsePagination()` (`DEFAULT_PAGE_SIZE = 10`, `MAX_PAGE_SIZE = 100`) and select only needed columns.
 - **In-Isolate TTL Cache (`lib/db/cache.ts`):** `getCached(key, ttlMs, loader)` caches low-churn reads (`5 min` for Settings, `1 min` for Profiles & verticals) and `invalidateCache(prefix)` evicts keys on mutations.
 - **Browser HTTP Caching:** `GET` routes return `Cache-Control: private, max-age=..., stale-while-revalidate=...`.
 - **Archive-Before-Purge (`lib/db/retention.ts`):** `archiveAndPurgeFieldEntries()` exports older operational rows to Backblaze B2 as CSV, logs `b2_key` in `export_archives`, and purges raw rows from Turso.
@@ -87,8 +87,7 @@ Every `GET` endpoint uses explicit column projections, `parsePagination()`, and 
 
 All table and report exports include overall totals (money, bricks, loads, total records/tokens) and category/type-wise breakdowns:
 
-- **CSV Exports (`components/ui/data-table.tsx` + `lib/exports/csv.ts`):** Appends an `OVERALL SUMMARY` block and a `CATEGORY / TYPE-WISE BREAKDOWN` table below the exported rows.
-- **Excel Exports (`components/ui/data-table.tsx` + `lib/exports/xlsx.ts`):** Appends a `TOTAL` row with Excel `SUM(...)` formulas on the `Selected` sheet and adds a second `Summary` sheet with overall totals and category/type-wise breakdowns.
+- **CSV & Excel Exports (`components/ui/data-table.tsx` + `lib/exports/csv.ts`, `lib/exports/xlsx.ts`):** Uses `getExportSummaryRows()` when provided (for section-specific dynamic statistics) or `buildExportSummary()` / `buildSummaryAoa()` as fallback; appends an overall & category/type-wise summary to CSV and adds a `TOTAL` formula row plus `Summary` sheet to XLSX workbooks.
 - **PDF & Thermal Prints (`lib/exports/pdf.ts`, `lib/exports/thermal-print.ts`):**
   - `generateProjectPdf()` includes `Total Qty`, `Grand Total`, and a `Category-wise Breakdown`.
   - Thermal prints (`printRecordsSlip()` and Bluetooth thermal tokens) print individual slips without summary totals.

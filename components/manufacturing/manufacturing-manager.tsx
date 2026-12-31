@@ -139,6 +139,15 @@ export function ManufacturingManager() {
   const [filteredLabourWorks, setFilteredLabourWorks] = React.useState<
     readonly LabourWorkRow[] | null
   >(null)
+  const [selectedTokens, setSelectedTokens] = React.useState<
+    readonly TokenRow[]
+  >([])
+  const [selectedDeliveries, setSelectedDeliveries] = React.useState<
+    readonly DeliveryRow[]
+  >([])
+  const [selectedLabourWorks, setSelectedLabourWorks] = React.useState<
+    readonly LabourWorkRow[]
+  >([])
   const [mfgRates, setMfgRates] = React.useState<BrickCostRecord[]>([])
   const [deliveryRates, setDeliveryRates] = React.useState<BrickCostRecord[]>(
     []
@@ -815,9 +824,16 @@ export function ManufacturingManager() {
     }
   }
 
-  const activeTokens = filteredTokens ?? tokens
-  const activeDeliveries = filteredDeliveries ?? deliveries
-  const activeLabourWorks = filteredLabourWorks ?? labourWorks
+  const activeTokens =
+    selectedTokens.length > 0 ? selectedTokens : (filteredTokens ?? tokens)
+  const activeDeliveries =
+    selectedDeliveries.length > 0
+      ? selectedDeliveries
+      : (filteredDeliveries ?? deliveries)
+  const activeLabourWorks =
+    selectedLabourWorks.length > 0
+      ? selectedLabourWorks
+      : (filteredLabourWorks ?? labourWorks)
 
   const tokenStats = React.useMemo(
     () => computeTokenStats(activeTokens),
@@ -920,20 +936,36 @@ export function ManufacturingManager() {
         </Alert>
       )}
 
-      <div className="flex items-center justify-between gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setShowStats((prev) => !prev)}
-        >
-          {showStats ? (
-            <EyeOffIcon data-icon="inline-start" />
-          ) : (
-            <EyeIcon data-icon="inline-start" />
-          )}
-          {showStats ? "Hide Statistics" : "Show Statistics"}
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowStats((prev) => !prev)}
+          >
+            {showStats ? (
+              <EyeOffIcon data-icon="inline-start" />
+            ) : (
+              <EyeIcon data-icon="inline-start" />
+            )}
+            {showStats ? "Hide Statistics" : "Show Statistics"}
+          </Button>
+          {showStats &&
+            ((activeTab === "token" && selectedTokens.length > 0) ||
+              (activeTab === "delivery" && selectedDeliveries.length > 0) ||
+              (activeTab === "labour_work" &&
+                selectedLabourWorks.length > 0)) && (
+              <Badge variant="info">
+                {activeTab === "token"
+                  ? selectedTokens.length
+                  : activeTab === "delivery"
+                    ? selectedDeliveries.length
+                    : selectedLabourWorks.length}{" "}
+                selected
+              </Badge>
+            )}
+        </div>
       </div>
 
       {showStats &&
@@ -1430,6 +1462,7 @@ export function ManufacturingManager() {
                   labourOptions={labourProfiles}
                   getLabourValues={(row) => row.labours ?? ""}
                   onFilteredDataChange={setFilteredTokens}
+                  onSelectedRowsChange={setSelectedTokens}
                   getExportSummaryRows={buildTokenExportSummary}
                   exportFileName="atl-manufacturing-tokens"
                 />
@@ -1578,6 +1611,7 @@ export function ManufacturingManager() {
                   labourOptions={labourProfiles}
                   getLabourValues={(row) => row.labours ?? ""}
                   onFilteredDataChange={setFilteredDeliveries}
+                  onSelectedRowsChange={setSelectedDeliveries}
                   getExportSummaryRows={buildDeliveryExportSummary}
                   exportFileName="atl-manufacturing-deliveries"
                 />
@@ -1693,6 +1727,7 @@ export function ManufacturingManager() {
                   labourOptions={labourProfiles}
                   getLabourValues={(row) => row.workerName}
                   onFilteredDataChange={setFilteredLabourWorks}
+                  onSelectedRowsChange={setSelectedLabourWorks}
                   getExportSummaryRows={buildLabourWorkExportSummary}
                   exportFileName="atl-manufacturing-day-wages"
                 />
