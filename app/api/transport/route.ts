@@ -6,6 +6,7 @@ import {
   drivers,
   graniteFactories,
   transportLoads,
+  user,
   vehicles,
 } from "@/db/schema"
 import { getCached, invalidateCache } from "@/lib/db/cache"
@@ -44,7 +45,14 @@ export async function GET(request: Request) {
         })
         .from(transportLoads)
 
-      const [factoryRows, driverRows, vehicleRows, loadRows] = await Promise.all([
+      const [
+        factoryRows,
+        driverRows,
+        vehicleRows,
+        loadRows,
+        driverUsers,
+        factoryUsers,
+      ] = await Promise.all([
         db
           .select({
             id: graniteFactories.id,
@@ -86,11 +94,60 @@ export async function GET(request: Request) {
               .orderBy(desc(transportLoads.loadDate), desc(transportLoads.createdAt))
               .limit(limit)
               .offset(offset),
+        db
+          .select({
+            id: user.id,
+            name: user.name,
+            phone: user.phone,
+            isActive: user.isActive,
+          })
+          .from(user)
+          .where(eq(user.role, "driver"))
+          .orderBy(asc(user.name)),
+        db
+          .select({
+            id: user.id,
+            name: user.name,
+            phone: user.phone,
+            isActive: user.isActive,
+          })
+          .from(user)
+          .where(eq(user.role, "granite_factory"))
+          .orderBy(asc(user.name)),
       ])
 
+      const driverIds = new Set(driverRows.map((d) => d.id))
+      const mergedDrivers = [
+        ...driverRows,
+        ...driverUsers
+          .filter((u) => !driverIds.has(u.id))
+          .map((u) => ({
+            id: u.id,
+            name: u.name,
+            phone: u.phone,
+            licenseNo: null,
+            isActive: u.isActive,
+          })),
+      ].sort((a, b) => a.name.localeCompare(b.name))
+
+      const factoryIds = new Set(factoryRows.map((f) => f.id))
+      const mergedFactories = [
+        ...factoryRows,
+        ...factoryUsers
+          .filter((u) => !factoryIds.has(u.id))
+          .map((u) => ({
+            id: u.id,
+            name: u.name,
+            contactName: null,
+            phone: u.phone,
+            address: null,
+            isActive: u.isActive,
+          })),
+      ].sort((a, b) => a.name.localeCompare(b.name))
+
       return {
-        factories: factoryRows,
-        drivers: driverRows,
+        factories: mergedFactories,
+        drivers: mergedDrivers,
         vehicles: vehicleRows,
         loads: loadRows,
         pagination: { limit, offset },

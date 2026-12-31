@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
 
 import { getDb } from "@/db"
-import { user } from "@/db/schema"
+import { drivers, graniteFactories, user } from "@/db/schema"
 import { getCached, invalidateCache } from "@/lib/db/cache"
 import { parsePagination } from "@/lib/db/pagination"
 import { type ProfileRecord, validateProfileInput } from "@/lib/profiles"
@@ -147,6 +147,32 @@ export async function POST(request: Request) {
       })
       .returning()
 
+    if (parsed.data.role === "driver") {
+      await db
+        .insert(drivers)
+        .values({
+          id: created.id,
+          name: created.name,
+          phone: created.phone,
+          isActive: created.isActive,
+          createdAt: now,
+        })
+        .onConflictDoNothing()
+      invalidateCache("transport:")
+    } else if (parsed.data.role === "granite_factory") {
+      await db
+        .insert(graniteFactories)
+        .values({
+          id: created.id,
+          name: created.name,
+          phone: created.phone,
+          isActive: created.isActive,
+          createdAt: now,
+        })
+        .onConflictDoNothing()
+      invalidateCache("transport:")
+    }
+
     invalidateCache("profiles:")
     return NextResponse.json(
       { profile: serializeUserRow(created) },
@@ -201,6 +227,46 @@ export async function PATCH(request: Request) {
 
     if (!updated) {
       return NextResponse.json({ error: "Profile not found." }, { status: 404 })
+    }
+
+    if (updated.role === "driver") {
+      await db
+        .insert(drivers)
+        .values({
+          id: updated.id,
+          name: updated.name,
+          phone: updated.phone,
+          isActive: updated.isActive,
+          createdAt: new Date(),
+        })
+        .onConflictDoUpdate({
+          target: drivers.id,
+          set: {
+            name: updated.name,
+            phone: updated.phone,
+            isActive: updated.isActive,
+          },
+        })
+      invalidateCache("transport:")
+    } else if (updated.role === "granite_factory") {
+      await db
+        .insert(graniteFactories)
+        .values({
+          id: updated.id,
+          name: updated.name,
+          phone: updated.phone,
+          isActive: updated.isActive,
+          createdAt: new Date(),
+        })
+        .onConflictDoUpdate({
+          target: graniteFactories.id,
+          set: {
+            name: updated.name,
+            phone: updated.phone,
+            isActive: updated.isActive,
+          },
+        })
+      invalidateCache("transport:")
     }
 
     invalidateCache("profiles:")
