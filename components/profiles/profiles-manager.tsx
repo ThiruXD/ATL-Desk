@@ -3,8 +3,10 @@
 import * as React from "react"
 import {
   AlertCircleIcon,
+  ArrowLeftIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   PlusIcon,
-  RefreshCwIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
   Trash2Icon,
@@ -19,6 +21,7 @@ import { FlippableAvatar } from "@/components/ui/flippable-avatar"
 import { useSession } from "@/lib/auth-client"
 import {
   DICEBEAR_STYLES,
+  DICEBEAR_VARIANT_SEEDS,
   type DiceBearStyle,
   getDiceBearAvatarUrl,
 } from "@/lib/avatar"
@@ -176,7 +179,10 @@ export function ProfilesManager() {
   const [avatarConfigTarget, setAvatarConfigTarget] = React.useState<
     "add" | "edit" | null
   >(null)
-  const [avatarSeedInput, setAvatarSeedInput] = React.useState("")
+  const [selectedAvatarStyle, setSelectedAvatarStyle] =
+    React.useState<DiceBearStyle | null>(null)
+  const [stylePage, setStylePage] = React.useState(1)
+  const [avatarPage, setAvatarPage] = React.useState(1)
 
   // Delete confirmation state
   const [deletingProfile, setDeletingProfile] =
@@ -780,7 +786,9 @@ export function ProfilesManager() {
                     variant="outline"
                     size="sm"
                     onClick={() => {
-                      setAvatarSeedInput(email || name || "ATL")
+                      setSelectedAvatarStyle(null)
+                      setStylePage(1)
+                      setAvatarPage(1)
                       setAvatarConfigTarget("add")
                     }}
                   >
@@ -908,7 +916,9 @@ export function ProfilesManager() {
                     variant="outline"
                     size="sm"
                     onClick={() => {
-                      setAvatarSeedInput(editEmail || editName || "ATL")
+                      setSelectedAvatarStyle(null)
+                      setStylePage(1)
+                      setAvatarPage(1)
                       setAvatarConfigTarget("edit")
                     }}
                   >
@@ -989,14 +999,17 @@ export function ProfilesManager() {
       <Dialog
         open={Boolean(avatarConfigTarget)}
         onOpenChange={(open) => {
-          if (!open && !isUploadingAvatar) setAvatarConfigTarget(null)
+          if (!open && !isUploadingAvatar) {
+            setSelectedAvatarStyle(null)
+            setAvatarConfigTarget(null)
+          }
         }}
       >
         <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Configure Profile Avatar</DialogTitle>
             <DialogDescription>
-              Customize the DiceBear avatar style and seed, or upload a real
+              Pick a DiceBear style to browse its avatars, or upload a real
               photo (Super Admin only).
             </DialogDescription>
           </DialogHeader>
@@ -1010,11 +1023,9 @@ export function ProfilesManager() {
               : diceBearStyle
             const currentName = isEditTarget ? editName : name
             const currentEmail = isEditTarget ? editEmail : email
-            const activeSeed =
-              avatarSeedInput.trim() || currentEmail || currentName || "ATL"
+            const baseSeed = currentEmail || currentName || "ATL"
 
-            const applyDicebear = (style: DiceBearStyle, nextSeed: string) => {
-              const url = getDiceBearAvatarUrl(nextSeed, style)
+            const applyDicebearUrl = (style: DiceBearStyle, url: string) => {
               if (isEditTarget) {
                 setEditDiceBearStyle(style)
                 setEditDicebearUrl(url)
@@ -1032,7 +1043,7 @@ export function ProfilesManager() {
                       size="lg"
                       image={currentImage}
                       dicebearUrl={currentDicebear}
-                      seed={activeSeed}
+                      seed={baseSeed}
                       name={currentName || "Avatar"}
                       initials={getInitials(currentName || "AT")}
                     />
@@ -1047,74 +1058,184 @@ export function ProfilesManager() {
                   </div>
                 </div>
 
-                <Field>
-                  <FieldLabel htmlFor="avatar-seed-input">
-                    DiceBear Seed
-                  </FieldLabel>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      id="avatar-seed-input"
-                      value={avatarSeedInput}
-                      onChange={(e) => {
-                        const val = e.target.value
-                        setAvatarSeedInput(val)
-                        applyDicebear(
-                          currentStyle,
-                          val.trim() || currentEmail || currentName || "ATL"
+                {selectedAvatarStyle ? (
+                  <Field>
+                    <div className="flex items-center justify-between">
+                      <FieldLabel>
+                        {DICEBEAR_STYLES.find(
+                          (s) => s.value === selectedAvatarStyle
+                        )?.label ?? selectedAvatarStyle}{" "}
+                        Avatars
+                      </FieldLabel>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => setSelectedAvatarStyle(null)}
+                      >
+                        <ArrowLeftIcon data-icon="inline-start" />
+                        All Styles
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                      {DICEBEAR_VARIANT_SEEDS.map((variantSeed) => {
+                        const url = getDiceBearAvatarUrl(
+                          `${baseSeed}-p${avatarPage}-${variantSeed}`,
+                          selectedAvatarStyle
                         )
-                      }}
-                      placeholder="Enter name, email, or custom seed"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        const rand = `${currentName || "ATL"}-${Math.random().toString(36).slice(2, 7)}`
-                        setAvatarSeedInput(rand)
-                        applyDicebear(currentStyle, rand)
-                      }}
-                    >
-                      <RefreshCwIcon data-icon="inline-start" />
-                      Randomize
-                    </Button>
-                  </div>
-                </Field>
-
-                <Field>
-                  <FieldLabel>
-                    DiceBear Style ({DICEBEAR_STYLES.length} styles)
-                  </FieldLabel>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {DICEBEAR_STYLES.map((style) => {
-                      const previewUrl = getDiceBearAvatarUrl(
-                        activeSeed,
-                        style.value
-                      )
-                      const isSelected = currentStyle === style.value
-                      return (
-                        <button
-                          key={style.value}
+                        const isSelected = currentDicebear === url
+                        return (
+                          <button
+                            key={variantSeed}
+                            type="button"
+                            onClick={() =>
+                              applyDicebearUrl(selectedAvatarStyle, url)
+                            }
+                            className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-md border p-2 text-xs transition-colors hover:bg-muted/50 ${
+                              isSelected
+                                ? "border-primary bg-muted font-medium"
+                                : ""
+                            }`}
+                          >
+                            <Avatar size="lg">
+                              <AvatarImage src={url} alt={variantSeed} />
+                              <AvatarFallback>
+                                {variantSeed.slice(0, 2)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className="truncate text-[11px] text-muted-foreground">
+                              {variantSeed}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <div className="flex items-center justify-between pt-1 text-xs text-muted-foreground">
+                      <span>Page {avatarPage} of 5</span>
+                      <div className="flex items-center gap-1">
+                        <Button
                           type="button"
-                          onClick={() => applyDicebear(style.value, activeSeed)}
-                          className={`flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-left text-xs transition-colors hover:bg-muted/50 ${
-                            isSelected
-                              ? "border-primary bg-muted font-medium"
-                              : ""
-                          }`}
+                          variant="outline"
+                          size="icon-sm"
+                          aria-label="Previous avatars page"
+                          disabled={avatarPage <= 1}
+                          onClick={() =>
+                            setAvatarPage((p) => Math.max(1, p - 1))
+                          }
                         >
-                          <Avatar size="sm">
-                            <AvatarImage src={previewUrl} alt={style.label} />
-                            <AvatarFallback>
-                              {style.label.slice(0, 2)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="truncate">{style.label}</span>
-                        </button>
+                          <ChevronLeftIcon />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon-sm"
+                          aria-label="Next avatars page"
+                          disabled={avatarPage >= 5}
+                          onClick={() =>
+                            setAvatarPage((p) => Math.min(5, p + 1))
+                          }
+                        >
+                          <ChevronRightIcon />
+                        </Button>
+                      </div>
+                    </div>
+                  </Field>
+                ) : (
+                  <Field>
+                    <FieldLabel>
+                      DiceBear Styles ({DICEBEAR_STYLES.length})
+                    </FieldLabel>
+                    {(() => {
+                      const STYLES_PER_PAGE = 15
+                      const totalStylePages = Math.max(
+                        1,
+                        Math.ceil(DICEBEAR_STYLES.length / STYLES_PER_PAGE)
                       )
-                    })}
-                  </div>
-                </Field>
+                      const safeStylePage = Math.min(
+                        stylePage,
+                        totalStylePages
+                      )
+                      const pageStyles = DICEBEAR_STYLES.slice(
+                        (safeStylePage - 1) * STYLES_PER_PAGE,
+                        safeStylePage * STYLES_PER_PAGE
+                      )
+                      return (
+                        <>
+                          <div className="grid grid-cols-3 gap-2">
+                            {pageStyles.map((style) => {
+                              const previewUrl = getDiceBearAvatarUrl(
+                                baseSeed,
+                                style.value
+                              )
+                              const isSelected = currentStyle === style.value
+                              return (
+                                <button
+                                  key={style.value}
+                                  type="button"
+                                  onClick={() => {
+                                    setAvatarPage(1)
+                                    setSelectedAvatarStyle(style.value)
+                                  }}
+                                  className={`flex cursor-pointer items-center gap-2 rounded-md border px-2 py-2 text-left text-xs transition-colors hover:bg-muted/50 ${
+                                    isSelected
+                                      ? "border-primary bg-muted font-medium"
+                                      : ""
+                                  }`}
+                                >
+                                  <Avatar size="sm">
+                                    <AvatarImage
+                                      src={previewUrl}
+                                      alt={style.label}
+                                    />
+                                    <AvatarFallback>
+                                      {style.label.slice(0, 2)}
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  <span className="truncate">
+                                    {style.label}
+                                  </span>
+                                </button>
+                              )
+                            })}
+                          </div>
+                          <div className="flex items-center justify-between pt-1 text-xs text-muted-foreground">
+                            <span>
+                              Page {safeStylePage} of {totalStylePages}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon-sm"
+                                aria-label="Previous styles page"
+                                disabled={safeStylePage <= 1}
+                                onClick={() =>
+                                  setStylePage((p) => Math.max(1, p - 1))
+                                }
+                              >
+                                <ChevronLeftIcon />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon-sm"
+                                aria-label="Next styles page"
+                                disabled={safeStylePage >= totalStylePages}
+                                onClick={() =>
+                                  setStylePage((p) =>
+                                    Math.min(totalStylePages, p + 1)
+                                  )
+                                }
+                              >
+                                <ChevronRightIcon />
+                              </Button>
+                            </div>
+                          </div>
+                        </>
+                      )
+                    })()}
+                  </Field>
+                )}
 
                 <Field>
                   <FieldLabel>Real Photo (UploadThing)</FieldLabel>
@@ -1173,8 +1294,7 @@ export function ProfilesManager() {
                   ) : (
                     <p className="text-xs text-muted-foreground">
                       Real photo upload via UploadThing is restricted to Super
-                      Admin. You can customize any DiceBear style and seed
-                      above.
+                      Admin. You can pick any DiceBear style and avatar above.
                     </p>
                   )}
                 </Field>
@@ -1192,7 +1312,10 @@ export function ProfilesManager() {
             <Button
               type="button"
               disabled={isUploadingAvatar}
-              onClick={() => setAvatarConfigTarget(null)}
+              onClick={() => {
+                setSelectedAvatarStyle(null)
+                setAvatarConfigTarget(null)
+              }}
             >
               Done
             </Button>
