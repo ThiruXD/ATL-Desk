@@ -14,25 +14,37 @@ ATL Desk targets Cloudflare Workers via `@opennextjs/cloudflare`:
 
 All tables live in a single Turso libSQL database with explicit indexes on filter, date, and foreign-key columns:
 
-- **Auth tables (`user`, `session`, `account`, `verification`):** Managed by Better Auth's Drizzle SQLite adapter. `user.role` is indexed (`user_role_idx`).
-- **`projects`:** Indexed on `status` (`projects_status_idx`), `manager_id` (`projects_manager_id_idx`), and `created_at` (`projects_created_at_idx`).
-- **`field_entries`:** Indexed on `project_id`, `user_id`, `entry_date`, and `category` for fast filtered queries and export generation.
-- **`export_archives`:** Records every CSV/XLSX/PDF backup uploaded to Backblaze B2 (`b2_key`, `row_count`, `rows_cleared`) before raw `field_entries` rows are purged.
-- **Settings — Labour Cost Tables:**
-  - `brick_manufacturing_costs`: Unique `brick_type`, `cost_per_brick`, `is_active`, `updated_by_id`, `created_at`, `updated_at` (indexed on `is_active`, `updated_at`, `updated_by_id`).
-  - `brick_delivery_costs`: Unique `brick_type`, `cost_per_brick`, `is_active`, `updated_by_id`, `created_at`, `updated_at` (indexed on `is_active`, `updated_at`, `updated_by_id`).
-  - `labour_day_wages`: Unique `labour_role`, `cost_per_day`, `is_active`, `updated_by_id`, `created_at`, `updated_at` (indexed on `is_active`, `updated_at`, `updated_by_id`).
+- **Auth tables (`user`, `session`, `account`, `verification`):** Managed by Better Auth's Drizzle SQLite adapter. `user` includes `role`, `phone`, `linked_entity_id`, `is_active` (indexed on `role` and `is_active`).
+- **Settings tables:**
+  - `brick_manufacturing_costs`: Unique `brick_type`, `cost_per_brick`, `is_active`, `updated_by_id`
+  - `brick_delivery_costs`: Unique `brick_type`, `cost_per_brick`, `is_active`, `updated_by_id`
+  - `labour_day_wages`: Unique `labour_role`, `cost_per_day`, `is_active`, `updated_by_id`
+  - `transport_driver_rates`: Unique `vehicle_type`, `cost_per_load`, `is_active`
+- **Manufacturing Business:**
+  - `manufacturing_tokens`: `work_date`, `shift`, `brick_type`, `quantity`, `rate_per_brick`, `total_amount`, `cement_bags_used`, `labours`, `notes` (indexed on `work_date`, `brick_type`)
+  - `manufacturing_deliveries`: `delivery_date`, `destination`, `brick_type`, `quantity`, `rate_per_brick`, `total_amount`, `labours`, `notes` (indexed on `delivery_date`, `brick_type`)
+  - `manufacturing_labour_works`: `work_date`, `worker_name`, `labour_role`, `days_worked`, `rate_per_day`, `total_amount`, `notes` (indexed on `work_date`, `labour_role`)
+- **Construction Business:**
+  - `construction_projects`: `name`, `owner_name`, `owner_number`, `address`, `gmap_location`, `round_trip_km`, `status`, `labour_wage_per_day` (Site Commission / Day)
+  - `project_brick_requirements`: `project_id` FK, `brick_type`, `total_required_bricks`, `brick_cost`
+  - `mason_bricklaying_tokens`: `project_id` FK, `work_date`, `mason_name`, `floor_section`, `brick_type`, `quantity`, `rate_per_brick`, `total_amount`, `approval_status` (`pending`/`approved`/`rejected`)
+- **Transport Business:**
+  - `granite_factories`, `drivers`, `vehicles` (`assigned_driver_id` FK)
+  - `transport_loads`: `load_date`, `load_type` (`slurry_haulage`/`project_brick_delivery`/`raw_material`), `granite_factory_id` FK, `project_id` FK, `driver_id` FK, `vehicle_id` FK, `load_count`, `driver_rate_per_load`, `driver_total_payout`, `brick_type`, `brick_quantity`, `material_name`, `quantity_tons`, `quantity_bags`, `settlement_status` (`pending`/`settled`)
+- **`export_archives`:** Records every CSV/XLSX/PDF backup uploaded to Backblaze B2 (`b2_key`, `row_count`, `rows_cleared`) before raw rows are purged.
 
-## 3. Settings API (`/api/settings/brick-costs`)
+## 3. API Routes
 
-Shared validation and types live in `lib/settings/brick-costs.ts`, and route handlers live in `app/api/settings/brick-costs/route.ts`.
+Every `GET` endpoint uses explicit column projections, `parsePagination()`, and per-isolate TTL caching (`getCached`); every `POST`/`PATCH`/`DELETE` calls `invalidateCache()`.
 
-| Method | Purpose | Notes |
+| Endpoint | Methods | Purpose |
 | --- | --- | --- |
-| `GET` | Fetch all `manufacturing`, `delivery`, and `dayWages` rows | Returns `503` with `setupRequired: true` if `TURSO_DATABASE_URL` is missing or tables are not created yet |
-| `POST` | Create a new rate for `category: "manufacturing" \| "delivery" \| "day_wage"` | Returns `201` on success, `400` on validation error, `409` on duplicate name |
-| `PATCH` | Update an existing rate by `id` and `category` | Returns `200` on success, `404` if missing, `409` on duplicate name |
-| `DELETE` | Delete an entry by `?id=<id>&category=<category>` | Returns `200` with `{ deleted: true, id }` |
+| `/api/auth/[...all]` | `GET`, `POST` | Better Auth authentication & session management |
+| `/api/settings/brick-costs` | `GET`, `POST`, `PATCH`, `DELETE` | Manufacturing, day-wage, delivery & transport driver load rates |
+| `/api/profiles` | `GET`, `POST`, `PATCH`, `DELETE` | User profiles & 12-role RBAC (`?compact=1` returns `{ id, name, role }` for active users) |
+| `/api/manufacturing` | `GET`, `POST`, `PATCH`, `DELETE` | Manufacturing tokens, deliveries & day-wage labour works |
+| `/api/construction` | `GET`, `POST`, `PATCH`, `DELETE` | Projects + brick requirements & mason tokens (including `token_approval`) |
+| `/api/transport` | `GET`, `POST`, `PATCH`, `DELETE` | Granite factories, drivers, vehicles & transport loads (including `settlementStatus`) |
 
 ## 4. RBAC Roles & Permissions (`lib/rbac.ts`) — 12 Roles
 
@@ -51,35 +63,21 @@ Shared validation and types live in `lib/settings/brick-costs.ts`, and route han
 | `affiliate` | Referred projects & commission ledger |
 | `granite_factory` | B2B client portal (Transport): slurry loads from their factory, drivers & settlement balance |
 
-Use `hasPermission(role, permission)` for UI gating, `assertPermission(role, permission)` in Server Actions / Route Handlers, and `GET/POST/PATCH/DELETE /api/profiles` (`app/api/profiles/route.ts`) for managing user profiles.
+## 5. Thermal Printing (`lib/exports/thermal-print.ts`)
 
-## 5. PWA & Service Worker (`public/sw.js` & `components/pwa-register.tsx`)
+- **Mate Technologies Bluetooth Print (`mate.bluetoothprint`):** `generateThermalPrintString()` & `generateThermalPrintBatch()` format `ThermalPrintData` using `<BAF>` tags (`<112>ATL ENTERPRISES`, `ATL Desk CRM/ERP`, `[ TOKEN_TYPE ]`, `Date: 19 Dec 2026`, `en-IN` details, optional `BRICK QUANTITY`, `Thank you for your work!`, `Printed: 19/12/2026`) with **no QR codes**.
+- **Android Integration:** `shareToBluetoothPrint()` uses `navigator.share({ text })` or the `mate.bluetoothprint` Android Intent, with a desktop preview + copy fallback.
+- **Browser Print:** `printRecordsSlip()` renders a compact 58mm/80mm-friendly printable slip.
+
+## 6. PWA & Service Worker (`public/sw.js` & `components/pwa-register.tsx`)
 
 - **Production-only registration:** `PwaRegister` only registers `/sw.js` in `production`. In `development`, it unregisters any existing service workers and deletes `atl-desk-*` caches so Next.js HMR and SSR never go out of sync.
-- **Pre-cached shell (`atl-desk-shell-v2`):** `/`, `/offline`, `/manifest.webmanifest`, `/icons/atlicon192x192.png`, `/icons/atlicon-512x512.png`.
-- **Navigation requests:** Network-first with fallback to cached route or `/offline`.
-- **Static assets (`/_next/static/`, `/icons/`):** Stale-while-revalidate for fast repeat loads.
-- **API & Auth (`/api/*`):** Always bypassed by the service worker so authenticated responses and mutations are never cached stale.
-- **Update delivery:** `next.config.ts` serves `/sw.js` with `Cache-Control: no-cache, no-store, must-revalidate`.
+- **Pre-cached shell (`atl-desk-shell-v3`):** `/`, `/offline`, `/manifest.webmanifest`, `/icons/atlicon192x192.png`, `/icons/atlicon-512x512.png`.
+- **Caching:** `/_next/static/`, `/icons/`, and `/logos/` use stale-while-revalidate; `/api/*` is always network-only.
 
-## 6. Exports & Backblaze B2 Backup Flow
+## 7. Turso Free-Tier Efficiency, Caching & Backblaze B2 Retention
 
-1. Query filtered `field_entries` for a project.
-2. Generate the artifact in the requested format:
-   - **CSV:** `generateCsv(headers, rows)`
-   - **XLSX:** `generateProjectWorkbook({ sheetName, items })` (includes Excel `=SUM(...)` formulas for Quantity and Total Amount)
-   - **PDF:** `generateProjectPdf({ projectCode, projectName, clientName, items })`
-3. Upload to Backblaze B2 with `uploadToB2({ key, body, contentType })`.
-4. Insert a record into `export_archives` with the `b2_key` and `row_count`.
-5. Optionally purge archived raw rows (restricted to `archives:purge` permission) and serve downloads via `getB2SignedDownloadUrl({ key })`.
-
-## 7. Turso Free-Tier Efficiency & Retention Policy
-
-To keep row reads, row writes, and storage well within Turso's free tier indefinitely:
-
-- **Explicit Column Projections:** API routes select only required columns (`db.select({ ... })`) instead of `SELECT *`.
-- **Bounded Pagination (`lib/db/pagination.ts`):** List endpoints use `parsePagination()` (`DEFAULT_PAGE_SIZE = 50`, `MAX_PAGE_SIZE = 100`) and push filters (such as `role`) down to SQL `WHERE` clauses using indexed columns.
-- **In-Isolate TTL Cache (`lib/db/cache.ts`):** `getCached(key, ttlMs, loader)` caches low-churn reads in memory per Cloudflare Worker isolate (`5 min` for Settings, `1 min` for Profiles), and `invalidateCache(prefix)` clears matching keys immediately on `POST`, `PATCH`, and `DELETE`.
-- **Browser HTTP Caching:** Read endpoints return `Cache-Control` (`private, max-age=60, stale-while-revalidate=120` for Settings; `private, max-age=15, stale-while-revalidate=30` for Profiles), and client fetches respect these headers instead of forcing `no-store`.
-- **PWA Asset Caching (`public/sw.js`):** `/_next/static/`, `/icons/`, and `/logos/` use stale-while-revalidate while `/api/*` remains network-only.
-- **Archive-Before-Purge (`lib/db/retention.ts`):** `archiveAndPurgeFieldEntries()` exports older operational rows to Backblaze B2 as CSV, logs the `b2_key` in `export_archives`, and purges raw rows from Turso so database size stays compact forever.
+- **Explicit Column Projections & Bounded Pagination (`lib/db/pagination.ts`):** List endpoints use `parsePagination()` (`DEFAULT_PAGE_SIZE = 50`, `MAX_PAGE_SIZE = 100`) and select only needed columns.
+- **In-Isolate TTL Cache (`lib/db/cache.ts`):** `getCached(key, ttlMs, loader)` caches low-churn reads (`5 min` for Settings, `1 min` for Profiles & verticals) and `invalidateCache(prefix)` evicts keys on mutations.
+- **Browser HTTP Caching:** `GET` routes return `Cache-Control: private, max-age=..., stale-while-revalidate=...`.
+- **Archive-Before-Purge (`lib/db/retention.ts`):** `archiveAndPurgeFieldEntries()` exports older operational rows to Backblaze B2 as CSV, logs `b2_key` in `export_archives`, and purges raw rows from Turso.
