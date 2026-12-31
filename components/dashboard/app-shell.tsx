@@ -1,9 +1,10 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import {
   ChevronsUpDownIcon,
+  LogInIcon,
   LogOutIcon,
   ShieldCheckIcon,
   UserIcon,
@@ -12,6 +13,8 @@ import {
 
 import { BrandLogo } from "@/components/brand-logo"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { signOut, useSession } from "@/lib/auth-client"
+import { isValidRole, ROLE_METADATA } from "@/lib/rbac"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
@@ -156,7 +159,29 @@ export function AppShell({
   isLoading = false,
 }: AppShellProps) {
   const pathname = usePathname()
+  const router = useRouter()
+  const { data: session } = useSession()
+  const sessionUser = session?.user as
+    | { name?: string; email?: string; role?: string }
+    | undefined
+  const userName = sessionUser?.name?.trim() || "ATL Operator"
+  const userRole = isValidRole(sessionUser?.role ?? null)
+    ? ROLE_METADATA[sessionUser!.role as keyof typeof ROLE_METADATA].label
+    : sessionUser
+      ? "Operator"
+      : "Not signed in"
+  const userInitials = userName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("") || "AD"
   const mobileItems = DASHBOARD_NAV_ITEMS.filter((item) => item.mobileNav)
+
+  async function handleSignOut() {
+    await signOut()
+    router.push("/login")
+    router.refresh()
+  }
 
   return (
     <SidebarProvider>
@@ -191,33 +216,49 @@ export function AppShell({
                     }
                   >
                     <Avatar>
-                      <AvatarFallback>AD</AvatarFallback>
+                      <AvatarFallback>{userInitials}</AvatarFallback>
                     </Avatar>
                     <div className="grid flex-1 text-left text-sm leading-tight">
-                      <span className="truncate font-medium">ATL Operator</span>
+                      <span className="truncate font-medium">{userName}</span>
                       <span className="truncate text-xs text-muted-foreground">
-                        Better Auth RBAC
+                        {userRole}
                       </span>
                     </div>
                     <ChevronsUpDownIcon className="text-muted-foreground" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent side="top" align="end">
                     <DropdownMenuGroup>
-                      <DropdownMenuLabel>Operator Account</DropdownMenuLabel>
+                      <DropdownMenuLabel>
+                        {sessionUser ? userName : "Operator Account"}
+                      </DropdownMenuLabel>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => router.push("/profiles")}
+                      >
                         <UserIcon />
                         <span>Profile</span>
                       </DropdownMenuItem>
-                      <DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => router.push("/profiles")}
+                      >
                         <ShieldCheckIcon />
                         <span>Role &amp; Permissions</span>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem variant="destructive">
-                        <LogOutIcon />
-                        <span>Sign out</span>
-                      </DropdownMenuItem>
+                      {sessionUser ? (
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onClick={() => void handleSignOut()}
+                        >
+                          <LogOutIcon />
+                          <span>Sign out</span>
+                        </DropdownMenuItem>
+                      ) : (
+                        <DropdownMenuItem onClick={() => router.push("/login")}>
+                          <LogInIcon />
+                          <span>Sign in</span>
+                        </DropdownMenuItem>
+                      )}
                     </DropdownMenuGroup>
                   </DropdownMenuContent>
                 </DropdownMenu>
