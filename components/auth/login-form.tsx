@@ -99,6 +99,7 @@ export function LoginForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={isSubmitting}
+                suppressHydrationWarning
                 required
               />
             </Field>
@@ -115,6 +116,7 @@ export function LoginForm() {
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={isSubmitting}
                   className="pr-9"
+                  suppressHydrationWarning
                   required
                 />
                 <Button
