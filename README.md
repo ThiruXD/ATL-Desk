@@ -80,6 +80,7 @@ atl-desk/
 ## Implemented Modules
 
 - **Overview (`/`):** Foundation KPI summary cards and module status table.
+- **Profiles & Access (`/profiles`):** User profile management, 12-role RBAC assignment (`admin`, `manufacture_admin`, `construction_admin`, `transport_admin`, `dealers_affiliates_admin`, `labour_manager`, `labour`, `mason`, `driver`, `dealer`, `affiliate`, `granite_factory`), role filter, and Roles & Access Matrix.
 - **Settings (`/settings`):** Configures labour rates persisted in Turso:
   - **Labour Manufacturing (Per Brick):** `[Bricks Type, Cost per Brick]`
   - **Labour Day-Wage (Per Day):** `[Labour Role, Cost per Day]`

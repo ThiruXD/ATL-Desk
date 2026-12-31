@@ -7,6 +7,8 @@ import {
   text,
 } from "drizzle-orm/sqlite-core"
 
+import { USER_ROLES } from "@/lib/rbac"
+
 /**
  * Better Auth: Users table with RBAC role support.
  */
@@ -20,9 +22,14 @@ export const user = sqliteTable(
       .notNull()
       .default(false),
     image: text("image"),
-    role: text("role", { enum: ["admin", "manager", "field_user"] })
+    phone: text("phone"),
+    linkedEntityId: text("linked_entity_id"),
+    isActive: integer("is_active", { mode: "boolean" })
       .notNull()
-      .default("field_user"),
+      .default(true),
+    role: text("role", { enum: USER_ROLES })
+      .notNull()
+      .default("labour"),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
@@ -30,7 +37,10 @@ export const user = sqliteTable(
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
   },
-  (table) => [index("user_role_idx").on(table.role)]
+  (table) => [
+    index("user_role_idx").on(table.role),
+    index("user_is_active_idx").on(table.isActive),
+  ]
 )
 
 /**

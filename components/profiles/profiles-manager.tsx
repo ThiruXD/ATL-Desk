@@ -1,0 +1,764 @@
+"use client"
+
+import * as React from "react"
+import {
+  AlertCircleIcon,
+  PencilIcon,
+  PlusIcon,
+  ShieldCheckIcon,
+  Trash2Icon,
+  UserCheckIcon,
+  UsersIcon,
+} from "lucide-react"
+
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  CardSkeleton,
+  TableSkeleton,
+} from "@/components/ui/skeleton-presets"
+import { Switch } from "@/components/ui/switch"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import type { ProfileRecord } from "@/lib/profiles"
+import {
+  getRoleMetadata,
+  ROLE_METADATA,
+  ROLE_PERMISSIONS,
+  USER_ROLES,
+  type UserRole,
+} from "@/lib/rbac"
+
+const ROLE_SELECT_ITEMS = USER_ROLES.map((role) => ({
+  value: role,
+  label: `${ROLE_METADATA[role].label} (${role})`,
+}))
+
+const FILTER_ROLE_ITEMS = [
+  { value: "all", label: "All 12 Roles" },
+  ...USER_ROLES.map((role) => ({
+    value: role,
+    label: ROLE_METADATA[role].label,
+  })),
+]
+
+function getInitials(name: string) {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("")
+}
+
+export function ProfilesManager() {
+  const [profiles, setProfiles] = React.useState<ProfileRecord[]>([])
+  const [isLoading, setIsLoading] = React.useState(true)
+  const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  const [setupRequired, setSetupRequired] = React.useState(false)
+  const [roleFilter, setRoleFilter] = React.useState<string>("all")
+
+  // Create form state
+  const [name, setName] = React.useState("")
+  const [email, setEmail] = React.useState("")
+  const [phone, setPhone] = React.useState("")
+  const [role, setRole] = React.useState<UserRole>("labour")
+  const [linkedEntityId, setLinkedEntityId] = React.useState("")
+  const [formError, setFormError] = React.useState<string | null>(null)
+
+  // Edit dialog state
+  const [editingProfile, setEditingProfile] =
+    React.useState<ProfileRecord | null>(null)
+  const [editName, setEditName] = React.useState("")
+  const [editEmail, setEditEmail] = React.useState("")
+  const [editPhone, setEditPhone] = React.useState("")
+  const [editRole, setEditRole] = React.useState<UserRole>("labour")
+  const [editLinkedEntityId, setEditLinkedEntityId] = React.useState("")
+  const [editIsActive, setEditIsActive] = React.useState(true)
+
+  // Delete confirmation state
+  const [deletingProfile, setDeletingProfile] =
+    React.useState<ProfileRecord | null>(null)
+  const [isDeleting, setIsDeleting] = React.useState(false)
+
+  React.useEffect(() => {
+    let cancelled = false
+
+    async function loadProfiles() {
+      try {
+        const response = await fetch("/api/profiles", { cache: "no-store" })
+        const data = (await response.json()) as {
+          profiles?: ProfileRecord[]
+          error?: string
+          setupRequired?: boolean
+        }
+
+        if (cancelled) return
+
+        if (!response.ok) {
+          setSetupRequired(Boolean(data.setupRequired))
+          setError(data.error ?? "Failed to load profiles.")
+          return
+        }
+
+        setSetupRequired(false)
+        setProfiles(data.profiles ?? [])
+      } catch {
+        if (!cancelled) {
+          setError("Network error while loading profiles.")
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false)
+        }
+      }
+    }
+
+    void loadProfiles()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setFormError(null)
+
+    if (!name.trim()) {
+      setFormError("Full name is required.")
+      return
+    }
+    if (!email.trim() || !email.includes("@")) {
+      setFormError("A valid email address is required.")
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      const response = await fetch("/api/profiles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          phone: phone.trim() || null,
+          role,
+          linkedEntityId: linkedEntityId.trim() || null,
+          isActive: true,
+        }),
+      })
+      const data = (await response.json()) as {
+        profile?: ProfileRecord
+        error?: string
+      }
+
+      if (!response.ok || !data.profile) {
+        setFormError(data.error ?? "Could not create profile.")
+        return
+      }
+
+      setProfiles((prev) => [data.profile!, ...prev])
+      setName("")
+      setEmail("")
+      setPhone("")
+      setLinkedEntityId("")
+    } catch {
+      setFormError("Failed to create profile.")
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  function openEditDialog(profile: ProfileRecord) {
+    setEditingProfile(profile)
+    setEditName(profile.name)
+    setEditEmail(profile.email)
+    setEditPhone(profile.phone ?? "")
+    setEditRole(profile.role)
+    setEditLinkedEntityId(profile.linkedEntityId ?? "")
+    setEditIsActive(profile.isActive)
+  }
+
+  async function handleUpdate(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editingProfile) return
+
+    setIsSubmitting(true)
+    try {
+      const response = await fetch("/api/profiles", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editingProfile.id,
+          name: editName.trim(),
+          email: editEmail.trim(),
+          phone: editPhone.trim() || null,
+          role: editRole,
+          linkedEntityId: editLinkedEntityId.trim() || null,
+          isActive: editIsActive,
+        }),
+      })
+      const data = (await response.json()) as {
+        profile?: ProfileRecord
+        error?: string
+      }
+
+      if (!response.ok || !data.profile) {
+        setError(data.error ?? "Failed to update profile.")
+        return
+      }
+
+      setProfiles((prev) =>
+        prev.map((item) => (item.id === data.profile!.id ? data.profile! : item))
+      )
+      setEditingProfile(null)
+    } catch {
+      setError("Failed to update profile.")
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  async function confirmDelete() {
+    if (!deletingProfile) return
+
+    setIsDeleting(true)
+    try {
+      const response = await fetch(
+        `/api/profiles?id=${encodeURIComponent(deletingProfile.id)}`,
+        { method: "DELETE" }
+      )
+      if (!response.ok) {
+        const data = (await response.json()) as { error?: string }
+        setError(data.error ?? "Failed to delete profile.")
+        return
+      }
+
+      setProfiles((prev) =>
+        prev.filter((item) => item.id !== deletingProfile.id)
+      )
+      setDeletingProfile(null)
+    } catch {
+      setError("Failed to delete profile.")
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  const filteredProfiles =
+    roleFilter === "all"
+      ? profiles
+      : profiles.filter((p) => p.role === roleFilter)
+
+  const activeCount = profiles.filter((p) => p.isActive).length
+  const adminTierCount = profiles.filter(
+    (p) => getRoleMetadata(p.role).isAdminTier
+  ).length
+
+  return (
+    <div className="flex flex-col gap-6">
+      {error && (
+        <Alert variant={setupRequired ? "default" : "destructive"}>
+          <AlertCircleIcon />
+          <AlertTitle>
+            {setupRequired
+              ? "User table setup required"
+              : "Could not load profiles"}
+          </AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      {isLoading ? (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <CardSkeleton lines={1} />
+          <CardSkeleton lines={1} />
+          <CardSkeleton lines={1} />
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Card>
+            <CardHeader>
+              <CardDescription className="flex items-center justify-between">
+                <span>Total Profiles</span>
+                <UsersIcon className="text-muted-foreground" />
+              </CardDescription>
+              <CardTitle>{profiles.length} Accounts</CardTitle>
+            </CardHeader>
+            <CardContent className="text-xs text-muted-foreground">
+              {activeCount} active across 12 RBAC roles
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardDescription className="flex items-center justify-between">
+                <span>Admin Tier</span>
+                <ShieldCheckIcon className="text-muted-foreground" />
+              </CardDescription>
+              <CardTitle>{adminTierCount} Admins</CardTitle>
+            </CardHeader>
+            <CardContent className="text-xs text-muted-foreground">
+              Super admin &amp; 4 vertical admin roles
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardDescription className="flex items-center justify-between">
+                <span>Field &amp; Partner Roles</span>
+                <UserCheckIcon className="text-muted-foreground" />
+              </CardDescription>
+              <CardTitle>
+                {profiles.length - adminTierCount} Operators
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-xs text-muted-foreground">
+              Labour, mason, driver, dealer, affiliate &amp; factory
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      <Tabs defaultValue="profiles" className="flex flex-col gap-4">
+        <TabsList className="grid h-auto w-full grid-cols-2 sm:inline-flex sm:h-8 sm:w-fit">
+          <TabsTrigger value="profiles" className="min-w-0 px-2 py-1.5 sm:px-3">
+            <UsersIcon className="hidden sm:block" />
+            <span className="truncate">Profiles ({profiles.length})</span>
+          </TabsTrigger>
+          <TabsTrigger value="matrix" className="min-w-0 px-2 py-1.5 sm:px-3">
+            <ShieldCheckIcon className="hidden sm:block" />
+            <span className="truncate">Roles &amp; Access (12)</span>
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="profiles" className="flex flex-col gap-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Add User Profile &amp; Role</CardTitle>
+              <CardDescription>
+                Create a user profile and assign one of the 12 RBAC roles.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleCreate}>
+                <FieldGroup className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
+                  <Field data-invalid={Boolean(formError) || undefined}>
+                    <FieldLabel htmlFor="profile-name">Full Name</FieldLabel>
+                    <Input
+                      id="profile-name"
+                      placeholder="e.g. Karthik Kumar"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                    />
+                  </Field>
+
+                  <Field data-invalid={Boolean(formError) || undefined}>
+                    <FieldLabel htmlFor="profile-email">Email</FieldLabel>
+                    <Input
+                      id="profile-email"
+                      type="email"
+                      placeholder="karthik@atldesk.in"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </Field>
+
+                  <Field>
+                    <FieldLabel htmlFor="profile-phone">Phone</FieldLabel>
+                    <Input
+                      id="profile-phone"
+                      placeholder="+91 98765 43210"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                    />
+                  </Field>
+
+                  <Field>
+                    <FieldLabel htmlFor="profile-role">RBAC Role</FieldLabel>
+                    <Select
+                      items={ROLE_SELECT_ITEMS}
+                      value={role}
+                      onValueChange={(value) => {
+                        if (value) setRole(value as UserRole)
+                      }}
+                    >
+                      <SelectTrigger id="profile-role" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {ROLE_SELECT_ITEMS.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+
+                  <Button
+                    type="submit"
+                    disabled={isSubmitting || setupRequired}
+                    className="w-full lg:w-auto"
+                  >
+                    <PlusIcon data-icon="inline-start" />
+                    Add Profile
+                  </Button>
+                </FieldGroup>
+                {formError && (
+                  <FieldDescription className="mt-2 text-destructive">
+                    {formError}
+                  </FieldDescription>
+                )}
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle>User Profiles</CardTitle>
+                <CardDescription>
+                  Manage user accounts, assigned roles, and active access.
+                </CardDescription>
+              </div>
+              <div className="w-full sm:w-56">
+                <Select
+                  items={FILTER_ROLE_ITEMS}
+                  value={roleFilter}
+                  onValueChange={(value) => setRoleFilter(value ?? "all")}
+                >
+                  <SelectTrigger aria-label="Filter by role" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {FILTER_ROLE_ITEMS.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <TableSkeleton columns={5} rows={4} />
+              ) : filteredProfiles.length === 0 ? (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <UsersIcon />
+                    </EmptyMedia>
+                    <EmptyTitle>No profiles found</EmptyTitle>
+                    <EmptyDescription>
+                      Add a user profile above or switch the role filter.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>User</TableHead>
+                      <TableHead>Role</TableHead>
+                      <TableHead>Vertical</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredProfiles.map((profile) => {
+                      const meta = getRoleMetadata(profile.role)
+                      return (
+                        <TableRow key={profile.id}>
+                          <TableCell>
+                            <div className="flex items-center gap-2.5">
+                              <Avatar size="sm">
+                                <AvatarFallback>
+                                  {getInitials(profile.name)}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="min-w-0">
+                                <div className="truncate font-medium">
+                                  {profile.name}
+                                </div>
+                                <div className="truncate text-xs text-muted-foreground">
+                                  {profile.email}
+                                  {profile.phone ? ` · ${profile.phone}` : ""}
+                                </div>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={meta.isAdminTier ? "info" : "outline"}
+                            >
+                              {profile.role}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
+                            {meta.vertical}
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={
+                                profile.isActive ? "success" : "secondary"
+                              }
+                            >
+                              {profile.isActive ? "Active" : "Inactive"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={`Edit ${profile.name}`}
+                                onClick={() => openEditDialog(profile)}
+                              >
+                                <PencilIcon />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={`Delete ${profile.name}`}
+                                onClick={() => setDeletingProfile(profile)}
+                              >
+                                <Trash2Icon />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="matrix">
+          <Card>
+            <CardHeader>
+              <CardTitle>Roles &amp; Access Matrix (12 Roles)</CardTitle>
+              <CardDescription>
+                Authoritative RBAC scopes enforced across API routes and UI
+                modules.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Role</TableHead>
+                    <TableHead>Vertical</TableHead>
+                    <TableHead>Scope</TableHead>
+                    <TableHead className="text-right">Permissions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {USER_ROLES.map((roleKey) => {
+                    const meta = ROLE_METADATA[roleKey]
+                    const permCount = ROLE_PERMISSIONS[roleKey].length
+                    return (
+                      <TableRow key={roleKey}>
+                        <TableCell className="font-mono text-xs font-medium">
+                          <Badge
+                            variant={meta.isAdminTier ? "info" : "outline"}
+                          >
+                            {roleKey}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-xs">
+                          {meta.vertical}
+                        </TableCell>
+                        <TableCell className="min-w-64 text-xs text-muted-foreground">
+                          {meta.scope}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Badge variant="secondary">{permCount}</Badge>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      <Dialog
+        open={Boolean(editingProfile)}
+        onOpenChange={(open) => {
+          if (!open) setEditingProfile(null)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Profile &amp; Access</DialogTitle>
+            <DialogDescription>
+              Update user details, RBAC role, or account active status.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleUpdate} className="flex flex-col gap-4">
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="edit-profile-name">Full Name</FieldLabel>
+                <Input
+                  id="edit-profile-name"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  required
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="edit-profile-email">Email</FieldLabel>
+                <Input
+                  id="edit-profile-email"
+                  type="email"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  required
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="edit-profile-phone">Phone</FieldLabel>
+                <Input
+                  id="edit-profile-phone"
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="edit-profile-role">RBAC Role</FieldLabel>
+                <Select
+                  items={ROLE_SELECT_ITEMS}
+                  value={editRole}
+                  onValueChange={(value) => {
+                    if (value) setEditRole(value as UserRole)
+                  }}
+                >
+                  <SelectTrigger id="edit-profile-role" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {ROLE_SELECT_ITEMS.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="edit-profile-entity">
+                  Linked Entity ID (optional)
+                </FieldLabel>
+                <Input
+                  id="edit-profile-entity"
+                  placeholder="Driver, Dealer, Affiliate, or Factory ID"
+                  value={editLinkedEntityId}
+                  onChange={(e) => setEditLinkedEntityId(e.target.value)}
+                />
+              </Field>
+              <Field orientation="horizontal" className="justify-between">
+                <FieldLabel htmlFor="edit-profile-active">
+                  Active Account
+                </FieldLabel>
+                <Switch
+                  id="edit-profile-active"
+                  checked={editIsActive}
+                  onCheckedChange={setEditIsActive}
+                />
+              </Field>
+            </FieldGroup>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditingProfile(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting}>
+                Save Changes
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDeleteDialog
+        open={Boolean(deletingProfile)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingProfile(null)
+        }}
+        title={`Delete ${deletingProfile?.name ?? "profile"}?`}
+        description={`This will permanently remove "${deletingProfile?.name ?? ""}" (${deletingProfile?.email ?? ""}) and revoke their access. This action cannot be undone.`}
+        isDeleting={isDeleting}
+        onConfirm={confirmDelete}
+      />
+    </div>
+  )
+}

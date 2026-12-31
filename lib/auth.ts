@@ -19,8 +19,21 @@ function createAuth() {
         role: {
           type: "string",
           required: false,
-          defaultValue: "field_user",
+          defaultValue: "labour",
           input: false,
+        },
+        phone: {
+          type: "string",
+          required: false,
+        },
+        linkedEntityId: {
+          type: "string",
+          required: false,
+        },
+        isActive: {
+          type: "boolean",
+          required: false,
+          defaultValue: true,
         },
       },
     },

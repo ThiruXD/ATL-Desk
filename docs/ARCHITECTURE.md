@@ -34,15 +34,24 @@ Shared validation and types live in `lib/settings/brick-costs.ts`, and route han
 | `PATCH` | Update an existing rate by `id` and `category` | Returns `200` on success, `404` if missing, `409` on duplicate name |
 | `DELETE` | Delete an entry by `?id=<id>&category=<category>` | Returns `200` with `{ deleted: true, id }` |
 
-## 4. RBAC Roles & Permissions (`lib/rbac.ts`)
+## 4. RBAC Roles & Permissions (`lib/rbac.ts`) — 12 Roles
 
-| Role | Permissions |
+| Role | Scope |
 | --- | --- |
-| `admin` | Full access (`projects:*`, `entries:*`, `exports:run`, `archives:purge`, `users:manage`) |
-| `manager` | Read/write projects and entries, run exports (`exports:run`) |
-| `field_user` | Read projects, read/write field entries |
+| `admin` | Super admin: full P&L overview, all 4 verticals, B2 exports, month-close/settlement, user management |
+| `manufacture_admin` | Full control of Manufacturing business: daily brick tokens, brick deliveries, day-wage labours, `.csv`/`.xlsx` exports & month-close |
+| `construction_admin` | Full control of Construction business: projects, bricklaying token approvals, project close & final PDF/CSV export |
+| `transport_admin` | Full control of Transport business: granite factories, drivers, vehicles, slurry haulage, own-project brick deliveries, raw material loads & settlements |
+| `dealers_affiliates_admin` | Full control of Dealers & Affiliates: orders, referrals, pricing, dispatch status & commission payouts |
+| `labour_manager` | Manufacturing tokens, labour attendance, shift/token mapping & day-wage tracking |
+| `labour` | Own attendance, assigned day-wage works & payout/advance ledger |
+| `mason` | Construction projects & bricklaying floor tokens (submitted for approval) |
+| `driver` | Own daily transport loads (granite slurry, brick deliveries, raw materials) & settlement status |
+| `dealer` | Brick orders, dispatch status, quotes & billing/payment ledger |
+| `affiliate` | Referred projects & commission ledger |
+| `granite_factory` | B2B client portal (Transport): slurry loads from their factory, drivers & settlement balance |
 
-Use `hasPermission(role, permission)` for UI gating and `assertPermission(role, permission)` in Server Actions / Route Handlers.
+Use `hasPermission(role, permission)` for UI gating, `assertPermission(role, permission)` in Server Actions / Route Handlers, and `GET/POST/PATCH/DELETE /api/profiles` (`app/api/profiles/route.ts`) for managing user profiles.
 
 ## 5. PWA & Service Worker (`public/sw.js` & `components/pwa-register.tsx`)
 

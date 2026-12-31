@@ -4,6 +4,7 @@ import {
   FolderKanbanIcon,
   LayoutDashboardIcon,
   SettingsIcon,
+  ShieldCheckIcon,
   type LucideIcon,
 } from "lucide-react"
 
@@ -38,6 +39,12 @@ export const DASHBOARD_NAV_ITEMS: readonly NavItem[] = [
     href: "/#exports",
     icon: FileSpreadsheetIcon,
     mobileNav: true,
+  },
+  {
+    title: "Profiles & Access",
+    href: "/profiles",
+    icon: ShieldCheckIcon,
+    mobileNav: false,
   },
   {
     title: "Settings",
