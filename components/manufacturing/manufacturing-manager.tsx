@@ -4,24 +4,23 @@ import * as React from "react"
 import {
   AlertCircleIcon,
   CalendarClockIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   DownloadIcon,
   FactoryIcon,
+  PencilIcon,
   PlusIcon,
+  SearchIcon,
   Trash2Icon,
   TruckIcon,
-  XIcon,
+  UsersIcon,
 } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import {
   Dialog,
@@ -45,6 +44,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
@@ -153,8 +153,12 @@ export function ManufacturingManager() {
   const [qtyOrDaysInput, setQtyOrDaysInput] = React.useState("")
   const [rateInput, setRateInput] = React.useState("")
   const [cementBagsInput, setCementBagsInput] = React.useState("0")
-  const [labourNameInput, setLabourNameInput] = React.useState("")
   const [tokenLabours, setTokenLabours] = React.useState<string[]>([])
+  const [isLabourPickerOpen, setIsLabourPickerOpen] = React.useState(false)
+  const [labourSearch, setLabourSearch] = React.useState("")
+  const [labourPage, setLabourPage] = React.useState(1)
+  const [isRateUnlocked, setIsRateUnlocked] = React.useState(false)
+  const [isRateConfirmOpen, setIsRateConfirmOpen] = React.useState(false)
   const [notesInput, setNotesInput] = React.useState("")
   const [formError, setFormError] = React.useState<string | null>(null)
 
@@ -265,19 +269,20 @@ export function ManufacturingManager() {
     setQtyOrDaysInput(activeTab === "labour_work" ? "1" : "")
     setRateInput("")
     setCementBagsInput("0")
-    setLabourNameInput("")
     setTokenLabours([])
+    setIsRateUnlocked(false)
     setNotesInput("")
     setIsAddOpen(true)
   }
 
-  function addLabourToList(nameToAdd: string) {
-    const trimmed = nameToAdd.trim()
-    if (!trimmed) return
+  function toggleTokenLabour(labourName: string, checked: boolean) {
     setTokenLabours((prev) =>
-      prev.includes(trimmed) ? prev : [...prev, trimmed]
+      checked
+        ? prev.includes(labourName)
+          ? prev
+          : [...prev, labourName]
+        : prev.filter((n) => n !== labourName)
     )
-    setLabourNameInput("")
   }
 
   async function handleAdd(event: React.FormEvent<HTMLFormElement>) {
@@ -457,6 +462,23 @@ export function ManufacturingManager() {
     link.click()
     URL.revokeObjectURL(url)
   }
+
+  const LABOURS_PER_PAGE = 5
+  const filteredLabours = React.useMemo(() => {
+    const q = labourSearch.trim().toLowerCase()
+    if (!q) return labourProfiles
+    return labourProfiles.filter((item) => item.label.toLowerCase().includes(q))
+  }, [labourProfiles, labourSearch])
+
+  const totalLabourPages = Math.max(
+    1,
+    Math.ceil(filteredLabours.length / LABOURS_PER_PAGE)
+  )
+  const safeLabourPage = Math.min(labourPage, totalLabourPages)
+  const paginatedLabours = filteredLabours.slice(
+    (safeLabourPage - 1) * LABOURS_PER_PAGE,
+    safeLabourPage * LABOURS_PER_PAGE
+  )
 
   const totalBricksMade = tokens.reduce((s, t) => s + t.quantity, 0)
   const totalBricksDelivered = deliveries.reduce((s, d) => s + d.quantity, 0)
@@ -932,15 +954,30 @@ export function ManufacturingManager() {
                   <FieldLabel htmlFor="mfg-rate">
                     {activeTab === "labour_work" ? "Rate / Day" : "Rate / Brick"}
                   </FieldLabel>
-                  <Input
-                    id="mfg-rate"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={rateInput}
-                    onChange={(e) => setRateInput(e.target.value)}
-                    required
-                  />
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      id="mfg-rate"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={rateInput}
+                      readOnly={!isRateUnlocked}
+                      className={!isRateUnlocked ? "bg-muted/50" : undefined}
+                      onChange={(e) => setRateInput(e.target.value)}
+                      required
+                    />
+                    {!isRateUnlocked && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label="Edit rate"
+                        onClick={() => setIsRateConfirmOpen(true)}
+                      >
+                        <PencilIcon />
+                      </Button>
+                    )}
+                  </div>
                 </Field>
               </div>
 
@@ -961,77 +998,38 @@ export function ManufacturingManager() {
                   </Field>
 
                   <Field>
-                    <FieldLabel htmlFor="mfg-labour-input">
-                      Labours
-                    </FieldLabel>
-                    <div className="flex gap-2">
-                      {labourProfiles.length > 0 && (
-                        <Select
-                          items={[
-                            { value: null, label: "Pick labour" },
-                            ...labourProfiles,
-                          ]}
-                          value={null}
-                          onValueChange={(val) => {
-                            if (val) addLabourToList(val)
-                          }}
-                        >
-                          <SelectTrigger className="w-40 shrink-0">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectGroup>
-                              {labourProfiles.map((item) => (
-                                <SelectItem key={item.value} value={item.value}>
-                                  {item.label}
-                                </SelectItem>
-                              ))}
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                      )}
-                      <Input
-                        id="mfg-labour-input"
-                        value={labourNameInput}
-                        onChange={(e) => setLabourNameInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault()
-                            addLabourToList(labourNameInput)
-                          }
-                        }}
-                        placeholder="Add labour name"
-                      />
+                    <FieldLabel>Labours</FieldLabel>
+                    <div className="flex flex-col gap-2">
                       <Button
                         type="button"
                         variant="outline"
-                        size="icon"
-                        aria-label="Add labour"
-                        onClick={() => addLabourToList(labourNameInput)}
+                        className="justify-between"
+                        onClick={() => {
+                          setLabourSearch("")
+                          setLabourPage(1)
+                          setIsLabourPickerOpen(true)
+                        }}
                       >
-                        <PlusIcon />
+                        <span className="flex items-center gap-2">
+                          <UsersIcon />
+                          <span>
+                            {tokenLabours.length > 0
+                              ? `${tokenLabours.length} Labour(s) Selected`
+                              : "Select Labours"}
+                          </span>
+                        </span>
+                        <Badge variant="secondary">{labourProfiles.length}</Badge>
                       </Button>
+                      {tokenLabours.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {tokenLabours.map((name) => (
+                            <Badge key={name} variant="secondary">
+                              {name}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    {tokenLabours.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {tokenLabours.map((name) => (
-                          <Badge key={name} variant="secondary">
-                            <span>{name}</span>
-                            <button
-                              type="button"
-                              aria-label={`Remove ${name}`}
-                              onClick={() =>
-                                setTokenLabours((prev) =>
-                                  prev.filter((n) => n !== name)
-                                )
-                              }
-                            >
-                              <XIcon className="size-3" />
-                            </button>
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
                   </Field>
                 </>
               )}
@@ -1068,6 +1066,130 @@ export function ManufacturingManager() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isLabourPickerOpen} onOpenChange={setIsLabourPickerOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Select Labours</DialogTitle>
+            <DialogDescription>
+              Tick the labours who worked on this manufacturing token (
+              {tokenLabours.length} selected).
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-3">
+            <div className="relative">
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={labourSearch}
+                onChange={(e) => {
+                  setLabourSearch(e.target.value)
+                  setLabourPage(1)
+                }}
+                placeholder="Search labours..."
+                className="pl-8"
+              />
+            </div>
+
+            {paginatedLabours.length === 0 ? (
+              <p className="py-6 text-center text-xs text-muted-foreground">
+                {labourProfiles.length === 0
+                  ? "No labour profiles added yet. Add labours in Profiles & Access first."
+                  : "No labours match your search."}
+              </p>
+            ) : (
+              <div className="flex flex-col divide-y rounded-md border">
+                {paginatedLabours.map((item) => {
+                  const checked = tokenLabours.includes(item.value)
+                  const checkboxId = `mfg-popup-labour-${item.value}`
+                  return (
+                    <Label
+                      key={item.value}
+                      htmlFor={checkboxId}
+                      className="flex cursor-pointer items-center gap-2.5 px-3 py-2.5 text-xs font-normal hover:bg-muted/50"
+                    >
+                      <Checkbox
+                        id={checkboxId}
+                        checked={checked}
+                        onCheckedChange={(next) =>
+                          toggleTokenLabour(item.value, Boolean(next))
+                        }
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </Label>
+                  )
+                })}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>
+                Page {safeLabourPage} of {totalLabourPages}
+              </span>
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label="Previous labours page"
+                  disabled={safeLabourPage <= 1}
+                  onClick={() => setLabourPage((p) => Math.max(1, p - 1))}
+                >
+                  <ChevronLeftIcon />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label="Next labours page"
+                  disabled={safeLabourPage >= totalLabourPages}
+                  onClick={() =>
+                    setLabourPage((p) => Math.min(totalLabourPages, p + 1))
+                  }
+                >
+                  <ChevronRightIcon />
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button type="button" onClick={() => setIsLabourPickerOpen(false)}>
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isRateConfirmOpen} onOpenChange={setIsRateConfirmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Configured Rate?</DialogTitle>
+            <DialogDescription>
+              This rate is pre-filled from Settings. Do you want to unlock it
+              and enter a custom rate for this entry?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsRateConfirmOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setIsRateUnlocked(true)
+                setIsRateConfirmOpen(false)
+              }}
+            >
+              Unlock Rate
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
