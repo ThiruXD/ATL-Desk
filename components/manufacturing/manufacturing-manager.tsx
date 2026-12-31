@@ -102,6 +102,7 @@ interface LabourWorkRow {
   id: string
   workDate: string
   workerName: string
+  project: string | null
   labourRole: string
   daysWorked: number
   ratePerDay: number
@@ -423,8 +424,9 @@ export function ManufacturingManager() {
     setFormError(null)
     setEditingId(row.id)
     setDateInput(row.workDate)
+    setDestinationInput(row.project ?? "")
     setTypeInput(row.labourRole)
-    setQtyOrDaysInput(String(row.daysWorked))
+    setQtyOrDaysInput("1")
     setRateInput(String(row.ratePerDay))
     setTokenLabours([row.workerName])
     setIsRateUnlocked(false)
@@ -447,7 +449,7 @@ export function ManufacturingManager() {
     if (submitLockRef.current || isSubmitting) return
     setFormError(null)
 
-    const qty = Number(qtyOrDaysInput)
+    const qty = activeTab === "labour_work" ? 1 : Number(qtyOrDaysInput)
     const rate = Number(rateInput)
     if (!dateInput || !typeInput.trim() || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(rate) || rate < 0) {
       setFormError("Please fill all required fields with valid numbers.")
@@ -489,8 +491,9 @@ export function ManufacturingManager() {
               kind: "labour_work",
               workDate: dateInput,
               workerNames: tokenLabours,
+              project: destinationInput.trim() || null,
               labourRole: typeInput.trim(),
-              daysWorked: qty,
+              daysWorked: 1,
               ratePerDay: rate,
               notes: notesInput.trim() || null,
             }
@@ -535,9 +538,15 @@ export function ManufacturingManager() {
         return
       }
     }
-    if (activeTab === "labour_work" && tokenLabours.length === 0) {
-      setFormError("Please select at least one labour.")
-      return
+    if (activeTab === "labour_work") {
+      if (!destinationInput.trim()) {
+        setFormError("Project is required.")
+        return
+      }
+      if (tokenLabours.length === 0) {
+        setFormError("Please select at least one labour.")
+        return
+      }
     }
 
     submitLockRef.current = true
@@ -1087,18 +1096,19 @@ export function ManufacturingManager() {
                       cell: (row) => row.workerName,
                     },
                     {
+                      id: "project",
+                      header: "Project",
+                      sortValue: (r) => r.project ?? "",
+                      filterValue: (r) => r.project ?? "",
+                      className: "text-xs text-muted-foreground",
+                      cell: (row) => row.project || "—",
+                    },
+                    {
                       id: "role",
                       header: "Role",
                       sortValue: (r) => r.labourRole,
                       filterValue: (r) => r.labourRole,
                       cell: (row) => <Badge variant="info">{row.labourRole}</Badge>,
-                    },
-                    {
-                      id: "days",
-                      header: "Days",
-                      sortValue: (r) => r.daysWorked,
-                      className: "font-mono",
-                      cell: (row) => row.daysWorked,
                     },
                     {
                       id: "total",
@@ -1113,8 +1123,8 @@ export function ManufacturingManager() {
                     fields: [
                       { label: "Date", value: row.workDate },
                       { label: "Worker", value: row.workerName },
+                      { label: "Project", value: row.project || "—" },
                       { label: "Role", value: row.labourRole },
-                      { label: "Days Worked", value: String(row.daysWorked) },
                       { label: "Rate / Day", value: formatMoney(row.ratePerDay) },
                       { label: "Total Amount", value: formatMoney(row.totalAmount) },
                       { label: "Notes", value: row.notes || "—" },
@@ -1126,8 +1136,8 @@ export function ManufacturingManager() {
                     date: row.workDate,
                     details: {
                       Worker: row.workerName,
+                      Project: row.project || "-",
                       Role: row.labourRole,
-                      Days: row.daysWorked,
                       "Total Wage": formatMoney(row.totalAmount),
                     },
                     amount: 0,
@@ -1206,6 +1216,44 @@ export function ManufacturingManager() {
                       </SelectGroup>
                     </SelectContent>
                   </Select>
+                </Field>
+              )}
+
+              {activeTab === "labour_work" && (
+                <Field>
+                  <FieldLabel htmlFor="mfg-lw-project">Project</FieldLabel>
+                  {projectOptions.length > 0 ? (
+                    <Button
+                      id="mfg-lw-project"
+                      type="button"
+                      variant="outline"
+                      className="w-full justify-between font-normal"
+                      onClick={() => {
+                        setProjectSearch("")
+                        setProjectPage(1)
+                        setIsProjectPickerOpen(true)
+                      }}
+                    >
+                      <span
+                        className={
+                          destinationInput
+                            ? "truncate"
+                            : "truncate text-muted-foreground"
+                        }
+                      >
+                        {destinationInput || "Select active project"}
+                      </span>
+                      <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                    </Button>
+                  ) : (
+                    <Input
+                      id="mfg-lw-project"
+                      value={destinationInput}
+                      onChange={(e) => setDestinationInput(e.target.value)}
+                      placeholder="Project name"
+                      required
+                    />
+                  )}
                 </Field>
               )}
 
@@ -1366,6 +1414,44 @@ export function ManufacturingManager() {
                 )}
               </Field>
 
+              {activeTab === "labour_work" && (
+                <Field>
+                  <FieldLabel htmlFor="mfg-lw-project">Project</FieldLabel>
+                  {projectOptions.length > 0 ? (
+                    <Button
+                      id="mfg-lw-project"
+                      type="button"
+                      variant="outline"
+                      className="w-full justify-between font-normal"
+                      onClick={() => {
+                        setProjectSearch("")
+                        setProjectPage(1)
+                        setIsProjectPickerOpen(true)
+                      }}
+                    >
+                      <span
+                        className={
+                          destinationInput
+                            ? "truncate"
+                            : "truncate text-muted-foreground"
+                        }
+                      >
+                        {destinationInput || "Select active project"}
+                      </span>
+                      <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                    </Button>
+                  ) : (
+                    <Input
+                      id="mfg-lw-project"
+                      value={destinationInput}
+                      onChange={(e) => setDestinationInput(e.target.value)}
+                      placeholder="Project name"
+                      required
+                    />
+                  )}
+                </Field>
+              )}
+
               {activeTab === "delivery" && (
                 <Field>
                   <FieldLabel htmlFor="mfg-delivery-work">
@@ -1411,21 +1497,27 @@ export function ManufacturingManager() {
                 </Field>
               )}
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="mfg-qty">
-                    {activeTab === "labour_work" ? "Days Worked" : "Quantity (pcs)"}
-                  </FieldLabel>
-                  <Input
-                    id="mfg-qty"
-                    type="number"
-                    min={activeTab === "labour_work" ? "0.5" : "1"}
-                    step={activeTab === "labour_work" ? "0.5" : "1"}
-                    value={qtyOrDaysInput}
-                    onChange={(e) => setQtyOrDaysInput(e.target.value)}
-                    required
-                  />
-                </Field>
+              <div
+                className={
+                  activeTab === "labour_work"
+                    ? "grid grid-cols-1 gap-3"
+                    : "grid grid-cols-1 gap-3 sm:grid-cols-2"
+                }
+              >
+                {activeTab !== "labour_work" && (
+                  <Field>
+                    <FieldLabel htmlFor="mfg-qty">Quantity (pcs)</FieldLabel>
+                    <Input
+                      id="mfg-qty"
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={qtyOrDaysInput}
+                      onChange={(e) => setQtyOrDaysInput(e.target.value)}
+                      required
+                    />
+                  </Field>
+                )}
 
                 <Field>
                   <FieldLabel htmlFor="mfg-rate">
@@ -1678,13 +1770,15 @@ export function ManufacturingManager() {
                       type="button"
                       onClick={() => {
                         setDestinationInput(item.value)
-                        const reqs = item.brickRequirements ?? []
-                        if (reqs.length > 0) {
-                          const stillValid = reqs.some(
-                            (r) => r.brickType === typeInput
-                          )
-                          if (!stillValid) {
-                            handleTypeSelect(reqs[0].brickType)
+                        if (activeTab === "delivery") {
+                          const reqs = item.brickRequirements ?? []
+                          if (reqs.length > 0) {
+                            const stillValid = reqs.some(
+                              (r) => r.brickType === typeInput
+                            )
+                            if (!stillValid) {
+                              handleTypeSelect(reqs[0].brickType)
+                            }
                           }
                         }
                         setIsProjectPickerOpen(false)

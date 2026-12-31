@@ -67,6 +67,7 @@ export async function GET(request: Request) {
             id: manufacturingLabourWorks.id,
             workDate: manufacturingLabourWorks.workDate,
             workerName: manufacturingLabourWorks.workerName,
+            project: manufacturingLabourWorks.project,
             labourRole: manufacturingLabourWorks.labourRole,
             daysWorked: manufacturingLabourWorks.daysWorked,
             ratePerDay: manufacturingLabourWorks.ratePerDay,
@@ -326,13 +327,14 @@ export async function POST(request: Request) {
         : body.workerName
           ? [String(body.workerName).trim()].filter(Boolean)
           : []
+      const project = body.project ? String(body.project).trim() : null
       const labourRole = String(body.labourRole ?? "").trim()
-      const daysWorked = Number(body.daysWorked ?? 1)
+      const daysWorked = 1
       const ratePerDay = Number(body.ratePerDay)
       const notes = body.notes ? String(body.notes).trim() : null
 
-      if (!workDate || workerNames.length === 0 || !labourRole || !Number.isFinite(daysWorked) || daysWorked <= 0 || !Number.isFinite(ratePerDay) || ratePerDay < 0) {
-        return NextResponse.json({ error: "Valid date, labour selection, role, days, and rate per day are required." }, { status: 400 })
+      if (!workDate || workerNames.length === 0 || !labourRole || !Number.isFinite(ratePerDay) || ratePerDay < 0) {
+        return NextResponse.json({ error: "Valid date, labour selection, role, and rate per day are required." }, { status: 400 })
       }
 
       const totalAmount = Math.round(daysWorked * ratePerDay * 100) / 100
@@ -340,6 +342,7 @@ export async function POST(request: Request) {
         id: crypto.randomUUID(),
         workDate,
         workerName,
+        project,
         labourRole,
         daysWorked,
         ratePerDay,
@@ -506,8 +509,9 @@ export async function PATCH(request: Request) {
       const workerName = Array.isArray(body.workerNames)
         ? String(body.workerNames[0] ?? "").trim()
         : String(body.workerName ?? "").trim()
+      const project = body.project ? String(body.project).trim() : null
       const labourRole = String(body.labourRole ?? "").trim()
-      const daysWorked = Number(body.daysWorked ?? 1)
+      const daysWorked = 1
       const ratePerDay = Number(body.ratePerDay)
       const notes = body.notes ? String(body.notes).trim() : null
 
@@ -515,8 +519,6 @@ export async function PATCH(request: Request) {
         !workDate ||
         !workerName ||
         !labourRole ||
-        !Number.isFinite(daysWorked) ||
-        daysWorked <= 0 ||
         !Number.isFinite(ratePerDay) ||
         ratePerDay < 0
       ) {
@@ -532,6 +534,7 @@ export async function PATCH(request: Request) {
         .set({
           workDate,
           workerName,
+          project,
           labourRole,
           daysWorked,
           ratePerDay,

@@ -379,6 +379,7 @@ export const manufacturingLabourWorks = sqliteTable(
     id: text("id").primaryKey(),
     workDate: text("work_date").notNull(),
     workerName: text("worker_name").notNull(),
+    project: text("project"),
     labourRole: text("labour_role").notNull(),
     daysWorked: real("days_worked").notNull().default(1),
     ratePerDay: real("rate_per_day").notNull(),
