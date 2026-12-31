@@ -178,7 +178,7 @@ export function ManufacturingManager() {
         const [mfgRes, settingsRes, profilesRes] = await Promise.all([
           fetch("/api/manufacturing"),
           fetch("/api/settings/brick-costs"),
-          fetch("/api/profiles?role=labour"),
+          fetch("/api/profiles?role=labour&compact=1"),
         ])
         const mfgData = (await mfgRes.json()) as {
           tokens?: TokenRow[]
@@ -1018,7 +1018,6 @@ export function ManufacturingManager() {
                               : "Select Labours"}
                           </span>
                         </span>
-                        <Badge variant="secondary">{labourProfiles.length}</Badge>
                       </Button>
                       {tokenLabours.length > 0 && (
                         <div className="flex flex-wrap gap-1.5">

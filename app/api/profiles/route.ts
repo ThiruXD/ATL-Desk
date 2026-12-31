@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm"
+import { and, desc, eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
 
 import { getDb } from "@/db"
@@ -39,11 +39,33 @@ export async function GET(request: Request) {
     const { limit, offset } = parsePagination(request.url)
     const { searchParams } = new URL(request.url)
     const roleParam = searchParams.get("role")
+    const compact = searchParams.get("compact") === "1"
     const validRole = isValidRole(roleParam) ? roleParam : null
-    const cacheKey = `profiles:${validRole ?? "all"}:${limit}:${offset}`
+    const cacheKey = `profiles:${validRole ?? "all"}:${compact ? "compact" : "full"}:${limit}:${offset}`
 
     const payload = await getCached(cacheKey, PROFILES_TTL_MS, async () => {
       const db = getDb()
+
+      if (compact) {
+        const whereClause = validRole
+          ? and(eq(user.role, validRole), eq(user.isActive, true))
+          : eq(user.isActive, true)
+
+        const rows = await db
+          .select({
+            id: user.id,
+            name: user.name,
+            role: user.role,
+          })
+          .from(user)
+          .where(whereClause)
+          .orderBy(desc(user.createdAt))
+          .limit(limit)
+          .offset(offset)
+
+        return { profiles: rows, pagination: { limit, offset } }
+      }
+
       const baseQuery = db
         .select({
           id: user.id,
