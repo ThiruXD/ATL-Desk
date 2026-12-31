@@ -397,6 +397,7 @@ export const constructionProjects = sqliteTable(
     ownerNumber: text("owner_number").notNull(),
     address: text("address").notNull(),
     gmapLocation: text("gmap_location"),
+    roundTripKm: real("round_trip_km").notNull().default(0),
     status: text("status", {
       enum: ["active", "on_hold", "completed", "archived"],
     })

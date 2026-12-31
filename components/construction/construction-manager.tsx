@@ -84,6 +84,7 @@ interface ProjectRow {
   ownerNumber: string
   address: string
   gmapLocation: string | null
+  roundTripKm: number
   status: "active" | "on_hold" | "completed" | "archived"
   labourWagePerDay: number
   bricklayingRatePerBrick: number
@@ -144,6 +145,7 @@ export function ConstructionManager() {
   const [pOwnerNumber, setPOwnerNumber] = React.useState("")
   const [pAddress, setPAddress] = React.useState("")
   const [pGmap, setPGmap] = React.useState("")
+  const [pRoundTripKm, setPRoundTripKm] = React.useState("0")
   const [pStatus, setPStatus] = React.useState<ProjectRow["status"]>("active")
   const [pBaseWageRole, setPBaseWageRole] = React.useState("")
   const [pBaseWage, setPBaseWage] = React.useState("0")
@@ -267,6 +269,7 @@ export function ConstructionManager() {
           ownerNumber: pOwnerNumber.trim(),
           address: pAddress.trim(),
           gmapLocation: pGmap.trim() || null,
+          roundTripKm: Number(pRoundTripKm || 0),
           status: pStatus,
           labourWagePerDay: totalWagePerDay,
           brickRequirements: pBrickReqs.map((r) => ({
@@ -288,6 +291,7 @@ export function ConstructionManager() {
       setPOwnerNumber("")
       setPAddress("")
       setPGmap("")
+      setPRoundTripKm("0")
       setPBrickReqs([{ brickType: "", totalRequiredBricks: "", brickCost: "" }])
     } catch {
       setFormError("Network error while creating project.")
@@ -577,6 +581,11 @@ export function ConstructionManager() {
                               </a>
                             )}
                           </div>
+                          {p.roundTripKm > 0 && (
+                            <div className="text-xs text-muted-foreground">
+                              {p.roundTripKm} km round trip
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell className="text-xs">
                           {p.brickRequirements.length === 0 ? (
@@ -831,7 +840,7 @@ export function ConstructionManager() {
                   required
                 />
               </Field>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <Field>
                   <FieldLabel htmlFor="cp-gmap">GMAP Location URL</FieldLabel>
                   <Input
@@ -839,6 +848,18 @@ export function ConstructionManager() {
                     value={pGmap}
                     onChange={(e) => setPGmap(e.target.value)}
                     placeholder="https://maps.google.com/..."
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="cp-km">Round Trip (km)</FieldLabel>
+                  <Input
+                    id="cp-km"
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    value={pRoundTripKm}
+                    onChange={(e) => setPRoundTripKm(e.target.value)}
+                    placeholder="0"
                   />
                 </Field>
                 <Field>

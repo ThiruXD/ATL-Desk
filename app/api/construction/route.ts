@@ -28,6 +28,7 @@ export async function GET(request: Request) {
             ownerNumber: constructionProjects.ownerNumber,
             address: constructionProjects.address,
             gmapLocation: constructionProjects.gmapLocation,
+            roundTripKm: constructionProjects.roundTripKm,
             status: constructionProjects.status,
             labourWagePerDay: constructionProjects.labourWagePerDay,
             bricklayingRatePerBrick:
@@ -120,6 +121,7 @@ export async function POST(request: Request) {
       const gmapLocation = body.gmapLocation
         ? String(body.gmapLocation).trim()
         : null
+      const roundTripKm = Number(body.roundTripKm ?? 0)
       const status =
         body.status === "on_hold" ||
         body.status === "completed" ||
@@ -152,6 +154,8 @@ export async function POST(request: Request) {
           ownerNumber,
           address,
           gmapLocation,
+          roundTripKm:
+            Number.isFinite(roundTripKm) && roundTripKm >= 0 ? roundTripKm : 0,
           status,
           labourWagePerDay: Number.isFinite(labourWagePerDay)
             ? labourWagePerDay
