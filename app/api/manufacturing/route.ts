@@ -46,6 +46,7 @@ export async function GET(request: Request) {
             quantity: manufacturingDeliveries.quantity,
             ratePerBrick: manufacturingDeliveries.ratePerBrick,
             totalAmount: manufacturingDeliveries.totalAmount,
+            labours: manufacturingDeliveries.labours,
             notes: manufacturingDeliveries.notes,
           })
           .from(manufacturingDeliveries)
@@ -141,6 +142,11 @@ export async function POST(request: Request) {
       const brickType = String(body.brickType ?? "").trim()
       const quantity = Number(body.quantity)
       const ratePerBrick = Number(body.ratePerBrick)
+      const labours = Array.isArray(body.labours)
+        ? body.labours.map((l) => String(l).trim()).filter(Boolean).join(", ")
+        : body.labours
+          ? String(body.labours).trim()
+          : null
       const notes = body.notes ? String(body.notes).trim() : null
 
       if (!deliveryDate || !destination || !brickType || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(ratePerBrick) || ratePerBrick < 0) {
@@ -150,7 +156,18 @@ export async function POST(request: Request) {
       const totalAmount = Math.round(quantity * ratePerBrick * 100) / 100
       const [created] = await db
         .insert(manufacturingDeliveries)
-        .values({ id, deliveryDate, destination, brickType, quantity, ratePerBrick, totalAmount, notes, createdAt: now })
+        .values({
+          id,
+          deliveryDate,
+          destination,
+          brickType,
+          quantity,
+          ratePerBrick,
+          totalAmount,
+          labours: labours || null,
+          notes,
+          createdAt: now,
+        })
         .returning()
 
       invalidateCache("mfg:")
@@ -159,24 +176,42 @@ export async function POST(request: Request) {
 
     if (kind === "labour_work") {
       const workDate = String(body.workDate ?? "").trim()
-      const workerName = String(body.workerName ?? "").trim()
+      const workerNames = Array.isArray(body.workerNames)
+        ? body.workerNames.map((w) => String(w).trim()).filter(Boolean)
+        : body.workerName
+          ? [String(body.workerName).trim()].filter(Boolean)
+          : []
       const labourRole = String(body.labourRole ?? "").trim()
       const daysWorked = Number(body.daysWorked ?? 1)
       const ratePerDay = Number(body.ratePerDay)
       const notes = body.notes ? String(body.notes).trim() : null
 
-      if (!workDate || !workerName || !labourRole || !Number.isFinite(daysWorked) || daysWorked <= 0 || !Number.isFinite(ratePerDay) || ratePerDay < 0) {
-        return NextResponse.json({ error: "Valid date, worker name, role, days, and rate per day are required." }, { status: 400 })
+      if (!workDate || workerNames.length === 0 || !labourRole || !Number.isFinite(daysWorked) || daysWorked <= 0 || !Number.isFinite(ratePerDay) || ratePerDay < 0) {
+        return NextResponse.json({ error: "Valid date, labour selection, role, days, and rate per day are required." }, { status: 400 })
       }
 
       const totalAmount = Math.round(daysWorked * ratePerDay * 100) / 100
-      const [created] = await db
+      const rows = workerNames.map((workerName) => ({
+        id: crypto.randomUUID(),
+        workDate,
+        workerName,
+        labourRole,
+        daysWorked,
+        ratePerDay,
+        totalAmount,
+        notes,
+        createdAt: now,
+      }))
+      const createdRows = await db
         .insert(manufacturingLabourWorks)
-        .values({ id, workDate, workerName, labourRole, daysWorked, ratePerDay, totalAmount, notes, createdAt: now })
+        .values(rows)
         .returning()
 
       invalidateCache("mfg:")
-      return NextResponse.json({ item: created }, { status: 201 })
+      return NextResponse.json(
+        { item: createdRows[0], items: createdRows },
+        { status: 201 }
+      )
     }
 
     return NextResponse.json({ error: "Invalid manufacturing kind." }, { status: 400 })

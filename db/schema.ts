@@ -351,7 +351,6 @@ export const manufacturingDeliveries = sqliteTable(
     quantity: integer("quantity").notNull(),
     ratePerBrick: real("rate_per_brick").notNull(),
     totalAmount: real("total_amount").notNull(),
-    cementBagsUsed: integer("cement_bags_used").notNull().default(0),
     labours: text("labours"),
     notes: text("notes"),
     createdAt: integer("created_at", { mode: "timestamp_ms" })

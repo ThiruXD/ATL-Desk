@@ -101,6 +101,7 @@ interface DeliveryRow {
   quantity: number
   ratePerBrick: number
   totalAmount: number
+  labours: string | null
   notes: string | null
 }
 
@@ -148,7 +149,6 @@ export function ManufacturingManager() {
   const [dateInput, setDateInput] = React.useState(todayIso)
   const [shiftInput, setShiftInput] = React.useState("Day")
   const [destinationInput, setDestinationInput] = React.useState("")
-  const [workerNameInput, setWorkerNameInput] = React.useState("")
   const [typeInput, setTypeInput] = React.useState("")
   const [qtyOrDaysInput, setQtyOrDaysInput] = React.useState("")
   const [rateInput, setRateInput] = React.useState("")
@@ -264,7 +264,6 @@ export function ManufacturingManager() {
     setDateInput(todayIso())
     setShiftInput("Day")
     setDestinationInput("")
-    setWorkerNameInput("")
     setTypeInput("")
     setQtyOrDaysInput(activeTab === "labour_work" ? "1" : "")
     setRateInput("")
@@ -317,12 +316,13 @@ export function ManufacturingManager() {
               brickType: typeInput.trim(),
               quantity: qty,
               ratePerBrick: rate,
+              labours: tokenLabours,
               notes: notesInput.trim() || null,
             }
           : {
               kind: "labour_work",
               workDate: dateInput,
-              workerName: workerNameInput.trim(),
+              workerNames: tokenLabours,
               labourRole: typeInput.trim(),
               daysWorked: qty,
               ratePerDay: rate,
@@ -333,8 +333,8 @@ export function ManufacturingManager() {
       setFormError("Destination is required.")
       return
     }
-    if (activeTab === "labour_work" && !workerNameInput.trim()) {
-      setFormError("Worker name is required.")
+    if (activeTab === "labour_work" && tokenLabours.length === 0) {
+      setFormError("Please select at least one labour.")
       return
     }
 
@@ -347,6 +347,7 @@ export function ManufacturingManager() {
       })
       const data = (await res.json()) as {
         item?: TokenRow | DeliveryRow | LabourWorkRow
+        items?: LabourWorkRow[]
         error?: string
       }
       if (!res.ok || !data.item) {
@@ -359,7 +360,8 @@ export function ManufacturingManager() {
       } else if (activeTab === "delivery") {
         setDeliveries((prev) => [data.item as DeliveryRow, ...prev])
       } else {
-        setLabourWorks((prev) => [data.item as LabourWorkRow, ...prev])
+        const added = data.items ?? [data.item as LabourWorkRow]
+        setLabourWorks((prev) => [...added, ...prev])
       }
       setIsAddOpen(false)
     } catch {
@@ -704,8 +706,8 @@ export function ManufacturingManager() {
                     <TableRow>
                       <TableHead>Date</TableHead>
                       <TableHead>Destination</TableHead>
-                      <TableHead>Brick Type</TableHead>
-                      <TableHead>Qty</TableHead>
+                      <TableHead>Brick &amp; Qty</TableHead>
+                      <TableHead>Labours</TableHead>
                       <TableHead>Total</TableHead>
                       <TableHead className="text-right">Action</TableHead>
                     </TableRow>
@@ -715,8 +717,15 @@ export function ManufacturingManager() {
                       <TableRow key={row.id}>
                         <TableCell className="whitespace-nowrap">{row.deliveryDate}</TableCell>
                         <TableCell className="font-medium">{row.destination}</TableCell>
-                        <TableCell>{row.brickType}</TableCell>
-                        <TableCell className="font-mono">{row.quantity.toLocaleString()}</TableCell>
+                        <TableCell className="text-xs">
+                          <div>{row.brickType}</div>
+                          <div className="font-mono text-muted-foreground">
+                            {row.quantity.toLocaleString()} pcs
+                          </div>
+                        </TableCell>
+                        <TableCell className="max-w-44 text-xs text-muted-foreground">
+                          {row.labours || "—"}
+                        </TableCell>
                         <TableCell className="font-mono">{formatMoney(row.totalAmount)}</TableCell>
                         <TableCell className="text-right">
                           <Button
@@ -883,19 +892,6 @@ export function ManufacturingManager() {
                 </Field>
               )}
 
-              {activeTab === "labour_work" && (
-                <Field>
-                  <FieldLabel htmlFor="mfg-worker">Worker Name</FieldLabel>
-                  <Input
-                    id="mfg-worker"
-                    value={workerNameInput}
-                    onChange={(e) => setWorkerNameInput(e.target.value)}
-                    placeholder="Worker full name"
-                    required
-                  />
-                </Field>
-              )}
-
               <Field>
                 <FieldLabel htmlFor="mfg-type">
                   {activeTab === "labour_work" ? "Labour Role" : "Brick Type"}
@@ -982,56 +978,54 @@ export function ManufacturingManager() {
               </div>
 
               {activeTab === "token" && (
-                <>
-                  <Field>
-                    <FieldLabel htmlFor="mfg-cement-bags">
-                      Cement Bags Used
-                    </FieldLabel>
-                    <Input
-                      id="mfg-cement-bags"
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={cementBagsInput}
-                      onChange={(e) => setCementBagsInput(e.target.value)}
-                    />
-                  </Field>
-
-                  <Field>
-                    <FieldLabel>Labours</FieldLabel>
-                    <div className="flex flex-col gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="justify-between"
-                        onClick={() => {
-                          setLabourSearch("")
-                          setLabourPage(1)
-                          setIsLabourPickerOpen(true)
-                        }}
-                      >
-                        <span className="flex items-center gap-2">
-                          <UsersIcon />
-                          <span>
-                            {tokenLabours.length > 0
-                              ? `${tokenLabours.length} Labour(s) Selected`
-                              : "Select Labours"}
-                          </span>
-                        </span>
-                      </Button>
-                      {tokenLabours.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {tokenLabours.map((name) => (
-                            <Badge key={name} variant="secondary">
-                              {name}
-                            </Badge>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </Field>
-                </>
+                <Field>
+                  <FieldLabel htmlFor="mfg-cement-bags">
+                    Cement Bags Used
+                  </FieldLabel>
+                  <Input
+                    id="mfg-cement-bags"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={cementBagsInput}
+                    onChange={(e) => setCementBagsInput(e.target.value)}
+                  />
+                </Field>
               )}
+
+              <Field>
+                <FieldLabel>Labours</FieldLabel>
+                <div className="flex flex-col gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="justify-between"
+                    onClick={() => {
+                      setLabourSearch("")
+                      setLabourPage(1)
+                      setIsLabourPickerOpen(true)
+                    }}
+                  >
+                    <span className="flex items-center gap-2">
+                      <UsersIcon />
+                      <span>
+                        {tokenLabours.length > 0
+                          ? `${tokenLabours.length} Labour(s) Selected`
+                          : "Select Labours"}
+                      </span>
+                    </span>
+                  </Button>
+                  {tokenLabours.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {tokenLabours.map((name) => (
+                        <Badge key={name} variant="secondary">
+                          {name}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </Field>
 
               <Field>
                 <FieldLabel htmlFor="mfg-notes">Notes (optional)</FieldLabel>
