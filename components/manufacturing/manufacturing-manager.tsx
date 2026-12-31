@@ -6,7 +6,6 @@ import {
   CalendarClockIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  DownloadIcon,
   FactoryIcon,
   PencilIcon,
   PlusIcon,
@@ -58,8 +57,6 @@ import {
   TableSkeleton,
 } from "@/components/ui/skeleton-presets"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { generateCsv } from "@/lib/exports/csv"
-import { generateProjectWorkbook } from "@/lib/exports/xlsx"
 import type {
   BrickCostRecord,
   LabourDayWageRecord,
@@ -502,75 +499,6 @@ export function ManufacturingManager() {
     }
   }
 
-  function handleExport(format: "csv" | "xlsx") {
-    const items =
-      activeTab === "token"
-        ? tokens.map((t) => ({
-            date: t.workDate,
-            category: t.shift,
-            description: t.brickType,
-            quantity: t.quantity,
-            unitCost: t.ratePerBrick,
-            totalAmount: t.totalAmount,
-          }))
-        : activeTab === "delivery"
-          ? deliveries.map((d) => ({
-              date: d.deliveryDate,
-              category: d.destination,
-              description: d.brickType,
-              quantity: d.quantity,
-              unitCost: d.ratePerBrick,
-              totalAmount: d.totalAmount,
-            }))
-          : labourWorks.map((w) => ({
-              date: w.workDate,
-              category: w.labourRole,
-              description: w.workerName,
-              quantity: w.daysWorked,
-              unitCost: w.ratePerDay,
-              totalAmount: w.totalAmount,
-            }))
-
-    const blob =
-      format === "csv"
-        ? new Blob(
-            [
-              generateCsv(
-                ["Date", "Category", "Description", "Qty/Days", "Rate", "Total"],
-                items.map((i) => [
-                  i.date,
-                  i.category,
-                  i.description,
-                  i.quantity,
-                  i.unitCost,
-                  i.totalAmount,
-                ])
-              ),
-            ],
-            { type: "text/csv;charset=utf-8" }
-          )
-        : new Blob(
-            [
-              new Uint8Array(
-                generateProjectWorkbook({
-                  sheetName: `Mfg-${activeTab}`,
-                  items,
-                })
-              ),
-            ],
-            {
-              type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            }
-          )
-
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement("a")
-    link.href = url
-    link.download = `atl-manufacturing-${activeTab}-${todayIso()}.${format}`
-    link.click()
-    URL.revokeObjectURL(url)
-  }
-
   const LABOURS_PER_PAGE = 5
   const filteredLabours = React.useMemo(() => {
     const q = labourSearch.trim().toLowerCase()
@@ -672,34 +600,14 @@ export function ManufacturingManager() {
             </TabsTrigger>
           </TabsList>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => handleExport("csv")}
-            >
-              <DownloadIcon data-icon="inline-start" />
-              CSV
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => handleExport("xlsx")}
-            >
-              <DownloadIcon data-icon="inline-start" />
-              XLSX
-            </Button>
-            <Button type="button" onClick={openAddDialog}>
-              <PlusIcon data-icon="inline-start" />
-              {activeTab === "token"
-                ? "Add Token"
-                : activeTab === "delivery"
-                  ? "Add Delivery"
-                  : "Add Day-Wage"}
-            </Button>
-          </div>
+          <Button type="button" onClick={openAddDialog}>
+            <PlusIcon data-icon="inline-start" />
+            {activeTab === "token"
+              ? "Add Token"
+              : activeTab === "delivery"
+                ? "Add Delivery"
+                : "Add Day-Wage"}
+          </Button>
         </div>
 
         <TabsContent value="token">
