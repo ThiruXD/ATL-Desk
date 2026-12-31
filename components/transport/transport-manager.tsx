@@ -59,7 +59,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { TransportDriverRateRecord } from "@/lib/settings/brick-costs"
 
-type TransportTab = "loads" | "factories" | "drivers" | "vehicles"
+type TransportTab = "loads" | "factories" | "vehicles"
 type LoadType = "slurry_haulage" | "project_brick_delivery" | "raw_material"
 
 interface FactoryRow {
@@ -306,16 +306,6 @@ export function TransportManager() {
     setIsAddOpen(true)
   }
 
-  function openEditDriver(row: DriverRow) {
-    setActiveTab("drivers")
-    setFormError(null)
-    setEditingId(row.id)
-    setEntityName(row.name)
-    setEntityPhone(row.phone ?? "")
-    setEntityExtra(row.licenseNo ?? "")
-    setIsAddOpen(true)
-  }
-
   function openEditVehicle(row: VehicleRow) {
     setActiveTab("vehicles")
     setFormError(null)
@@ -357,60 +347,60 @@ export function TransportManager() {
       const payload =
         activeTab === "factories"
           ? {
-              kind: "factory",
-              name: entityName.trim(),
-              phone: entityPhone.trim() || null,
-              contactName: entityExtra.trim() || null,
-            }
+            kind: "factory",
+            name: entityName.trim(),
+            phone: entityPhone.trim() || null,
+            contactName: entityExtra.trim() || null,
+          }
           : activeTab === "drivers"
             ? {
-                kind: "driver",
-                name: entityName.trim(),
-                phone: entityPhone.trim() || null,
-                licenseNo: entityExtra.trim() || null,
+              kind: "driver",
+              name: entityName.trim(),
+              phone: entityPhone.trim() || null,
+              licenseNo: entityExtra.trim() || null,
+            }
+          : activeTab === "vehicles"
+            ? {
+                kind: "vehicle",
+                registrationNo: entityName.trim(),
+                vehicleType: entityExtra.trim(),
+                assignedDriverId: entityDriverId || null,
               }
-            : activeTab === "vehicles"
-              ? {
-                  kind: "vehicle",
-                  registrationNo: entityName.trim(),
-                  vehicleType: entityExtra.trim(),
-                  assignedDriverId: entityDriverId || null,
-                }
-              : {
-                  kind: "load",
-                  loadDate,
-                  loadType,
-                  graniteFactoryId:
-                    loadType === "slurry_haulage" ? loadFactoryId || null : null,
-                  projectId:
-                    loadType === "project_brick_delivery"
-                      ? loadProjectId || null
-                      : null,
-                  driverId: loadDriverId || null,
-                  vehicleId: loadVehicleId || null,
-                  loadCount: Number(loadCount || 1),
-                  driverRatePerLoad: Number(loadRate || 0),
-                  brickType:
-                    loadType === "project_brick_delivery"
-                      ? loadBrickType.trim() || null
-                      : null,
-                  brickQuantity:
-                    loadType === "project_brick_delivery" && loadBrickQty
-                      ? Number(loadBrickQty)
-                      : null,
-                  materialName:
-                    loadType === "raw_material"
-                      ? loadMaterialName.trim() || null
-                      : null,
-                  quantityTons:
-                    loadType === "raw_material" && loadTons
-                      ? Number(loadTons)
-                      : 0,
-                  quantityBags:
-                    loadType === "raw_material" && loadBags
-                      ? Number(loadBags)
-                      : 0,
-                }
+            : {
+                kind: "load",
+                loadDate,
+                loadType,
+                graniteFactoryId:
+                  loadType === "slurry_haulage" ? loadFactoryId || null : null,
+                projectId:
+                  loadType === "project_brick_delivery"
+                    ? loadProjectId || null
+                    : null,
+                driverId: loadDriverId || null,
+                vehicleId: loadVehicleId || null,
+                loadCount: Number(loadCount || 1),
+                driverRatePerLoad: Number(loadRate || 0),
+                brickType:
+                  loadType === "project_brick_delivery"
+                    ? loadBrickType.trim() || null
+                    : null,
+                brickQuantity:
+                  loadType === "project_brick_delivery" && loadBrickQty
+                    ? Number(loadBrickQty)
+                    : null,
+                materialName:
+                  loadType === "raw_material"
+                    ? loadMaterialName.trim() || null
+                    : null,
+                quantityTons:
+                  loadType === "raw_material" && loadTons
+                    ? Number(loadTons)
+                    : 0,
+                quantityBags:
+                  loadType === "raw_material" && loadBags
+                    ? Number(loadBags)
+                    : 0,
+              }
 
       const res = await fetch("/api/transport", {
         method: editingId ? "PATCH" : "POST",
@@ -429,11 +419,6 @@ export function TransportManager() {
           setFactories((prev) =>
             prev.map((r) => (r.id === updated.id ? updated : r))
           )
-        } else if (activeTab === "drivers") {
-          const updated = data.item as DriverRow
-          setDrivers((prev) =>
-            prev.map((r) => (r.id === updated.id ? updated : r))
-          )
         } else if (activeTab === "vehicles") {
           const updated = data.item as VehicleRow
           setVehicles((prev) =>
@@ -447,8 +432,6 @@ export function TransportManager() {
         }
       } else if (activeTab === "factories") {
         setFactories((prev) => [...prev, data.item as FactoryRow])
-      } else if (activeTab === "drivers") {
-        setDrivers((prev) => [...prev, data.item as DriverRow])
       } else if (activeTab === "vehicles") {
         setVehicles((prev) => [...prev, data.item as VehicleRow])
       } else {
@@ -610,15 +593,12 @@ export function TransportManager() {
         onValueChange={(v) => setActiveTab(v as TransportTab)}
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <TabsList className="grid h-auto w-full grid-cols-4 sm:inline-flex sm:h-8 sm:w-fit">
+          <TabsList className="grid h-auto w-full grid-cols-3 sm:inline-flex sm:h-8 sm:w-fit">
             <TabsTrigger value="loads" className="min-w-0 px-2 py-1.5 sm:px-3">
               <span className="truncate">Loads</span>
             </TabsTrigger>
             <TabsTrigger value="factories" className="min-w-0 px-2 py-1.5 sm:px-3">
               <span className="truncate">Factories</span>
-            </TabsTrigger>
-            <TabsTrigger value="drivers" className="min-w-0 px-2 py-1.5 sm:px-3">
-              <span className="truncate">Drivers</span>
             </TabsTrigger>
             <TabsTrigger value="vehicles" className="min-w-0 px-2 py-1.5 sm:px-3">
               <span className="truncate">Vehicles</span>
@@ -631,9 +611,7 @@ export function TransportManager() {
               ? "Log Load"
               : activeTab === "factories"
                 ? "Add Factory"
-                : activeTab === "drivers"
-                  ? "Add Driver"
-                  : "Add Vehicle"}
+                : "Add Vehicle"}
           </Button>
         </div>
 
@@ -720,8 +698,7 @@ export function TransportManager() {
                       id: "details",
                       header: "Details",
                       filterValue: (l) =>
-                        `${factoryMap.get(l.graniteFactoryId ?? "")?.name ?? ""} ${
-                          projectMap.get(l.projectId ?? "")?.name ?? ""
+                        `${factoryMap.get(l.graniteFactoryId ?? "")?.name ?? ""} ${projectMap.get(l.projectId ?? "")?.name ?? ""
                         } ${l.brickType ?? ""} ${l.materialName ?? ""}`,
                       className: "text-xs",
                       cell: (l) => (
@@ -759,8 +736,7 @@ export function TransportManager() {
                       sortValue: (l) =>
                         driverMap.get(l.driverId ?? "")?.name ?? "",
                       filterValue: (l) =>
-                        `${driverMap.get(l.driverId ?? "")?.name ?? ""} ${
-                          vehicleMap.get(l.vehicleId ?? "")?.registrationNo ?? ""
+                        `${driverMap.get(l.driverId ?? "")?.name ?? ""} ${vehicleMap.get(l.vehicleId ?? "")?.registrationNo ?? ""
                         }`,
                       className: "text-xs",
                       cell: (l) => (
@@ -834,12 +810,12 @@ export function TransportManager() {
                   extraActions={(l) =>
                     l.settlementStatus === "pending"
                       ? [
-                          {
-                            label: "Mark Settled",
-                            icon: <CheckIcon />,
-                            onClick: () => void handleSettle(l.id),
-                          },
-                        ]
+                        {
+                          label: "Mark Settled",
+                          icon: <CheckIcon />,
+                          onClick: () => void handleSettle(l.id),
+                        },
+                      ]
                       : []
                   }
                   onEdit={(l) => openEditLoad(l)}
@@ -927,81 +903,6 @@ export function TransportManager() {
                   }
                   onBulkDelete={(rows) => handleBulkDelete("factory", rows)}
                   exportFileName="atl-granite-factories"
-                />
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="drivers">
-          <Card>
-            <CardHeader>
-              <CardTitle>Drivers</CardTitle>
-              <CardDescription>
-                Fleet drivers eligible for load-count payouts.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {drivers.length === 0 ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>No drivers added</EmptyTitle>
-                    <EmptyDescription>
-                      Click &ldquo;Add Driver&rdquo; to register a driver.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : (
-                <DataTable
-                  data={drivers}
-                  getRowId={(d) => d.id}
-                  columns={[
-                    {
-                      id: "name",
-                      header: "Name",
-                      sortValue: (d) => d.name,
-                      filterValue: (d) => d.name,
-                      className: "font-medium",
-                      cell: (d) => d.name,
-                    },
-                    {
-                      id: "contact",
-                      header: "Phone / License",
-                      filterValue: (d) => `${d.phone ?? ""} ${d.licenseNo ?? ""}`,
-                      className: "text-xs text-muted-foreground",
-                      cell: (d) =>
-                        `${d.phone ?? "—"}${d.licenseNo ? ` · ${d.licenseNo}` : ""}`,
-                    },
-                    {
-                      id: "status",
-                      header: "Status",
-                      sortValue: (d) => (d.isActive ? "Active" : "Inactive"),
-                      cell: (d) => (
-                        <Badge variant={d.isActive ? "success" : "secondary"}>
-                          {d.isActive ? "Active" : "Inactive"}
-                        </Badge>
-                      ),
-                    },
-                  ]}
-                  getViewDetails={(d) => ({
-                    title: d.name,
-                    fields: [
-                      { label: "Driver", value: d.name },
-                      { label: "Phone", value: d.phone ?? "—" },
-                      { label: "License", value: d.licenseNo ?? "—" },
-                      { label: "Status", value: d.isActive ? "Active" : "Inactive" },
-                    ],
-                  })}
-                  onEdit={(d) => openEditDriver(d)}
-                  onDelete={(d) =>
-                    setDeletingItem({
-                      kind: "driver",
-                      id: d.id,
-                      label: d.name,
-                    })
-                  }
-                  onBulkDelete={(rows) => handleBulkDelete("driver", rows)}
-                  exportFileName="atl-drivers"
                 />
               )}
             </CardContent>
@@ -1100,16 +1001,12 @@ export function TransportManager() {
                   ? "Edit Transport Load"
                   : activeTab === "factories"
                     ? "Edit Granite Factory"
-                    : activeTab === "drivers"
-                      ? "Edit Driver"
-                      : "Edit Vehicle"
+                    : "Edit Vehicle"
                 : activeTab === "loads"
                   ? "Log Transport Load"
                   : activeTab === "factories"
                     ? "Add Granite Factory"
-                    : activeTab === "drivers"
-                      ? "Add Driver"
-                      : "Add Vehicle"}
+                    : "Add Vehicle"}
             </DialogTitle>
             <DialogDescription>
               {activeTab === "loads"
@@ -1149,9 +1046,7 @@ export function TransportManager() {
                   <FieldLabel htmlFor="tr-extra">
                     {activeTab === "factories"
                       ? "Contact Person"
-                      : activeTab === "drivers"
-                        ? "License No"
-                        : "Vehicle Type (e.g. Tractor, Tipper)"}
+                      : "Vehicle Type (e.g. Tractor, Tipper)"}
                   </FieldLabel>
                   <Input
                     id="tr-extra"
