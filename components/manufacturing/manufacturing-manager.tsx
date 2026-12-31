@@ -133,7 +133,11 @@ export function ManufacturingManager() {
     Array<{ value: string; label: string }>
   >([])
   const [projectOptions, setProjectOptions] = React.useState<
-    Array<{ value: string; label: string }>
+    Array<{
+      value: string
+      label: string
+      brickRequirements: Array<{ brickType: string }>
+    }>
   >([])
   const [driverOptions, setDriverOptions] = React.useState<
     Array<{ id: string; value: string; label: string }>
@@ -204,7 +208,11 @@ export function ManufacturingManager() {
           profiles?: Array<{ id: string; name: string }>
         }
         const constructionData = (await constructionRes.json()) as {
-          projects?: Array<{ id: string; name: string }>
+          projects?: Array<{
+            id: string
+            name: string
+            brickRequirements?: Array<{ brickType: string }>
+          }>
         }
         const transportData = (await transportRes.json()) as {
           drivers?: Array<{ id: string; name: string }>
@@ -238,6 +246,7 @@ export function ManufacturingManager() {
           (constructionData.projects ?? []).map((p) => ({
             value: p.name,
             label: p.name,
+            brickRequirements: p.brickRequirements ?? [],
           }))
         )
         setDriverOptions(
@@ -270,14 +279,26 @@ export function ManufacturingManager() {
   }, [])
 
   const activeSelectItems = React.useMemo(() => {
-    if (activeTab === "token" || activeTab === "delivery") {
+    if (activeTab === "token") {
+      return mfgRates.map((r) => ({ value: r.brickType, label: r.brickType }))
+    }
+    if (activeTab === "delivery") {
+      const selectedProj = projectOptions.find(
+        (p) => p.value === destinationInput
+      )
+      if (selectedProj && selectedProj.brickRequirements.length > 0) {
+        return selectedProj.brickRequirements.map((r) => ({
+          value: r.brickType,
+          label: r.brickType,
+        }))
+      }
       return mfgRates.map((r) => ({ value: r.brickType, label: r.brickType }))
     }
     return wageRates.map((r) => ({
       value: r.labourRole,
       label: r.labourRole,
     }))
-  }, [activeTab, mfgRates, wageRates])
+  }, [activeTab, mfgRates, wageRates, projectOptions, destinationInput])
 
   const deliveryWorkOptions = React.useMemo(() => {
     if (activeTab !== "delivery" || !typeInput) return []
@@ -459,9 +480,27 @@ export function ManufacturingManager() {
         return
       }
     }
-    if (activeTab === "delivery" && !destinationInput.trim()) {
-      setFormError("Destination is required.")
-      return
+    if (activeTab === "delivery") {
+      if (!destinationInput.trim()) {
+        setFormError("Destination project is required.")
+        return
+      }
+      if (!vehicleInput.trim()) {
+        setFormError("Vehicle is required.")
+        return
+      }
+      if (!driverInput.trim()) {
+        setFormError("Driver is required.")
+        return
+      }
+      if (!deliveryWorkInput.trim()) {
+        setFormError("Unload / Work Type is required.")
+        return
+      }
+      if (tokenLabours.length === 0) {
+        setFormError("Please select at least one labour.")
+        return
+      }
     }
     if (activeTab === "labour_work" && tokenLabours.length === 0) {
       setFormError("Please select at least one labour.")
@@ -1124,9 +1163,22 @@ export function ManufacturingManager() {
                           ...projectOptions,
                         ]}
                         value={destinationInput || null}
-                        onValueChange={(val) =>
-                          setDestinationInput(val ?? "")
-                        }
+                        onValueChange={(val) => {
+                          const next = val ?? ""
+                          setDestinationInput(next)
+                          const proj = projectOptions.find(
+                            (p) => p.value === next
+                          )
+                          const reqs = proj?.brickRequirements ?? []
+                          if (reqs.length > 0) {
+                            const stillValid = reqs.some(
+                              (r) => r.brickType === typeInput
+                            )
+                            if (!stillValid) {
+                              handleTypeSelect(reqs[0].brickType)
+                            }
+                          }
+                        }}
                       >
                         <SelectTrigger id="mfg-destination" className="w-full">
                           <SelectValue />

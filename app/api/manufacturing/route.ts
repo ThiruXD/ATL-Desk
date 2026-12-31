@@ -173,8 +173,26 @@ export async function POST(request: Request) {
           : null
       const notes = body.notes ? String(body.notes).trim() : null
 
-      if (!deliveryDate || !destination || !brickType || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(ratePerBrick) || ratePerBrick < 0) {
-        return NextResponse.json({ error: "Valid date, destination, brick type, quantity, and rate are required." }, { status: 400 })
+      if (
+        !deliveryDate ||
+        !destination ||
+        !brickType ||
+        !deliveryWork ||
+        !driver ||
+        !vehicle ||
+        !labours ||
+        !Number.isFinite(quantity) ||
+        quantity <= 0 ||
+        !Number.isFinite(ratePerBrick) ||
+        ratePerBrick < 0
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "Date, destination project, vehicle, driver, brick type, unload work, quantity, rate, and labours are required.",
+          },
+          { status: 400 }
+        )
       }
 
       const totalAmount = Math.round(quantity * ratePerBrick * 100) / 100
@@ -338,13 +356,20 @@ export async function PATCH(request: Request) {
         !deliveryDate ||
         !destination ||
         !brickType ||
+        !deliveryWork ||
+        !driver ||
+        !vehicle ||
+        !labours ||
         !Number.isFinite(quantity) ||
         quantity <= 0 ||
         !Number.isFinite(ratePerBrick) ||
         ratePerBrick < 0
       ) {
         return NextResponse.json(
-          { error: "Valid delivery fields are required." },
+          {
+            error:
+              "Date, destination project, vehicle, driver, brick type, unload work, quantity, rate, and labours are required.",
+          },
           { status: 400 }
         )
       }
