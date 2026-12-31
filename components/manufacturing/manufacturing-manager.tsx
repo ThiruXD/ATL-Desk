@@ -1113,27 +1113,51 @@ export function ManufacturingManager() {
               <CardHeader>
                 <CardDescription className="flex items-center justify-between">
                   <span>Total Pay (By Brick Type)</span>
-                  <FactoryIcon className="text-muted-foreground" />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => toggleUnwrap("mfg_pay")}
+                  >
+                    {unwrapBreakdown.mfg_pay ? (
+                      <>
+                        <ChevronUpIcon data-icon="inline-start" />
+                        Wrap
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDownIcon data-icon="inline-start" />
+                        Unwrap
+                      </>
+                    )}
+                  </Button>
                 </CardDescription>
                 <CardTitle>{formatMoney(tokenStats.totalPay)}</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                {tokenStats.byType.length === 0 ? (
-                  <span>No payouts logged yet.</span>
+                {unwrapBreakdown.mfg_pay ? (
+                  tokenStats.byType.length === 0 ? (
+                    <span>No payouts logged yet.</span>
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      {tokenStats.byType.map(([type, stat]) => (
+                        <div
+                          key={type}
+                          className="flex items-center justify-between"
+                        >
+                          <span>{type}</span>
+                          <span className="font-mono font-medium text-foreground">
+                            {formatMoney(stat.pay)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )
                 ) : (
-                  <div className="flex flex-col gap-1">
-                    {tokenStats.byType.map(([type, stat]) => (
-                      <div
-                        key={type}
-                        className="flex items-center justify-between"
-                      >
-                        <span>{type}</span>
-                        <span className="font-mono font-medium text-foreground">
-                          {formatMoney(stat.pay)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                  <span>
+                    Across {tokenStats.byType.length} brick type(s) · Click
+                    Unwrap for breakdown
+                  </span>
                 )}
               </CardContent>
             </Card>
@@ -1199,27 +1223,51 @@ export function ManufacturingManager() {
               <CardHeader>
                 <CardDescription className="flex items-center justify-between">
                   <span>Total Pay (By Brick Type)</span>
-                  <TruckIcon className="text-muted-foreground" />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => toggleUnwrap("del_pay")}
+                  >
+                    {unwrapBreakdown.del_pay ? (
+                      <>
+                        <ChevronUpIcon data-icon="inline-start" />
+                        Wrap
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDownIcon data-icon="inline-start" />
+                        Unwrap
+                      </>
+                    )}
+                  </Button>
                 </CardDescription>
                 <CardTitle>{formatMoney(deliveryStats.totalPay)}</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                {deliveryStats.byType.length === 0 ? (
-                  <span>No delivery payouts logged yet.</span>
+                {unwrapBreakdown.del_pay ? (
+                  deliveryStats.byType.length === 0 ? (
+                    <span>No delivery payouts logged yet.</span>
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      {deliveryStats.byType.map(([type, stat]) => (
+                        <div
+                          key={type}
+                          className="flex items-center justify-between"
+                        >
+                          <span>{type}</span>
+                          <span className="font-mono font-medium text-foreground">
+                            {formatMoney(stat.pay)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )
                 ) : (
-                  <div className="flex flex-col gap-1">
-                    {deliveryStats.byType.map(([type, stat]) => (
-                      <div
-                        key={type}
-                        className="flex items-center justify-between"
-                      >
-                        <span>{type}</span>
-                        <span className="font-mono font-medium text-foreground">
-                          {formatMoney(stat.pay)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                  <span>
+                    Across {deliveryStats.byType.length} brick type(s) · Click
+                    Unwrap for breakdown
+                  </span>
                 )}
               </CardContent>
             </Card>
@@ -1228,29 +1276,53 @@ export function ManufacturingManager() {
               <CardHeader>
                 <CardDescription className="flex items-center justify-between">
                   <span>Total Loads (Driver Wise)</span>
-                  <TruckIcon className="text-muted-foreground" />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => toggleUnwrap("del_loads")}
+                  >
+                    {unwrapBreakdown.del_loads ? (
+                      <>
+                        <ChevronUpIcon data-icon="inline-start" />
+                        Wrap
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDownIcon data-icon="inline-start" />
+                        Unwrap
+                      </>
+                    )}
+                  </Button>
                 </CardDescription>
                 <CardTitle>
                   {deliveryStats.totalLoads.toLocaleString()} loads
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                {deliveryStats.byDriver.length === 0 ? (
-                  <span>No driver loads logged yet.</span>
+                {unwrapBreakdown.del_loads ? (
+                  deliveryStats.byDriver.length === 0 ? (
+                    <span>No driver loads logged yet.</span>
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      {deliveryStats.byDriver.map(([driver, count]) => (
+                        <div
+                          key={driver}
+                          className="flex items-center justify-between"
+                        >
+                          <span>{driver}</span>
+                          <span className="font-mono font-medium text-foreground">
+                            {count} load(s)
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )
                 ) : (
-                  <div className="flex flex-col gap-1">
-                    {deliveryStats.byDriver.map(([driver, count]) => (
-                      <div
-                        key={driver}
-                        className="flex items-center justify-between"
-                      >
-                        <span>{driver}</span>
-                        <span className="font-mono font-medium text-foreground">
-                          {count} load(s)
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                  <span>
+                    Across {deliveryStats.byDriver.length} driver(s) · Click
+                    Unwrap for breakdown
+                  </span>
                 )}
               </CardContent>
             </Card>
@@ -1261,29 +1333,53 @@ export function ManufacturingManager() {
               <CardHeader>
                 <CardDescription className="flex items-center justify-between">
                   <span>Total Shifts (By Role)</span>
-                  <CalendarClockIcon className="text-muted-foreground" />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => toggleUnwrap("lw_shifts")}
+                  >
+                    {unwrapBreakdown.lw_shifts ? (
+                      <>
+                        <ChevronUpIcon data-icon="inline-start" />
+                        Wrap
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDownIcon data-icon="inline-start" />
+                        Unwrap
+                      </>
+                    )}
+                  </Button>
                 </CardDescription>
                 <CardTitle>
                   {labourWorkStats.totalShifts.toLocaleString()} shifts
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                {labourWorkStats.byRole.length === 0 ? (
-                  <span>No shifts logged yet.</span>
+                {unwrapBreakdown.lw_shifts ? (
+                  labourWorkStats.byRole.length === 0 ? (
+                    <span>No shifts logged yet.</span>
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      {labourWorkStats.byRole.map(([role, stat]) => (
+                        <div
+                          key={role}
+                          className="flex items-center justify-between"
+                        >
+                          <span>{role}</span>
+                          <span className="font-mono font-medium text-foreground">
+                            {stat.shifts} shift(s)
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )
                 ) : (
-                  <div className="flex flex-col gap-1">
-                    {labourWorkStats.byRole.map(([role, stat]) => (
-                      <div
-                        key={role}
-                        className="flex items-center justify-between"
-                      >
-                        <span>{role}</span>
-                        <span className="font-mono font-medium text-foreground">
-                          {stat.shifts} shift(s)
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                  <span>
+                    Across {labourWorkStats.byRole.length} role(s) · Click
+                    Unwrap for breakdown
+                  </span>
                 )}
               </CardContent>
             </Card>
@@ -1292,27 +1388,51 @@ export function ManufacturingManager() {
               <CardHeader>
                 <CardDescription className="flex items-center justify-between">
                   <span>Total Pay (By Role)</span>
-                  <CalendarClockIcon className="text-muted-foreground" />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => toggleUnwrap("lw_pay")}
+                  >
+                    {unwrapBreakdown.lw_pay ? (
+                      <>
+                        <ChevronUpIcon data-icon="inline-start" />
+                        Wrap
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDownIcon data-icon="inline-start" />
+                        Unwrap
+                      </>
+                    )}
+                  </Button>
                 </CardDescription>
                 <CardTitle>{formatMoney(labourWorkStats.totalPay)}</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                {labourWorkStats.byRole.length === 0 ? (
-                  <span>No day-wage payouts logged yet.</span>
+                {unwrapBreakdown.lw_pay ? (
+                  labourWorkStats.byRole.length === 0 ? (
+                    <span>No day-wage payouts logged yet.</span>
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      {labourWorkStats.byRole.map(([role, stat]) => (
+                        <div
+                          key={role}
+                          className="flex items-center justify-between"
+                        >
+                          <span>{role}</span>
+                          <span className="font-mono font-medium text-foreground">
+                            {formatMoney(stat.pay)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )
                 ) : (
-                  <div className="flex flex-col gap-1">
-                    {labourWorkStats.byRole.map(([role, stat]) => (
-                      <div
-                        key={role}
-                        className="flex items-center justify-between"
-                      >
-                        <span>{role}</span>
-                        <span className="font-mono font-medium text-foreground">
-                          {formatMoney(stat.pay)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                  <span>
+                    Across {labourWorkStats.byRole.length} role(s) · Click
+                    Unwrap for breakdown
+                  </span>
                 )}
               </CardContent>
             </Card>

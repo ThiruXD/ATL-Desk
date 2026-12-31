@@ -132,14 +132,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsed.error }, { status: 400 })
     }
 
-    if (parsed.data.image) {
+    if (
+      parsed.data.image &&
+      !parsed.data.image.startsWith("https://api.dicebear.com/")
+    ) {
       const session = await getAuth().api.getSession({
         headers: request.headers,
       })
       const sessionRole = (session?.user as { role?: string } | undefined)?.role
       if (sessionRole !== "admin") {
         return NextResponse.json(
-          { error: "Only Super Admin can upload or set profile avatars." },
+          { error: "Only Super Admin can upload real profile photos." },
           { status: 403 }
         )
       }
@@ -239,14 +242,18 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Profile not found." }, { status: 404 })
     }
 
-    if (parsed.data.image !== existing.image) {
+    if (
+      parsed.data.image !== existing.image &&
+      parsed.data.image &&
+      !parsed.data.image.startsWith("https://api.dicebear.com/")
+    ) {
       const session = await getAuth().api.getSession({
         headers: request.headers,
       })
       const sessionRole = (session?.user as { role?: string } | undefined)?.role
       if (sessionRole !== "admin") {
         return NextResponse.json(
-          { error: "Only Super Admin can upload or edit profile avatars." },
+          { error: "Only Super Admin can upload or edit real profile photos." },
           { status: 403 }
         )
       }

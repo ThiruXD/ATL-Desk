@@ -292,7 +292,7 @@ export function ProfilesManager() {
           id: editingProfile.id,
           name: editName.trim(),
           email: editEmail.trim(),
-          image: isAdmin ? editImage.trim() || null : editingProfile.image,
+          image: editImage.trim() || null,
           phone: editPhone.trim() || null,
           role: editRole,
           linkedEntityId: editLinkedEntityId.trim() || null,
@@ -770,14 +770,12 @@ export function ProfilesManager() {
                           if (!v) return
                           const style = v as DiceBearStyle
                           setDiceBearStyle(style)
-                          if (isAdmin) {
-                            setImage(
-                              getDiceBearAvatarUrl(
-                                email || name || "ATL",
-                                style
-                              )
+                          setImage(
+                            getDiceBearAvatarUrl(
+                              email || name || "ATL",
+                              style
                             )
-                          }
+                          )
                         }}
                       >
                         <SelectTrigger size="sm" className="w-full">
@@ -794,6 +792,22 @@ export function ProfilesManager() {
                         </SelectContent>
                       </Select>
                     </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        setImage(
+                          getDiceBearAvatarUrl(
+                            `${email || name || "ATL"}-${Date.now()}`,
+                            diceBearStyle
+                          )
+                        )
+                      }
+                    >
+                      <RefreshCwIcon data-icon="inline-start" />
+                      DiceBear
+                    </Button>
                     {isAdmin ? (
                       <>
                         <input
@@ -819,26 +833,10 @@ export function ProfilesManager() {
                           <UploadIcon data-icon="inline-start" />
                           {isUploadingAvatar ? "Uploading..." : "Upload"}
                         </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() =>
-                            setImage(
-                              getDiceBearAvatarUrl(
-                                `${email || name || "ATL"}-${Date.now()}`,
-                                diceBearStyle
-                              )
-                            )
-                          }
-                        >
-                          <RefreshCwIcon data-icon="inline-start" />
-                          DiceBear
-                        </Button>
                       </>
                     ) : (
                       <span className="text-xs text-muted-foreground">
-                        Only Super Admin can upload or edit avatars.
+                        Real photo upload: Super Admin only.
                       </span>
                     )}
                   </div>
@@ -958,9 +956,8 @@ export function ProfilesManager() {
                       <Select
                         items={[...DICEBEAR_STYLES]}
                         value={editDiceBearStyle}
-                        disabled={!isAdmin}
                         onValueChange={(v) => {
-                          if (!v || !isAdmin) return
+                          if (!v) return
                           const style = v as DiceBearStyle
                           setEditDiceBearStyle(style)
                           setEditImage(
@@ -985,6 +982,22 @@ export function ProfilesManager() {
                         </SelectContent>
                       </Select>
                     </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        setEditImage(
+                          getDiceBearAvatarUrl(
+                            `${editEmail || editName || "ATL"}-${Date.now()}`,
+                            editDiceBearStyle
+                          )
+                        )
+                      }
+                    >
+                      <RefreshCwIcon data-icon="inline-start" />
+                      DiceBear
+                    </Button>
                     {isAdmin ? (
                       <>
                         <input
@@ -1010,26 +1023,10 @@ export function ProfilesManager() {
                           <UploadIcon data-icon="inline-start" />
                           {isUploadingAvatar ? "Uploading..." : "Upload"}
                         </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() =>
-                            setEditImage(
-                              getDiceBearAvatarUrl(
-                                `${editEmail || editName || "ATL"}-${Date.now()}`,
-                                editDiceBearStyle
-                              )
-                            )
-                          }
-                        >
-                          <RefreshCwIcon data-icon="inline-start" />
-                          DiceBear
-                        </Button>
                       </>
                     ) : (
                       <span className="text-xs text-muted-foreground">
-                        Only Super Admin can upload or edit avatars.
+                        Real photo upload: Super Admin only.
                       </span>
                     )}
                   </div>
