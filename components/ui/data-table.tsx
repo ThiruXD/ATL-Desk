@@ -6,9 +6,11 @@ import {
   ArrowUpDownIcon,
   ArrowUpIcon,
   CalendarIcon,
+  CheckIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  CopyIcon,
   DownloadIcon,
   EyeIcon,
   FileSpreadsheetIcon,
@@ -16,6 +18,7 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   PrinterIcon,
+  Share2Icon,
   Trash2Icon,
   XIcon,
 } from "lucide-react"
@@ -71,6 +74,11 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { generateCsv } from "@/lib/exports/csv"
+import {
+  buildBluetoothThermalString,
+  printRecordsSlip,
+  type ThermalRecord,
+} from "@/lib/exports/thermal-print"
 import { cn } from "@/lib/utils"
 
 export interface DataTableColumn<T> {
@@ -121,37 +129,6 @@ interface DataTableProps<T> {
 
 const DEFAULT_PAGE_SIZES = [10, 25, 50, 100] as const
 
-function printRecordDetails(title: string, fields: DataTableDetailField[]) {
-  const win = window.open("", "_blank", "width=640,height=720")
-  if (!win) return
-
-  const rowsHtml = fields
-    .map(
-      (f) =>
-        `<tr><td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;color:#52525b;font-weight:500;">${f.label}</td><td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;">${f.value}</td></tr>`
-    )
-    .join("")
-
-  win.document.write(`<!doctype html>
-<html>
-  <head>
-    <title>${title}</title>
-    <style>
-      body { font-family: system-ui, -apple-system, sans-serif; padding: 24px; color: #09090b; }
-      h1 { font-size: 18px; margin: 0 0 16px; }
-      table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    </style>
-  </head>
-  <body>
-    <h1>ATL Desk — ${title}</h1>
-    <table><tbody>${rowsHtml}</tbody></table>
-  </body>
-</html>`)
-  win.document.close()
-  win.focus()
-  win.print()
-}
-
 export function DataTable<T>({
   data,
   columns,
@@ -182,6 +159,10 @@ export function DataTable<T>({
   )
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = React.useState(false)
   const [isBulkDeleting, setIsBulkDeleting] = React.useState(false)
+  const [thermalPayload, setThermalPayload] = React.useState<string | null>(
+    null
+  )
+  const [thermalCopied, setThermalCopied] = React.useState(false)
   const [viewingRow, setViewingRow] = React.useState<T | null>(null)
 
   const filteredData = React.useMemo(() => {
@@ -349,6 +330,68 @@ export function DataTable<T>({
     URL.revokeObjectURL(url)
   }
 
+  function buildThermalRecords(rowsToPrint: readonly T[]): ThermalRecord[] {
+    return rowsToPrint.map((row) => {
+      if (getViewDetails) {
+        const d = getViewDetails(row)
+        return {
+          title: d.title,
+          fields: d.fields,
+          qrValue: getRowId(row),
+        }
+      }
+      return {
+        title: `Record ${getRowId(row).slice(0, 8)}`,
+        fields: columns.map((c) => ({
+          label: c.header,
+          value: c.filterValue
+            ? c.filterValue(row)
+            : c.sortValue
+              ? String(c.sortValue(row))
+              : "",
+        })),
+        qrValue: getRowId(row),
+      }
+    })
+  }
+
+  function handlePrintSelected() {
+    if (selectedRows.length === 0) return
+    const records = buildThermalRecords(selectedRows)
+    printRecordsSlip(`${selectedRows.length} Selected Record(s)`, records)
+  }
+
+  function handleThermalBluetooth(rowsToPrint: readonly T[]) {
+    if (rowsToPrint.length === 0) return
+    const records = buildThermalRecords(rowsToPrint)
+    const payload = buildBluetoothThermalString(records)
+    setThermalCopied(false)
+    setThermalPayload(payload)
+  }
+
+  async function shareToBluetoothPrint() {
+    if (!thermalPayload) return
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: "ATL Desk Thermal Slip",
+          text: thermalPayload,
+        })
+        return
+      } catch {
+        // User cancelled or share unsupported; fallback to copy
+      }
+    }
+    await copyThermalPayload()
+  }
+
+  async function copyThermalPayload() {
+    if (!thermalPayload || typeof navigator === "undefined") return
+    await navigator.clipboard.writeText(thermalPayload)
+    setThermalCopied(true)
+    setTimeout(() => setThermalCopied(false), 2000)
+  }
+
   async function handleConfirmBulkDelete() {
     if (!onBulkDelete || selectedRows.length === 0) return
     setIsBulkDeleting(true)
@@ -500,6 +543,16 @@ export function DataTable<T>({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuGroup>
+                  <DropdownMenuItem onClick={handlePrintSelected}>
+                    <PrinterIcon />
+                    <span>Print Selected</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => handleThermalBluetooth(selectedRows)}
+                  >
+                    <Share2Icon />
+                    <span>Thermal Print (BT)</span>
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => handleBulkExport("csv")}>
                     <DownloadIcon />
                     <span>Export CSV</span>
@@ -639,21 +692,32 @@ export function DataTable<T>({
                               </DropdownMenuItem>
                             )}
                             {(onPrint || details) && (
-                              <DropdownMenuItem
-                                onClick={() => {
-                                  if (onPrint) {
-                                    onPrint(row)
-                                  } else if (details) {
-                                    printRecordDetails(
-                                      details.title,
-                                      details.fields
-                                    )
-                                  }
-                                }}
-                              >
-                                <PrinterIcon />
-                                <span>Print</span>
-                              </DropdownMenuItem>
+                              <>
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    if (onPrint) {
+                                      onPrint(row)
+                                    } else if (details) {
+                                      printRecordsSlip(details.title, [
+                                        {
+                                          title: details.title,
+                                          fields: details.fields,
+                                          qrValue: rowId,
+                                        },
+                                      ])
+                                    }
+                                  }}
+                                >
+                                  <PrinterIcon />
+                                  <span>Print</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() => handleThermalBluetooth([row])}
+                                >
+                                  <Share2Icon />
+                                  <span>Thermal Print (BT)</span>
+                                </DropdownMenuItem>
+                              </>
                             )}
                             {onEdit && (
                               <DropdownMenuItem onClick={() => onEdit(row)}>
@@ -797,10 +861,12 @@ export function DataTable<T>({
                 type="button"
                 variant="outline"
                 onClick={() =>
-                  printRecordDetails(
-                    viewingDetails.title,
-                    viewingDetails.fields
-                  )
+                  printRecordsSlip(viewingDetails.title, [
+                    {
+                      title: viewingDetails.title,
+                      fields: viewingDetails.fields,
+                    },
+                  ])
                 }
               >
                 <PrinterIcon data-icon="inline-start" />
@@ -809,6 +875,51 @@ export function DataTable<T>({
             )}
             <Button type="button" onClick={() => setViewingRow(null)}>
               Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Thermal Bluetooth Print Dialog */}
+      <Dialog
+        open={Boolean(thermalPayload)}
+        onOpenChange={(open) => {
+          if (!open) setThermalPayload(null)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Thermal Printer (Bluetooth Print)</DialogTitle>
+            <DialogDescription>
+              Formatted for Mate Technologies Bluetooth Print (`&lt;BAF&gt;` &amp;
+              `&lt;QR&gt;`). Share directly to `mate.bluetoothprint` on Android
+              or copy the payload.
+            </DialogDescription>
+          </DialogHeader>
+          {thermalPayload && (
+            <pre className="max-h-64 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-[11px] whitespace-pre-wrap">
+              {thermalPayload}
+            </pre>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void copyThermalPayload()}
+            >
+              {thermalCopied ? (
+                <CheckIcon data-icon="inline-start" />
+              ) : (
+                <CopyIcon data-icon="inline-start" />
+              )}
+              {thermalCopied ? "Copied" : "Copy"}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void shareToBluetoothPrint()}
+            >
+              <Share2Icon data-icon="inline-start" />
+              Send to Bluetooth Print
             </Button>
           </DialogFooter>
         </DialogContent>
