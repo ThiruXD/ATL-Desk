@@ -38,6 +38,46 @@ function createDottedDivider(): string {
   return formatText("- - - - - - - - - - - - - - - -", 0, 1, 0)
 }
 
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const
+
+function formatTokenDate(dateStr: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim())
+  if (match) {
+    const year = match[1]
+    const monthIdx = Number(match[2]) - 1
+    const day = match[3]
+    const month = SHORT_MONTHS[monthIdx]
+    if (month) return `${day} ${month} ${year}`
+  }
+  const parsed = new Date(dateStr)
+  if (!Number.isNaN(parsed.getTime())) {
+    const day = String(parsed.getDate()).padStart(2, "0")
+    const month = SHORT_MONTHS[parsed.getMonth()]
+    return `${day} ${month} ${parsed.getFullYear()}`
+  }
+  return dateStr
+}
+
+function formatPrintedDate(date: Date = new Date()): string {
+  const day = String(date.getDate()).padStart(2, "0")
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const year = date.getFullYear()
+  return `${day}/${month}/${year}`
+}
+
 export function generateThermalPrintString(data: ThermalPrintData): string {
   const companyName = data.companyName || "ATL ENTERPRISES"
   let printStr = ""
@@ -48,7 +88,7 @@ export function generateThermalPrintString(data: ThermalPrintData): string {
 
   printStr += formatText(data.tokenId, 1, 1, 1)
   printStr += formatText(`[ ${data.tokenType.toUpperCase()} ]`, 1, 1, 0)
-  printStr += formatText(`Date: ${data.date}`, 0, 1, 0)
+  printStr += formatText(`Date: ${formatTokenDate(data.date)}`, 0, 1, 0)
   printStr += createDottedDivider()
 
   Object.entries(data.details).forEach(([key, value]) => {
@@ -65,7 +105,7 @@ export function generateThermalPrintString(data: ThermalPrintData): string {
   printStr += createDottedDivider()
 
   printStr += formatText("Thank you for your work!", 0, 1, 0)
-  printStr += formatText(`Printed: ${new Date().toLocaleString("en-IN")}`, 0, 1, 0)
+  printStr += formatText(`Printed: ${formatPrintedDate()}`, 0, 1, 0)
 
   return printStr
 }
