@@ -1453,44 +1453,6 @@ export function ManufacturingManager() {
                 )}
               </Field>
 
-              {activeTab === "labour_work" && (
-                <Field>
-                  <FieldLabel htmlFor="mfg-lw-project">Project</FieldLabel>
-                  {projectOptions.length > 0 ? (
-                    <Button
-                      id="mfg-lw-project"
-                      type="button"
-                      variant="outline"
-                      className="w-full justify-between font-normal"
-                      onClick={() => {
-                        setProjectSearch("")
-                        setProjectPage(1)
-                        setIsProjectPickerOpen(true)
-                      }}
-                    >
-                      <span
-                        className={
-                          destinationInput
-                            ? "truncate"
-                            : "truncate text-muted-foreground"
-                        }
-                      >
-                        {destinationInput || "Select active project"}
-                      </span>
-                      <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                    </Button>
-                  ) : (
-                    <Input
-                      id="mfg-lw-project"
-                      value={destinationInput}
-                      onChange={(e) => setDestinationInput(e.target.value)}
-                      placeholder="Project name"
-                      required
-                    />
-                  )}
-                </Field>
-              )}
-
               {activeTab === "delivery" && (
                 <Field>
                   <FieldLabel htmlFor="mfg-delivery-work">
