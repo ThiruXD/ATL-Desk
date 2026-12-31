@@ -130,6 +130,9 @@ export function ConstructionManager() {
   const [brickTypes, setBrickTypes] = React.useState<
     Array<{ value: string; label: string }>
   >([])
+  const [dayWageRoles, setDayWageRoles] = React.useState<
+    Array<{ value: string; label: string; costPerDay: number }>
+  >([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -142,7 +145,9 @@ export function ConstructionManager() {
   const [pAddress, setPAddress] = React.useState("")
   const [pGmap, setPGmap] = React.useState("")
   const [pStatus, setPStatus] = React.useState<ProjectRow["status"]>("active")
-  const [pWagePerDay, setPWagePerDay] = React.useState("600")
+  const [pBaseWageRole, setPBaseWageRole] = React.useState("")
+  const [pBaseWage, setPBaseWage] = React.useState("0")
+  const [pSiteCommission, setPSiteCommission] = React.useState("0")
   const [pBrickReqs, setPBrickReqs] = React.useState<
     Array<{ brickType: string; totalRequiredBricks: string; brickCost: string }>
   >([{ brickType: "", totalRequiredBricks: "", brickCost: "" }])
@@ -183,7 +188,7 @@ export function ConstructionManager() {
         }
         const settingsData = (await settingsRes.json()) as {
           manufacturing?: Array<{ brickType: string }>
-          delivery?: Array<{ brickType: string }>
+          dayWages?: Array<{ labourRole: string; costPerDay: number }>
         }
         if (cancelled) return
         if (!res.ok) {
@@ -194,12 +199,20 @@ export function ConstructionManager() {
         setTokens(data.tokens ?? [])
 
         const uniqueTypes = Array.from(
-          new Set([
-            ...(settingsData.manufacturing ?? []).map((b) => b.brickType),
-            ...(settingsData.delivery ?? []).map((b) => b.brickType),
-          ])
+          new Set((settingsData.manufacturing ?? []).map((b) => b.brickType))
         ).sort((a, b) => a.localeCompare(b))
         setBrickTypes(uniqueTypes.map((t) => ({ value: t, label: t })))
+
+        const wages = (settingsData.dayWages ?? []).map((w) => ({
+          value: w.labourRole,
+          label: `${w.labourRole} (${w.costPerDay}/day)`,
+          costPerDay: w.costPerDay,
+        }))
+        setDayWageRoles(wages)
+        if (wages.length > 0) {
+          setPBaseWageRole(wages[0].value)
+          setPBaseWage(String(wages[0].costPerDay))
+        }
       } catch {
         if (!cancelled) setError("Network error while loading construction data.")
       } finally {
@@ -231,6 +244,17 @@ export function ConstructionManager() {
       return
     }
 
+    const chosenTypes = pBrickReqs
+      .map((r) => r.brickType.trim().toLowerCase())
+      .filter(Boolean)
+    if (new Set(chosenTypes).size !== chosenTypes.length) {
+      setFormError("Duplicate brick types are not allowed in Brick Requirements.")
+      return
+    }
+
+    const totalWagePerDay =
+      Number(pBaseWage || 0) + Number(pSiteCommission || 0)
+
     setIsSubmitting(true)
     try {
       const res = await fetch("/api/construction", {
@@ -244,7 +268,7 @@ export function ConstructionManager() {
           address: pAddress.trim(),
           gmapLocation: pGmap.trim() || null,
           status: pStatus,
-          labourWagePerDay: Number(pWagePerDay || 0),
+          labourWagePerDay: totalWagePerDay,
           brickRequirements: pBrickReqs.map((r) => ({
             brickType: r.brickType.trim(),
             totalRequiredBricks: Number(r.totalRequiredBricks || 0),
@@ -841,19 +865,68 @@ export function ConstructionManager() {
                   </Select>
                 </Field>
               </div>
-              <Field>
-                <FieldLabel htmlFor="cp-wage">
-                  Labour Wage / Day (Site Commission)
-                </FieldLabel>
-                <Input
-                  id="cp-wage"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={pWagePerDay}
-                  onChange={(e) => setPWagePerDay(e.target.value)}
-                />
-              </Field>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="cp-wage-role">
+                    Regular Labour Day-Wage
+                  </FieldLabel>
+                  {dayWageRoles.length > 0 ? (
+                    <Select
+                      items={dayWageRoles}
+                      value={pBaseWageRole || null}
+                      onValueChange={(val) => {
+                        if (!val) return
+                        setPBaseWageRole(val)
+                        const found = dayWageRoles.find((w) => w.value === val)
+                        if (found) setPBaseWage(String(found.costPerDay))
+                      }}
+                    >
+                      <SelectTrigger id="cp-wage-role" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {dayWageRoles.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input
+                      id="cp-wage-role"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={pBaseWage}
+                      onChange={(e) => setPBaseWage(e.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="cp-commission">
+                    Site Commission / Day
+                  </FieldLabel>
+                  <Input
+                    id="cp-commission"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={pSiteCommission}
+                    onChange={(e) => setPSiteCommission(e.target.value)}
+                  />
+                </Field>
+              </div>
+              <FieldDescription>
+                Total Project Labour Wage:{" "}
+                <strong className="font-mono text-foreground">
+                  {formatMoney(Number(pBaseWage || 0) + Number(pSiteCommission || 0))} / day
+                </strong>{" "}
+                (Regular {formatMoney(Number(pBaseWage || 0))} + Commission{" "}
+                {formatMoney(Number(pSiteCommission || 0))})
+              </FieldDescription>
 
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
@@ -862,6 +935,10 @@ export function ConstructionManager() {
                     type="button"
                     variant="outline"
                     size="xs"
+                    disabled={
+                      brickTypes.length > 0 &&
+                      pBrickReqs.length >= brickTypes.length
+                    }
                     onClick={() =>
                       setPBrickReqs((prev) => [
                         ...prev,
@@ -873,7 +950,20 @@ export function ConstructionManager() {
                     Add Brick Row
                   </Button>
                 </div>
-                {pBrickReqs.map((row, idx) => (
+                {pBrickReqs.map((row, idx) => {
+                  const selectedElsewhere = new Set(
+                    pBrickReqs
+                      .filter((_, i) => i !== idx)
+                      .map((r) => r.brickType)
+                      .filter(Boolean)
+                  )
+                  const availableBrickTypes = brickTypes.filter(
+                    (item) =>
+                      item.value === row.brickType ||
+                      !selectedElsewhere.has(item.value)
+                  )
+
+                  return (
                   <div
                     key={idx}
                     className="grid grid-cols-[1fr_1fr_auto] gap-2 rounded-md border p-2 sm:grid-cols-[1fr_90px_90px_auto] sm:border-0 sm:p-0"
@@ -882,7 +972,7 @@ export function ConstructionManager() {
                       <Select
                         items={[
                           { value: null, label: "Brick type" },
-                          ...brickTypes,
+                          ...availableBrickTypes,
                         ]}
                         value={row.brickType || null}
                         onValueChange={(val) =>
@@ -898,7 +988,7 @@ export function ConstructionManager() {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectGroup>
-                            {brickTypes.map((item) => (
+                            {availableBrickTypes.map((item) => (
                               <SelectItem key={item.value} value={item.value}>
                                 {item.label}
                               </SelectItem>
@@ -963,7 +1053,8 @@ export function ConstructionManager() {
                       <Trash2Icon />
                     </Button>
                   </div>
-                ))}
+                  )
+                })}
               </div>
             </FieldGroup>
 
