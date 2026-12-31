@@ -60,6 +60,9 @@ export async function GET(request: Request) {
           .select({
             id: user.id,
             name: user.name,
+            email: user.email,
+            image: user.image,
+            dicebearUrl: user.dicebearUrl,
             role: user.role,
           })
           .from(user)

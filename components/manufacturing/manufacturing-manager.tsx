@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
+import { FlippableAvatar } from "@/components/ui/flippable-avatar"
 import { formatDisplayDate } from "@/lib/utils"
 import { DataTable } from "@/components/ui/data-table"
 import {
@@ -133,6 +134,17 @@ const ROLE_BADGE_VARIANTS = [
   "secondary",
 ] as const
 
+function getInitials(name: string) {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "LB"
+  )
+}
+
 function getRoleBadgeVariant(role: string) {
   let hash = 0
   for (let i = 0; i < role.length; i += 1) {
@@ -170,7 +182,13 @@ export function ManufacturingManager() {
   )
   const [wageRates, setWageRates] = React.useState<LabourDayWageRecord[]>([])
   const [labourProfiles, setLabourProfiles] = React.useState<
-    Array<{ value: string; label: string }>
+    Array<{
+      value: string
+      label: string
+      email?: string
+      image?: string | null
+      dicebearUrl?: string | null
+    }>
   >([])
   const [projectOptions, setProjectOptions] = React.useState<
     Array<{
@@ -254,7 +272,13 @@ export function ManufacturingManager() {
           dayWages?: LabourDayWageRecord[]
         }
         const profilesData = (await profilesRes.json()) as {
-          profiles?: Array<{ id: string; name: string }>
+          profiles?: Array<{
+            id: string
+            name: string
+            email?: string
+            image?: string | null
+            dicebearUrl?: string | null
+          }>
         }
         const constructionData = (await constructionRes.json()) as {
           projects?: Array<{
@@ -290,6 +314,9 @@ export function ManufacturingManager() {
           (profilesData.profiles ?? []).map((p) => ({
             value: p.name,
             label: p.name,
+            email: p.email,
+            image: p.image,
+            dicebearUrl: p.dicebearUrl,
           }))
         )
         setProjectOptions(
@@ -2380,6 +2407,14 @@ export function ManufacturingManager() {
                         onCheckedChange={(next) =>
                           toggleTokenLabour(item.value, Boolean(next))
                         }
+                      />
+                      <FlippableAvatar
+                        size="sm"
+                        image={item.image}
+                        dicebearUrl={item.dicebearUrl}
+                        seed={item.email || item.label}
+                        name={item.label}
+                        initials={getInitials(item.label)}
                       />
                       <span className="truncate">{item.label}</span>
                     </Label>
