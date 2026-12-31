@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
+import { formatDisplayDate } from "@/lib/utils"
 import { DataTable } from "@/components/ui/data-table"
 import {
   Dialog,
@@ -123,6 +124,21 @@ function formatMoney(value: number) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })
+}
+
+const ROLE_BADGE_VARIANTS = [
+  "info",
+  "success",
+  "warning",
+  "secondary",
+] as const
+
+function getRoleBadgeVariant(role: string) {
+  let hash = 0
+  for (let i = 0; i < role.length; i += 1) {
+    hash = (hash * 31 + role.charCodeAt(i)) >>> 0
+  }
+  return ROLE_BADGE_VARIANTS[hash % ROLE_BADGE_VARIANTS.length]
 }
 
 export function ManufacturingManager() {
@@ -1376,8 +1392,15 @@ export function ManufacturingManager() {
                       className: "whitespace-nowrap",
                       cell: (row) => (
                         <div>
-                          <div>{row.workDate}</div>
-                          <Badge variant="outline" className="mt-1">
+                          <div>{formatDisplayDate(row.workDate)}</div>
+                          <Badge
+                            variant={
+                              (row.shift ?? "Day").toLowerCase() === "night"
+                                ? "info"
+                                : "warning"
+                            }
+                            className="mt-1"
+                          >
                             {row.shift}
                           </Badge>
                         </div>
@@ -1421,9 +1444,9 @@ export function ManufacturingManager() {
                     },
                   ]}
                   getViewDetails={(row) => ({
-                    title: `Token — ${row.brickType} (${row.workDate})`,
+                    title: `Token — ${row.brickType} (${formatDisplayDate(row.workDate)})`,
                     fields: [
-                      { label: "Date", value: row.workDate },
+                      { label: "Date", value: formatDisplayDate(row.workDate) },
                       { label: "Shift", value: row.shift },
                       { label: "Brick Type", value: row.brickType },
                       { label: "Quantity", value: `${row.quantity.toLocaleString()} pcs` },
@@ -1452,7 +1475,7 @@ export function ManufacturingManager() {
                     setDeletingItem({
                       kind: "token",
                       id: row.id,
-                      label: `${row.brickType} (${row.workDate})`,
+                      label: `${row.brickType} (${formatDisplayDate(row.workDate)})`,
                     })
                   }
                   onBulkDelete={(rows) => handleBulkDelete("token", rows)}
@@ -1506,7 +1529,7 @@ export function ManufacturingManager() {
                       sortValue: (r) => r.deliveryDate,
                       filterValue: (r) => r.deliveryDate,
                       className: "whitespace-nowrap",
-                      cell: (row) => row.deliveryDate,
+                      cell: (row) => formatDisplayDate(row.deliveryDate),
                     },
                     {
                       id: "destination",
@@ -1559,9 +1582,12 @@ export function ManufacturingManager() {
                     },
                   ]}
                   getViewDetails={(row) => ({
-                    title: `Delivery — ${row.destination} (${row.deliveryDate})`,
+                    title: `Delivery — ${row.destination} (${formatDisplayDate(row.deliveryDate)})`,
                     fields: [
-                      { label: "Date", value: row.deliveryDate },
+                      {
+                        label: "Date",
+                        value: formatDisplayDate(row.deliveryDate),
+                      },
                       { label: "Destination", value: row.destination },
                       { label: "Driver", value: row.driver || "—" },
                       { label: "Vehicle", value: row.vehicle || "—" },
@@ -1601,7 +1627,7 @@ export function ManufacturingManager() {
                     setDeletingItem({
                       kind: "delivery",
                       id: row.id,
-                      label: `${row.destination} (${row.deliveryDate})`,
+                      label: `${row.destination} (${formatDisplayDate(row.deliveryDate)})`,
                     })
                   }
                   onBulkDelete={(rows) => handleBulkDelete("delivery", rows)}
@@ -1655,7 +1681,7 @@ export function ManufacturingManager() {
                       sortValue: (r) => r.workDate,
                       filterValue: (r) => r.workDate,
                       className: "whitespace-nowrap",
-                      cell: (row) => row.workDate,
+                      cell: (row) => formatDisplayDate(row.workDate),
                     },
                     {
                       id: "worker",
@@ -1678,7 +1704,11 @@ export function ManufacturingManager() {
                       header: "Role",
                       sortValue: (r) => r.labourRole,
                       filterValue: (r) => r.labourRole,
-                      cell: (row) => <Badge variant="info">{row.labourRole}</Badge>,
+                      cell: (row) => (
+                        <Badge variant={getRoleBadgeVariant(row.labourRole)}>
+                          {row.labourRole}
+                        </Badge>
+                      ),
                     },
                     {
                       id: "total",
@@ -1689,9 +1719,9 @@ export function ManufacturingManager() {
                     },
                   ]}
                   getViewDetails={(row) => ({
-                    title: `Day-Wage — ${row.workerName} (${row.workDate})`,
+                    title: `Day-Wage — ${row.workerName} (${formatDisplayDate(row.workDate)})`,
                     fields: [
-                      { label: "Date", value: row.workDate },
+                      { label: "Date", value: formatDisplayDate(row.workDate) },
                       { label: "Worker", value: row.workerName },
                       { label: "Project", value: row.project || "—" },
                       { label: "Role", value: row.labourRole },
@@ -1717,7 +1747,7 @@ export function ManufacturingManager() {
                     setDeletingItem({
                       kind: "labour_work",
                       id: row.id,
-                      label: `${row.workerName} (${row.workDate})`,
+                      label: `${row.workerName} (${formatDisplayDate(row.workDate)})`,
                     })
                   }
                   onBulkDelete={(rows) => handleBulkDelete("labour_work", rows)}

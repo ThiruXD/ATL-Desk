@@ -24,6 +24,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
+import { formatDisplayDate } from "@/lib/utils"
 import { DataTable } from "@/components/ui/data-table"
 import {
   Dialog,
@@ -832,7 +833,7 @@ export function ConstructionManager() {
                             {projectMap.get(t.projectId)?.name ?? "Project"}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            {t.workDate}
+                            {formatDisplayDate(t.workDate)}
                           </div>
                         </div>
                       ),
@@ -886,13 +887,13 @@ export function ConstructionManager() {
                     },
                   ]}
                   getViewDetails={(t) => ({
-                    title: `Mason Token — ${t.masonName} (${t.workDate})`,
+                    title: `Mason Token — ${t.masonName} (${formatDisplayDate(t.workDate)})`,
                     fields: [
                       {
                         label: "Project",
                         value: projectMap.get(t.projectId)?.name ?? "Project",
                       },
-                      { label: "Date", value: t.workDate },
+                      { label: "Date", value: formatDisplayDate(t.workDate) },
                       { label: "Mason", value: t.masonName },
                       { label: "Floor / Section", value: t.floorSection },
                       { label: "Brick Type", value: t.brickType },
@@ -944,7 +945,7 @@ export function ConstructionManager() {
                     setDeletingItem({
                       kind: "mason_token",
                       id: t.id,
-                      label: `${t.masonName} (${t.workDate})`,
+                      label: `${t.masonName} (${formatDisplayDate(t.workDate)})`,
                     })
                   }
                   onBulkDelete={(rows) => handleBulkDelete("mason_token", rows)}

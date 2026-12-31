@@ -21,6 +21,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
+import { formatDisplayDate } from "@/lib/utils"
 import { DataTable } from "@/components/ui/data-table"
 import {
   Dialog,
@@ -702,9 +703,18 @@ export function TransportManager() {
                       cell: (l) => (
                         <div>
                           <div className="whitespace-nowrap font-medium">
-                            {l.loadDate}
+                            {formatDisplayDate(l.loadDate)}
                           </div>
-                          <Badge variant="outline" className="mt-1">
+                          <Badge
+                            variant={
+                              l.loadType === "slurry_haulage"
+                                ? "info"
+                                : l.loadType === "project_brick_delivery"
+                                  ? "success"
+                                  : "warning"
+                            }
+                            className="mt-1"
+                          >
                             {l.loadType === "slurry_haulage"
                               ? "Slurry"
                               : l.loadType === "project_brick_delivery"
@@ -801,9 +811,9 @@ export function TransportManager() {
                     },
                   ]}
                   getViewDetails={(l) => ({
-                    title: `Transport Load (${l.loadDate})`,
+                    title: `Transport Load (${formatDisplayDate(l.loadDate)})`,
                     fields: [
-                      { label: "Date", value: l.loadDate },
+                      { label: "Date", value: formatDisplayDate(l.loadDate) },
                       { label: "Type", value: l.loadType },
                       {
                         label: "Driver",
@@ -846,7 +856,7 @@ export function TransportManager() {
                     setDeletingItem({
                       kind: "load",
                       id: l.id,
-                      label: `${l.loadType} (${l.loadDate})`,
+                      label: `${l.loadType} (${formatDisplayDate(l.loadDate)})`,
                     })
                   }
                   onBulkDelete={(rows) => handleBulkDelete("load", rows)}

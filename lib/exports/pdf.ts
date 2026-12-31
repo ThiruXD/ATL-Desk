@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 
+import { formatDisplayDate } from "@/lib/utils"
 import type { ExportLineItem } from "./xlsx"
 
 /**
@@ -49,7 +50,7 @@ export async function generateProjectPdf(params: {
   drawText(`Client: ${params.clientName}`, margin, y, { size: 10 })
   y -= 14
   drawText(
-    `Generated: ${params.generatedAt ?? new Date().toISOString().slice(0, 10)}`,
+    `Generated: ${formatDisplayDate(params.generatedAt ?? new Date().toISOString().slice(0, 10))}`,
     margin,
     y,
     { size: 9, color: rgb(0.45, 0.45, 0.48) }
@@ -97,7 +98,7 @@ export async function generateProjectPdf(params: {
     cat.amount += item.totalAmount
     byCategory.set(item.category, cat)
 
-    drawText(item.date.slice(0, 10), margin, y, { size: 9 })
+    drawText(formatDisplayDate(item.date), margin, y, { size: 9 })
     drawText(item.category.slice(0, 14), margin + 72, y, { size: 9 })
     drawText(item.description.slice(0, 36), margin + 152, y, { size: 9 })
     drawText(String(item.quantity), margin + 356, y, { size: 9 })
