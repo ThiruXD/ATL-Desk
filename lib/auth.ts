@@ -37,9 +37,18 @@ function createAuth() {
         },
       },
     },
-    trustedOrigins: process.env.BETTER_AUTH_URL
-      ? [process.env.BETTER_AUTH_URL]
-      : undefined,
+    trustedOrigins: [
+      ...(process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL] : []),
+      "http://localhost:3000",
+      "https://*.pinggy.link",
+      "https://*.pinggy.io",
+      "https://*.pinggy.online",
+      "https://*.free.pinggy.link",
+      "https://*.free.pinggy.net",
+      "https://*.pinggy.net",
+      "https://*.pinggy-free.link",
+      "https://*.run.pinggy-free.link",
+    ],
   })
 }
 

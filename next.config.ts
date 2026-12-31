@@ -6,6 +6,16 @@ if (process.env.NODE_ENV === "development") {
 }
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: [
+    "*.pinggy.link",
+    "*.pinggy.io",
+    "*.pinggy.online",
+    "*.free.pinggy.link",
+    "*.free.pinggy.net",
+    "*.pinggy.net",
+    "*.pinggy-free.link",
+    "*.run.pinggy-free.link",
+  ],
   async headers() {
     return [
       {
