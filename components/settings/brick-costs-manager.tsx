@@ -5,9 +5,7 @@ import {
   AlertCircleIcon,
   CalendarClockIcon,
   FactoryIcon,
-  PencilIcon,
   PlusIcon,
-  Trash2Icon,
   TruckIcon,
 } from "lucide-react"
 
@@ -15,6 +13,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
+import { DataTable } from "@/components/ui/data-table"
 import {
   Card,
   CardContent,
@@ -48,14 +47,6 @@ import {
   CardSkeleton,
   TableSkeleton,
 } from "@/components/ui/skeleton-presets"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type {
   BrickCostCategory,
@@ -438,72 +429,74 @@ export function BrickCostsManager() {
       )
     }
 
+    const labelTitle =
+      category === "day_wage"
+        ? "Labour Role"
+        : category === "transport_rate"
+          ? "Vehicle / Load Type"
+          : "Bricks Type"
+    const amountTitle =
+      category === "day_wage"
+        ? "Cost per Day"
+        : category === "transport_rate"
+          ? "Cost per Load"
+          : "Cost per Brick"
+
     return (
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>
-              {category === "day_wage"
-                ? "Labour Role"
-                : category === "transport_rate"
-                  ? "Vehicle / Load Type"
-                  : "Bricks Type"}
-            </TableHead>
-            <TableHead>
-              {category === "day_wage"
-                ? "Cost per Day"
-                : category === "transport_rate"
-                  ? "Cost per Load"
-                  : "Cost per Brick"}
-            </TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow key={row.id}>
-              <TableCell className="font-medium">{row.label}</TableCell>
-              <TableCell className="font-mono">
-                {formatCurrency(row.amount)}
-              </TableCell>
-              <TableCell>
-                <Badge variant={row.isActive ? "success" : "secondary"}>
-                  {row.isActive ? "Active" : "Inactive"}
-                </Badge>
-              </TableCell>
-              <TableCell className="text-right">
-                <div className="flex justify-end gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Edit ${row.label}`}
-                    onClick={() => openEditDialog(category, row)}
-                  >
-                    <PencilIcon />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Delete ${row.label}`}
-                    onClick={() =>
-                      setDeletingItem({
-                        category,
-                        id: row.id,
-                        label: row.label,
-                      })
-                    }
-                  >
-                    <Trash2Icon />
-                  </Button>
-                </div>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <DataTable
+        data={rows}
+        getRowId={(row) => row.id}
+        searchPlaceholder={`Search ${labelTitle.toLowerCase()}...`}
+        filterOptions={[
+          { value: "active", label: "Active" },
+          { value: "inactive", label: "Inactive" },
+        ]}
+        getFilterCategory={(row) => (row.isActive ? "active" : "inactive")}
+        columns={[
+          {
+            id: "label",
+            header: labelTitle,
+            sortValue: (row) => row.label,
+            filterValue: (row) => row.label,
+            className: "font-medium",
+            cell: (row) => row.label,
+          },
+          {
+            id: "amount",
+            header: amountTitle,
+            sortValue: (row) => row.amount,
+            filterValue: (row) => String(row.amount),
+            className: "font-mono",
+            cell: (row) => formatCurrency(row.amount),
+          },
+          {
+            id: "status",
+            header: "Status",
+            sortValue: (row) => (row.isActive ? "Active" : "Inactive"),
+            cell: (row) => (
+              <Badge variant={row.isActive ? "success" : "secondary"}>
+                {row.isActive ? "Active" : "Inactive"}
+              </Badge>
+            ),
+          },
+        ]}
+        getViewDetails={(row) => ({
+          title: row.label,
+          fields: [
+            { label: labelTitle, value: row.label },
+            { label: amountTitle, value: formatCurrency(row.amount) },
+            { label: "Status", value: row.isActive ? "Active" : "Inactive" },
+          ],
+        })}
+        onEdit={(row) => openEditDialog(category, row)}
+        onDelete={(row) =>
+          setDeletingItem({
+            category,
+            id: row.id,
+            label: row.label,
+          })
+        }
+      />
     )
   }
 

@@ -6,7 +6,7 @@ import {
 } from "lucide-react"
 
 import { AppShell } from "@/components/dashboard/app-shell"
-import { Badge } from "@/components/ui/badge"
+import { OverviewTable } from "@/components/dashboard/overview-table"
 import {
   Card,
   CardContent,
@@ -14,14 +14,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 
 const STACK_MODULES = [
   {
@@ -127,30 +119,7 @@ export default function DashboardPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Module</TableHead>
-                <TableHead>Implementation</TableHead>
-                <TableHead>Files</TableHead>
-                <TableHead className="text-right">Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {STACK_MODULES.map((item) => (
-                <TableRow key={item.module}>
-                  <TableCell className="font-medium">{item.module}</TableCell>
-                  <TableCell>{item.technology}</TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">
-                    {item.location}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Badge variant="success">{item.status}</Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <OverviewTable modules={STACK_MODULES} />
         </CardContent>
       </Card>
     </AppShell>

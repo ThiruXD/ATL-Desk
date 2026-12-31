@@ -6,7 +6,6 @@ import {
   Building2Icon,
   CheckIcon,
   PlusIcon,
-  Trash2Icon,
   TruckIcon,
   UserIcon,
 } from "lucide-react"
@@ -22,6 +21,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
+import { DataTable } from "@/components/ui/data-table"
 import {
   Dialog,
   DialogContent,
@@ -56,14 +56,6 @@ import {
   CardSkeleton,
   TableSkeleton,
 } from "@/components/ui/skeleton-presets"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { TransportDriverRateRecord } from "@/lib/settings/brick-costs"
 
@@ -592,21 +584,24 @@ export function TransportManager() {
                   </EmptyHeader>
                 </Empty>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date &amp; Type</TableHead>
-                      <TableHead>Details</TableHead>
-                      <TableHead>Driver &amp; Vehicle</TableHead>
-                      <TableHead>Payout</TableHead>
-                      <TableHead>Settlement</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {visibleLoads.map((l) => (
-                      <TableRow key={l.id}>
-                        <TableCell>
+                <DataTable
+                  data={visibleLoads}
+                  getRowId={(l) => l.id}
+                  searchPlaceholder="Search driver, vehicle, factory, project..."
+                  filterOptions={[
+                    { value: "slurry_haulage", label: "Slurry Haulage" },
+                    { value: "project_brick_delivery", label: "Brick Delivery" },
+                    { value: "raw_material", label: "Raw Material" },
+                  ]}
+                  getFilterCategory={(l) => l.loadType}
+                  columns={[
+                    {
+                      id: "date",
+                      header: "Date & Type",
+                      sortValue: (l) => l.loadDate,
+                      filterValue: (l) => `${l.loadDate} ${l.loadType}`,
+                      cell: (l) => (
+                        <div>
                           <div className="whitespace-nowrap font-medium">
                             {l.loadDate}
                           </div>
@@ -617,8 +612,19 @@ export function TransportManager() {
                                 ? "Bricks"
                                 : "Raw Material"}
                           </Badge>
-                        </TableCell>
-                        <TableCell className="text-xs">
+                        </div>
+                      ),
+                    },
+                    {
+                      id: "details",
+                      header: "Details",
+                      filterValue: (l) =>
+                        `${factoryMap.get(l.graniteFactoryId ?? "")?.name ?? ""} ${
+                          projectMap.get(l.projectId ?? "")?.name ?? ""
+                        } ${l.brickType ?? ""} ${l.materialName ?? ""}`,
+                      className: "text-xs",
+                      cell: (l) => (
+                        <>
                           {l.loadType === "slurry_haulage" && (
                             <span>
                               {factoryMap.get(l.graniteFactoryId ?? "")?.name ??
@@ -643,8 +649,21 @@ export function TransportManager() {
                               bags
                             </span>
                           )}
-                        </TableCell>
-                        <TableCell className="text-xs">
+                        </>
+                      ),
+                    },
+                    {
+                      id: "driver",
+                      header: "Driver & Vehicle",
+                      sortValue: (l) =>
+                        driverMap.get(l.driverId ?? "")?.name ?? "",
+                      filterValue: (l) =>
+                        `${driverMap.get(l.driverId ?? "")?.name ?? ""} ${
+                          vehicleMap.get(l.vehicleId ?? "")?.registrationNo ?? ""
+                        }`,
+                      className: "text-xs",
+                      cell: (l) => (
+                        <div>
                           <div>
                             {driverMap.get(l.driverId ?? "")?.name ?? "—"}
                           </div>
@@ -652,56 +671,84 @@ export function TransportManager() {
                             {vehicleMap.get(l.vehicleId ?? "")?.registrationNo ??
                               "—"}
                           </div>
-                        </TableCell>
-                        <TableCell className="font-mono text-xs">
+                        </div>
+                      ),
+                    },
+                    {
+                      id: "payout",
+                      header: "Payout",
+                      sortValue: (l) => l.driverTotalPayout,
+                      className: "font-mono text-xs",
+                      cell: (l) => (
+                        <span>
                           {l.loadCount} × {formatMoney(l.driverRatePerLoad)} ={" "}
                           <strong>{formatMoney(l.driverTotalPayout)}</strong>
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              l.settlementStatus === "settled"
-                                ? "success"
-                                : "warning"
-                            }
-                          >
-                            {l.settlementStatus}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
-                            {l.settlementStatus === "pending" && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label="Mark settled"
-                                onClick={() => void handleSettle(l.id)}
-                              >
-                                <CheckIcon />
-                              </Button>
-                            )}
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label="Delete load"
-                              onClick={() =>
-                                setDeletingItem({
-                                  kind: "load",
-                                  id: l.id,
-                                  label: `${l.loadType} (${l.loadDate})`,
-                                })
-                              }
-                            >
-                              <Trash2Icon />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                        </span>
+                      ),
+                    },
+                    {
+                      id: "settlement",
+                      header: "Settlement",
+                      sortValue: (l) => l.settlementStatus,
+                      cell: (l) => (
+                        <Badge
+                          variant={
+                            l.settlementStatus === "settled"
+                              ? "success"
+                              : "warning"
+                          }
+                        >
+                          {l.settlementStatus}
+                        </Badge>
+                      ),
+                    },
+                  ]}
+                  getViewDetails={(l) => ({
+                    title: `Transport Load (${l.loadDate})`,
+                    fields: [
+                      { label: "Date", value: l.loadDate },
+                      { label: "Type", value: l.loadType },
+                      {
+                        label: "Driver",
+                        value: driverMap.get(l.driverId ?? "")?.name ?? "—",
+                      },
+                      {
+                        label: "Vehicle",
+                        value:
+                          vehicleMap.get(l.vehicleId ?? "")?.registrationNo ??
+                          "—",
+                      },
+                      { label: "Load Count", value: String(l.loadCount) },
+                      {
+                        label: "Rate / Load",
+                        value: formatMoney(l.driverRatePerLoad),
+                      },
+                      {
+                        label: "Total Payout",
+                        value: formatMoney(l.driverTotalPayout),
+                      },
+                      { label: "Settlement", value: l.settlementStatus },
+                    ],
+                  })}
+                  extraActions={(l) =>
+                    l.settlementStatus === "pending"
+                      ? [
+                          {
+                            label: "Mark Settled",
+                            icon: <CheckIcon />,
+                            onClick: () => void handleSettle(l.id),
+                          },
+                        ]
+                      : []
+                  }
+                  onDelete={(l) =>
+                    setDeletingItem({
+                      kind: "load",
+                      id: l.id,
+                      label: `${l.loadType} (${l.loadDate})`,
+                    })
+                  }
+                />
               )}
             </CardContent>
           </Card>
@@ -726,48 +773,55 @@ export function TransportManager() {
                   </EmptyHeader>
                 </Empty>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Factory</TableHead>
-                      <TableHead>Contact</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {factories.map((f) => (
-                      <TableRow key={f.id}>
-                        <TableCell className="font-medium">{f.name}</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {f.contactName ?? "—"} {f.phone ? `· ${f.phone}` : ""}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={f.isActive ? "success" : "secondary"}>
-                            {f.isActive ? "Active" : "Inactive"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Delete ${f.name}`}
-                            onClick={() =>
-                              setDeletingItem({
-                                kind: "factory",
-                                id: f.id,
-                                label: f.name,
-                              })
-                            }
-                          >
-                            <Trash2Icon />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <DataTable
+                  data={factories}
+                  getRowId={(f) => f.id}
+                  searchPlaceholder="Search factories..."
+                  columns={[
+                    {
+                      id: "name",
+                      header: "Factory",
+                      sortValue: (f) => f.name,
+                      filterValue: (f) => f.name,
+                      className: "font-medium",
+                      cell: (f) => f.name,
+                    },
+                    {
+                      id: "contact",
+                      header: "Contact",
+                      filterValue: (f) => `${f.contactName ?? ""} ${f.phone ?? ""}`,
+                      className: "text-xs text-muted-foreground",
+                      cell: (f) =>
+                        `${f.contactName ?? "—"}${f.phone ? ` · ${f.phone}` : ""}`,
+                    },
+                    {
+                      id: "status",
+                      header: "Status",
+                      sortValue: (f) => (f.isActive ? "Active" : "Inactive"),
+                      cell: (f) => (
+                        <Badge variant={f.isActive ? "success" : "secondary"}>
+                          {f.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                      ),
+                    },
+                  ]}
+                  getViewDetails={(f) => ({
+                    title: f.name,
+                    fields: [
+                      { label: "Factory", value: f.name },
+                      { label: "Contact", value: f.contactName ?? "—" },
+                      { label: "Phone", value: f.phone ?? "—" },
+                      { label: "Status", value: f.isActive ? "Active" : "Inactive" },
+                    ],
+                  })}
+                  onDelete={(f) =>
+                    setDeletingItem({
+                      kind: "factory",
+                      id: f.id,
+                      label: f.name,
+                    })
+                  }
+                />
               )}
             </CardContent>
           </Card>
@@ -792,48 +846,55 @@ export function TransportManager() {
                   </EmptyHeader>
                 </Empty>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Phone / License</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {drivers.map((d) => (
-                      <TableRow key={d.id}>
-                        <TableCell className="font-medium">{d.name}</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {d.phone ?? "—"} {d.licenseNo ? `· ${d.licenseNo}` : ""}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={d.isActive ? "success" : "secondary"}>
-                            {d.isActive ? "Active" : "Inactive"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Delete ${d.name}`}
-                            onClick={() =>
-                              setDeletingItem({
-                                kind: "driver",
-                                id: d.id,
-                                label: d.name,
-                              })
-                            }
-                          >
-                            <Trash2Icon />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <DataTable
+                  data={drivers}
+                  getRowId={(d) => d.id}
+                  searchPlaceholder="Search drivers..."
+                  columns={[
+                    {
+                      id: "name",
+                      header: "Name",
+                      sortValue: (d) => d.name,
+                      filterValue: (d) => d.name,
+                      className: "font-medium",
+                      cell: (d) => d.name,
+                    },
+                    {
+                      id: "contact",
+                      header: "Phone / License",
+                      filterValue: (d) => `${d.phone ?? ""} ${d.licenseNo ?? ""}`,
+                      className: "text-xs text-muted-foreground",
+                      cell: (d) =>
+                        `${d.phone ?? "—"}${d.licenseNo ? ` · ${d.licenseNo}` : ""}`,
+                    },
+                    {
+                      id: "status",
+                      header: "Status",
+                      sortValue: (d) => (d.isActive ? "Active" : "Inactive"),
+                      cell: (d) => (
+                        <Badge variant={d.isActive ? "success" : "secondary"}>
+                          {d.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                      ),
+                    },
+                  ]}
+                  getViewDetails={(d) => ({
+                    title: d.name,
+                    fields: [
+                      { label: "Driver", value: d.name },
+                      { label: "Phone", value: d.phone ?? "—" },
+                      { label: "License", value: d.licenseNo ?? "—" },
+                      { label: "Status", value: d.isActive ? "Active" : "Inactive" },
+                    ],
+                  })}
+                  onDelete={(d) =>
+                    setDeletingItem({
+                      kind: "driver",
+                      id: d.id,
+                      label: d.name,
+                    })
+                  }
+                />
               )}
             </CardContent>
           </Card>
@@ -858,48 +919,58 @@ export function TransportManager() {
                   </EmptyHeader>
                 </Empty>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Reg. No</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Assigned Driver</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {vehicles.map((v) => (
-                      <TableRow key={v.id}>
-                        <TableCell className="font-mono font-medium">
-                          {v.registrationNo}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="info">{v.vehicleType}</Badge>
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {driverMap.get(v.assignedDriverId ?? "")?.name ?? "—"}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Delete ${v.registrationNo}`}
-                            onClick={() =>
-                              setDeletingItem({
-                                kind: "vehicle",
-                                id: v.id,
-                                label: v.registrationNo,
-                              })
-                            }
-                          >
-                            <Trash2Icon />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <DataTable
+                  data={vehicles}
+                  getRowId={(v) => v.id}
+                  searchPlaceholder="Search reg no, type, driver..."
+                  columns={[
+                    {
+                      id: "reg",
+                      header: "Reg. No",
+                      sortValue: (v) => v.registrationNo,
+                      filterValue: (v) => v.registrationNo,
+                      className: "font-mono font-medium",
+                      cell: (v) => v.registrationNo,
+                    },
+                    {
+                      id: "type",
+                      header: "Type",
+                      sortValue: (v) => v.vehicleType,
+                      filterValue: (v) => v.vehicleType,
+                      cell: (v) => <Badge variant="info">{v.vehicleType}</Badge>,
+                    },
+                    {
+                      id: "driver",
+                      header: "Assigned Driver",
+                      sortValue: (v) =>
+                        driverMap.get(v.assignedDriverId ?? "")?.name ?? "",
+                      filterValue: (v) =>
+                        driverMap.get(v.assignedDriverId ?? "")?.name ?? "",
+                      className: "text-xs text-muted-foreground",
+                      cell: (v) =>
+                        driverMap.get(v.assignedDriverId ?? "")?.name ?? "—",
+                    },
+                  ]}
+                  getViewDetails={(v) => ({
+                    title: v.registrationNo,
+                    fields: [
+                      { label: "Registration No", value: v.registrationNo },
+                      { label: "Vehicle Type", value: v.vehicleType },
+                      {
+                        label: "Assigned Driver",
+                        value:
+                          driverMap.get(v.assignedDriverId ?? "")?.name ?? "—",
+                      },
+                    ],
+                  })}
+                  onDelete={(v) =>
+                    setDeletingItem({
+                      kind: "vehicle",
+                      id: v.id,
+                      label: v.registrationNo,
+                    })
+                  }
+                />
               )}
             </CardContent>
           </Card>

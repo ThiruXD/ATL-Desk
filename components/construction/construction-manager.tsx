@@ -24,6 +24,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
+import { DataTable } from "@/components/ui/data-table"
 import {
   Dialog,
   DialogContent,
@@ -58,14 +59,6 @@ import {
   CardSkeleton,
   TableSkeleton,
 } from "@/components/ui/skeleton-presets"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { generateProjectPdf } from "@/lib/exports/pdf"
 
@@ -538,26 +531,30 @@ export function ConstructionManager() {
                   </EmptyHeader>
                 </Empty>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Project &amp; Owner</TableHead>
-                      <TableHead>Brick Requirements</TableHead>
-                      <TableHead>Site Commission / Day</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {projects.map((p) => (
-                      <TableRow key={p.id}>
-                        <TableCell>
+                <DataTable
+                  data={projects}
+                  getRowId={(p) => p.id}
+                  searchPlaceholder="Search project, owner, address..."
+                  filterOptions={[
+                    { value: "active", label: "Active" },
+                    { value: "completed", label: "Completed" },
+                  ]}
+                  getFilterCategory={(p) => p.status}
+                  columns={[
+                    {
+                      id: "project",
+                      header: "Project & Owner",
+                      sortValue: (p) => p.name,
+                      filterValue: (p) =>
+                        `${p.name} ${p.ownerName} ${p.ownerNumber} ${p.address}`,
+                      cell: (p) => (
+                        <div>
                           <div className="font-medium">{p.name}</div>
                           <div className="text-xs text-muted-foreground">
                             {p.ownerName} · {p.ownerNumber}
                           </div>
                           <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <span className="truncate max-w-48">{p.address}</span>
+                            <span className="max-w-48 truncate">{p.address}</span>
                             {p.gmapLocation && (
                               <a
                                 href={p.gmapLocation}
@@ -575,72 +572,90 @@ export function ConstructionManager() {
                               {p.roundTripKm} km round trip
                             </div>
                           )}
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          {p.brickRequirements.length === 0 ? (
-                            <span className="text-muted-foreground">None</span>
-                          ) : (
-                            <div className="flex flex-col gap-0.5">
-                              {p.brickRequirements.map((req) => (
-                                <span key={req.id}>
-                                  {req.brickType}:{" "}
-                                  {req.totalRequiredBricks.toLocaleString()} @{" "}
-                                  {formatMoney(req.brickCost)}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-xs font-mono">
-                          +{formatMoney(p.labourWagePerDay)} / day
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              p.status === "active"
-                                ? "success"
-                                : p.status === "on_hold"
-                                  ? "warning"
-                                  : p.status === "completed"
-                                    ? "info"
-                                    : "secondary"
-                            }
-                          >
-                            {p.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={`Export PDF for ${p.name}`}
-                              onClick={() => void exportProjectPdf(p)}
-                            >
-                              <FileTextIcon />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={`Delete project ${p.name}`}
-                              onClick={() =>
-                                setDeletingItem({
-                                  kind: "project",
-                                  id: p.id,
-                                  label: p.name,
-                                })
-                              }
-                            >
-                              <Trash2Icon />
-                            </Button>
+                        </div>
+                      ),
+                    },
+                    {
+                      id: "bricks",
+                      header: "Brick Requirements",
+                      filterValue: (p) =>
+                        p.brickRequirements.map((r) => r.brickType).join(" "),
+                      className: "text-xs",
+                      cell: (p) =>
+                        p.brickRequirements.length === 0 ? (
+                          <span className="text-muted-foreground">None</span>
+                        ) : (
+                          <div className="flex flex-col gap-0.5">
+                            {p.brickRequirements.map((req) => (
+                              <span key={req.id}>
+                                {req.brickType}:{" "}
+                                {req.totalRequiredBricks.toLocaleString()} @{" "}
+                                {formatMoney(req.brickCost)}
+                              </span>
+                            ))}
                           </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                        ),
+                    },
+                    {
+                      id: "commission",
+                      header: "Site Commission / Day",
+                      sortValue: (p) => p.labourWagePerDay,
+                      className: "font-mono text-xs",
+                      cell: (p) => `+${formatMoney(p.labourWagePerDay)} / day`,
+                    },
+                    {
+                      id: "status",
+                      header: "Status",
+                      sortValue: (p) => p.status,
+                      cell: (p) => (
+                        <Badge
+                          variant={
+                            p.status === "active"
+                              ? "success"
+                              : p.status === "on_hold"
+                                ? "warning"
+                                : p.status === "completed"
+                                  ? "info"
+                                  : "secondary"
+                          }
+                        >
+                          {p.status}
+                        </Badge>
+                      ),
+                    },
+                  ]}
+                  getViewDetails={(p) => ({
+                    title: p.name,
+                    fields: [
+                      { label: "Owner", value: `${p.ownerName} (${p.ownerNumber})` },
+                      { label: "Address", value: p.address },
+                      { label: "GMAP", value: p.gmapLocation || "—" },
+                      {
+                        label: "Round Trip",
+                        value: p.roundTripKm > 0 ? `${p.roundTripKm} km` : "—",
+                      },
+                      {
+                        label: "Site Commission / Day",
+                        value: `+${formatMoney(p.labourWagePerDay)}`,
+                      },
+                      { label: "Status", value: p.status },
+                    ],
+                  })}
+                  extraActions={(p) => [
+                    {
+                      label: "Export PDF",
+                      icon: <FileTextIcon />,
+                      onClick: () => void exportProjectPdf(p),
+                    },
+                  ]}
+                  onDelete={(p) =>
+                    setDeletingItem({
+                      kind: "project",
+                      id: p.id,
+                      label: p.name,
+                    })
+                  }
+                />
               )}
             </CardContent>
           </Card>
@@ -672,102 +687,124 @@ export function ConstructionManager() {
                   </EmptyHeader>
                 </Empty>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date &amp; Site</TableHead>
-                      <TableHead>Mason &amp; Floor</TableHead>
-                      <TableHead>Qty</TableHead>
-                      <TableHead>Total</TableHead>
-                      <TableHead>Approval</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {tokens.map((t) => (
-                      <TableRow key={t.id}>
-                        <TableCell>
+                <DataTable
+                  data={tokens}
+                  getRowId={(t) => t.id}
+                  searchPlaceholder="Search mason, project, floor, brick..."
+                  filterOptions={[
+                    { value: "pending", label: "Pending" },
+                    { value: "approved", label: "Approved" },
+                    { value: "rejected", label: "Rejected" },
+                  ]}
+                  getFilterCategory={(t) => t.approvalStatus}
+                  columns={[
+                    {
+                      id: "site",
+                      header: "Date & Site",
+                      sortValue: (t) => t.workDate,
+                      filterValue: (t) =>
+                        `${projectMap.get(t.projectId)?.name ?? ""} ${t.workDate}`,
+                      cell: (t) => (
+                        <div>
                           <div className="font-medium">
                             {projectMap.get(t.projectId)?.name ?? "Project"}
                           </div>
                           <div className="text-xs text-muted-foreground">
                             {t.workDate}
                           </div>
-                        </TableCell>
-                        <TableCell>
+                        </div>
+                      ),
+                    },
+                    {
+                      id: "mason",
+                      header: "Mason & Floor",
+                      sortValue: (t) => t.masonName,
+                      filterValue: (t) =>
+                        `${t.masonName} ${t.floorSection} ${t.brickType}`,
+                      cell: (t) => (
+                        <div>
                           <div className="font-medium">{t.masonName}</div>
                           <div className="text-xs text-muted-foreground">
                             {t.floorSection} · {t.brickType}
                           </div>
-                        </TableCell>
-                        <TableCell className="font-mono">
-                          {t.quantity.toLocaleString()}
-                        </TableCell>
-                        <TableCell className="font-mono">
-                          {formatMoney(t.totalAmount)}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              t.approvalStatus === "approved"
-                                ? "success"
-                                : t.approvalStatus === "rejected"
-                                  ? "destructive"
-                                  : "warning"
-                            }
-                          >
-                            {t.approvalStatus}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
-                            {t.approvalStatus === "pending" && (
-                              <>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  aria-label={`Approve ${t.masonName}`}
-                                  onClick={() =>
-                                    void handleApproval(t.id, "approved")
-                                  }
-                                >
-                                  <CheckIcon />
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  aria-label={`Reject ${t.masonName}`}
-                                  onClick={() =>
-                                    void handleApproval(t.id, "rejected")
-                                  }
-                                >
-                                  <XIcon />
-                                </Button>
-                              </>
-                            )}
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={`Delete token ${t.masonName}`}
-                              onClick={() =>
-                                setDeletingItem({
-                                  kind: "mason_token",
-                                  id: t.id,
-                                  label: `${t.masonName} (${t.workDate})`,
-                                })
-                              }
-                            >
-                              <Trash2Icon />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                        </div>
+                      ),
+                    },
+                    {
+                      id: "qty",
+                      header: "Qty",
+                      sortValue: (t) => t.quantity,
+                      className: "font-mono",
+                      cell: (t) => t.quantity.toLocaleString(),
+                    },
+                    {
+                      id: "total",
+                      header: "Total",
+                      sortValue: (t) => t.totalAmount,
+                      className: "font-mono",
+                      cell: (t) => formatMoney(t.totalAmount),
+                    },
+                    {
+                      id: "approval",
+                      header: "Approval",
+                      sortValue: (t) => t.approvalStatus,
+                      cell: (t) => (
+                        <Badge
+                          variant={
+                            t.approvalStatus === "approved"
+                              ? "success"
+                              : t.approvalStatus === "rejected"
+                                ? "destructive"
+                                : "warning"
+                          }
+                        >
+                          {t.approvalStatus}
+                        </Badge>
+                      ),
+                    },
+                  ]}
+                  getViewDetails={(t) => ({
+                    title: `Mason Token — ${t.masonName} (${t.workDate})`,
+                    fields: [
+                      {
+                        label: "Project",
+                        value: projectMap.get(t.projectId)?.name ?? "Project",
+                      },
+                      { label: "Date", value: t.workDate },
+                      { label: "Mason", value: t.masonName },
+                      { label: "Floor / Section", value: t.floorSection },
+                      { label: "Brick Type", value: t.brickType },
+                      { label: "Quantity", value: t.quantity.toLocaleString() },
+                      { label: "Rate / Brick", value: formatMoney(t.ratePerBrick) },
+                      { label: "Total", value: formatMoney(t.totalAmount) },
+                      { label: "Status", value: t.approvalStatus },
+                      { label: "Notes", value: t.notes || "—" },
+                    ],
+                  })}
+                  extraActions={(t) =>
+                    t.approvalStatus === "pending"
+                      ? [
+                          {
+                            label: "Approve",
+                            icon: <CheckIcon />,
+                            onClick: () => void handleApproval(t.id, "approved"),
+                          },
+                          {
+                            label: "Reject",
+                            icon: <XIcon />,
+                            onClick: () => void handleApproval(t.id, "rejected"),
+                          },
+                        ]
+                      : []
+                  }
+                  onDelete={(t) =>
+                    setDeletingItem({
+                      kind: "mason_token",
+                      id: t.id,
+                      label: `${t.masonName} (${t.workDate})`,
+                    })
+                  }
+                />
               )}
             </CardContent>
           </Card>

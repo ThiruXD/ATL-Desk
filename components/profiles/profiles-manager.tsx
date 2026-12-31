@@ -3,10 +3,8 @@
 import * as React from "react"
 import {
   AlertCircleIcon,
-  PencilIcon,
   PlusIcon,
   ShieldCheckIcon,
-  Trash2Icon,
   UserCheckIcon,
   UsersIcon,
 } from "lucide-react"
@@ -23,6 +21,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
+import { DataTable } from "@/components/ui/data-table"
 import {
   Dialog,
   DialogContent,
@@ -58,14 +57,6 @@ import {
   TableSkeleton,
 } from "@/components/ui/skeleton-presets"
 import { Switch } from "@/components/ui/switch"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { ProfileRecord } from "@/lib/profiles"
 import {
@@ -451,85 +442,106 @@ export function ProfilesManager() {
                   </EmptyHeader>
                 </Empty>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>User</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead>Vertical</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredProfiles.map((profile) => {
-                      const meta = getRoleMetadata(profile.role)
-                      return (
-                        <TableRow key={profile.id}>
-                          <TableCell>
-                            <div className="flex items-center gap-2.5">
-                              <Avatar size="sm">
-                                <AvatarFallback>
-                                  {getInitials(profile.name)}
-                                </AvatarFallback>
-                              </Avatar>
-                              <div className="min-w-0">
-                                <div className="truncate font-medium">
-                                  {profile.name}
-                                </div>
-                                <div className="truncate text-xs text-muted-foreground">
-                                  {profile.email}
-                                  {profile.phone ? ` · ${profile.phone}` : ""}
-                                </div>
-                              </div>
+                <DataTable
+                  data={filteredProfiles}
+                  getRowId={(p) => p.id}
+                  searchPlaceholder="Search name, email, role..."
+                  emptyState={
+                    <Empty>
+                      <EmptyHeader>
+                        <EmptyMedia variant="icon">
+                          <UsersIcon />
+                        </EmptyMedia>
+                        <EmptyTitle>No profiles found</EmptyTitle>
+                        <EmptyDescription>
+                          Add a user profile above or switch the role filter.
+                        </EmptyDescription>
+                      </EmptyHeader>
+                    </Empty>
+                  }
+                  columns={[
+                    {
+                      id: "user",
+                      header: "User",
+                      sortValue: (p) => p.name,
+                      filterValue: (p) =>
+                        `${p.name} ${p.email} ${p.phone ?? ""}`,
+                      cell: (profile) => (
+                        <div className="flex items-center gap-2.5">
+                          <Avatar size="sm">
+                            <AvatarFallback>
+                              {getInitials(profile.name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0">
+                            <div className="truncate font-medium">
+                              {profile.name}
                             </div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant={meta.isAdminTier ? "info" : "outline"}
-                            >
-                              {profile.role}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
-                            {meta.vertical}
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant={
-                                profile.isActive ? "success" : "secondary"
-                              }
-                            >
-                              {profile.isActive ? "Active" : "Inactive"}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex justify-end gap-1">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={`Edit ${profile.name}`}
-                                onClick={() => openEditDialog(profile)}
-                              >
-                                <PencilIcon />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={`Delete ${profile.name}`}
-                                onClick={() => setDeletingProfile(profile)}
-                              >
-                                <Trash2Icon />
-                              </Button>
+                            <div className="truncate text-xs text-muted-foreground">
+                              {profile.email}
+                              {profile.phone ? ` · ${profile.phone}` : ""}
                             </div>
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                </Table>
+                          </div>
+                        </div>
+                      ),
+                    },
+                    {
+                      id: "role",
+                      header: "Role",
+                      sortValue: (p) => p.role,
+                      filterValue: (p) => p.role,
+                      cell: (profile) => {
+                        const meta = getRoleMetadata(profile.role)
+                        return (
+                          <Badge
+                            variant={meta.isAdminTier ? "info" : "outline"}
+                          >
+                            {profile.role}
+                          </Badge>
+                        )
+                      },
+                    },
+                    {
+                      id: "vertical",
+                      header: "Vertical",
+                      sortValue: (p) => getRoleMetadata(p.role).vertical,
+                      filterValue: (p) => getRoleMetadata(p.role).vertical,
+                      className: "text-xs text-muted-foreground",
+                      cell: (profile) => getRoleMetadata(profile.role).vertical,
+                    },
+                    {
+                      id: "status",
+                      header: "Status",
+                      sortValue: (p) => (p.isActive ? "Active" : "Inactive"),
+                      cell: (profile) => (
+                        <Badge
+                          variant={profile.isActive ? "success" : "secondary"}
+                        >
+                          {profile.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                      ),
+                    },
+                  ]}
+                  getViewDetails={(profile) => ({
+                    title: profile.name,
+                    fields: [
+                      { label: "Name", value: profile.name },
+                      { label: "Email", value: profile.email },
+                      { label: "Phone", value: profile.phone ?? "—" },
+                      { label: "Role", value: profile.role },
+                      {
+                        label: "Vertical",
+                        value: getRoleMetadata(profile.role).vertical,
+                      },
+                      {
+                        label: "Status",
+                        value: profile.isActive ? "Active" : "Inactive",
+                      },
+                    ],
+                  })}
+                  onEdit={(profile) => openEditDialog(profile)}
+                  onDelete={(profile) => setDeletingProfile(profile)}
+                />
               )}
             </CardContent>
           </Card>
@@ -545,42 +557,60 @@ export function ProfilesManager() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Vertical</TableHead>
-                    <TableHead>Scope</TableHead>
-                    <TableHead className="text-right">Permissions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {USER_ROLES.map((roleKey) => {
-                    const meta = ROLE_METADATA[roleKey]
-                    const permCount = ROLE_PERMISSIONS[roleKey].length
-                    return (
-                      <TableRow key={roleKey}>
-                        <TableCell className="font-mono text-xs font-medium">
-                          <Badge
-                            variant={meta.isAdminTier ? "info" : "outline"}
-                          >
-                            {roleKey}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-xs">
-                          {meta.vertical}
-                        </TableCell>
-                        <TableCell className="min-w-64 text-xs text-muted-foreground">
-                          {meta.scope}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Badge variant="secondary">{permCount}</Badge>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
+              <DataTable
+                data={USER_ROLES.map((roleKey) => ({
+                  roleKey,
+                  ...ROLE_METADATA[roleKey],
+                  permCount: ROLE_PERMISSIONS[roleKey].length,
+                }))}
+                getRowId={(r) => r.roleKey}
+                searchPlaceholder="Search roles or scope..."
+                columns={[
+                  {
+                    id: "role",
+                    header: "Role",
+                    sortValue: (r) => r.roleKey,
+                    filterValue: (r) => `${r.roleKey} ${r.label}`,
+                    cell: (r) => (
+                      <Badge variant={r.isAdminTier ? "info" : "outline"}>
+                        {r.roleKey}
+                      </Badge>
+                    ),
+                  },
+                  {
+                    id: "vertical",
+                    header: "Vertical",
+                    sortValue: (r) => r.vertical,
+                    filterValue: (r) => r.vertical,
+                    className: "whitespace-nowrap text-xs",
+                    cell: (r) => r.vertical,
+                  },
+                  {
+                    id: "scope",
+                    header: "Scope",
+                    filterValue: (r) => r.scope,
+                    className: "min-w-64 text-xs text-muted-foreground",
+                    cell: (r) => r.scope,
+                  },
+                  {
+                    id: "perms",
+                    header: "Permissions",
+                    sortValue: (r) => r.permCount,
+                    headerClassName: "text-right",
+                    className: "text-right",
+                    cell: (r) => <Badge variant="secondary">{r.permCount}</Badge>,
+                  },
+                ]}
+                getViewDetails={(r) => ({
+                  title: `${r.label} (${r.roleKey})`,
+                  fields: [
+                    { label: "Role Key", value: r.roleKey },
+                    { label: "Vertical", value: r.vertical },
+                    { label: "Permissions", value: String(r.permCount) },
+                    { label: "Scope", value: r.scope },
+                  ],
+                })}
+              />
             </CardContent>
           </Card>
         </TabsContent>

@@ -11,7 +11,6 @@ import {
   PencilIcon,
   PlusIcon,
   SearchIcon,
-  Trash2Icon,
   TruckIcon,
   UsersIcon,
 } from "lucide-react"
@@ -22,6 +21,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
+import { DataTable } from "@/components/ui/data-table"
 import {
   Dialog,
   DialogContent,
@@ -57,14 +57,6 @@ import {
   CardSkeleton,
   TableSkeleton,
 } from "@/components/ui/skeleton-presets"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { generateCsv } from "@/lib/exports/csv"
 import { generateProjectWorkbook } from "@/lib/exports/xlsx"
@@ -642,58 +634,90 @@ export function ManufacturingManager() {
                   </EmptyHeader>
                 </Empty>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date &amp; Shift</TableHead>
-                      <TableHead>Brick Type</TableHead>
-                      <TableHead>Qty &amp; Cement</TableHead>
-                      <TableHead>Labours</TableHead>
-                      <TableHead>Total</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {tokens.map((row) => (
-                      <TableRow key={row.id}>
-                        <TableCell className="whitespace-nowrap">
+                <DataTable
+                  data={tokens}
+                  getRowId={(row) => row.id}
+                  searchPlaceholder="Search brick type, shift, labours..."
+                  filterOptions={[
+                    { value: "Day", label: "Day Shift" },
+                    { value: "Night", label: "Night Shift" },
+                  ]}
+                  getFilterCategory={(row) => row.shift}
+                  columns={[
+                    {
+                      id: "date",
+                      header: "Date & Shift",
+                      sortValue: (r) => r.workDate,
+                      filterValue: (r) => `${r.workDate} ${r.shift}`,
+                      className: "whitespace-nowrap",
+                      cell: (row) => (
+                        <div>
                           <div>{row.workDate}</div>
                           <Badge variant="outline" className="mt-1">
                             {row.shift}
                           </Badge>
-                        </TableCell>
-                        <TableCell className="font-medium">{row.brickType}</TableCell>
-                        <TableCell className="font-mono text-xs">
+                        </div>
+                      ),
+                    },
+                    {
+                      id: "brickType",
+                      header: "Brick Type",
+                      sortValue: (r) => r.brickType,
+                      filterValue: (r) => r.brickType,
+                      className: "font-medium",
+                      cell: (row) => row.brickType,
+                    },
+                    {
+                      id: "qty",
+                      header: "Qty & Cement",
+                      sortValue: (r) => r.quantity,
+                      className: "font-mono text-xs",
+                      cell: (row) => (
+                        <div>
                           <div>{row.quantity.toLocaleString()} pcs</div>
                           <div className="text-muted-foreground">
                             {row.cementBagsUsed} bags
                           </div>
-                        </TableCell>
-                        <TableCell className="max-w-44 text-xs text-muted-foreground">
-                          {row.labours || "—"}
-                        </TableCell>
-                        <TableCell className="font-mono">{formatMoney(row.totalAmount)}</TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Delete token ${row.brickType}`}
-                            onClick={() =>
-                              setDeletingItem({
-                                kind: "token",
-                                id: row.id,
-                                label: `${row.brickType} (${row.workDate})`,
-                              })
-                            }
-                          >
-                            <Trash2Icon />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                        </div>
+                      ),
+                    },
+                    {
+                      id: "labours",
+                      header: "Labours",
+                      filterValue: (r) => r.labours ?? "",
+                      className: "max-w-44 text-xs text-muted-foreground",
+                      cell: (row) => row.labours || "—",
+                    },
+                    {
+                      id: "total",
+                      header: "Total",
+                      sortValue: (r) => r.totalAmount,
+                      className: "font-mono",
+                      cell: (row) => formatMoney(row.totalAmount),
+                    },
+                  ]}
+                  getViewDetails={(row) => ({
+                    title: `Token — ${row.brickType} (${row.workDate})`,
+                    fields: [
+                      { label: "Date", value: row.workDate },
+                      { label: "Shift", value: row.shift },
+                      { label: "Brick Type", value: row.brickType },
+                      { label: "Quantity", value: `${row.quantity.toLocaleString()} pcs` },
+                      { label: "Rate / Brick", value: formatMoney(row.ratePerBrick) },
+                      { label: "Cement Bags Used", value: String(row.cementBagsUsed) },
+                      { label: "Labours", value: row.labours || "—" },
+                      { label: "Total Amount", value: formatMoney(row.totalAmount) },
+                      { label: "Notes", value: row.notes || "—" },
+                    ],
+                  })}
+                  onDelete={(row) =>
+                    setDeletingItem({
+                      kind: "token",
+                      id: row.id,
+                      label: `${row.brickType} (${row.workDate})`,
+                    })
+                  }
+                />
               )}
             </CardContent>
           </Card>
@@ -723,53 +747,78 @@ export function ManufacturingManager() {
                   </EmptyHeader>
                 </Empty>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Destination</TableHead>
-                      <TableHead>Brick &amp; Qty</TableHead>
-                      <TableHead>Labours</TableHead>
-                      <TableHead>Total</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {deliveries.map((row) => (
-                      <TableRow key={row.id}>
-                        <TableCell className="whitespace-nowrap">{row.deliveryDate}</TableCell>
-                        <TableCell className="font-medium">{row.destination}</TableCell>
-                        <TableCell className="text-xs">
+                <DataTable
+                  data={deliveries}
+                  getRowId={(row) => row.id}
+                  searchPlaceholder="Search destination, brick type, labours..."
+                  columns={[
+                    {
+                      id: "date",
+                      header: "Date",
+                      sortValue: (r) => r.deliveryDate,
+                      filterValue: (r) => r.deliveryDate,
+                      className: "whitespace-nowrap",
+                      cell: (row) => row.deliveryDate,
+                    },
+                    {
+                      id: "destination",
+                      header: "Destination",
+                      sortValue: (r) => r.destination,
+                      filterValue: (r) => r.destination,
+                      className: "font-medium",
+                      cell: (row) => row.destination,
+                    },
+                    {
+                      id: "brick",
+                      header: "Brick & Qty",
+                      sortValue: (r) => r.quantity,
+                      filterValue: (r) => r.brickType,
+                      className: "text-xs",
+                      cell: (row) => (
+                        <div>
                           <div>{row.brickType}</div>
                           <div className="font-mono text-muted-foreground">
                             {row.quantity.toLocaleString()} pcs
                           </div>
-                        </TableCell>
-                        <TableCell className="max-w-44 text-xs text-muted-foreground">
-                          {row.labours || "—"}
-                        </TableCell>
-                        <TableCell className="font-mono">{formatMoney(row.totalAmount)}</TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Delete delivery ${row.destination}`}
-                            onClick={() =>
-                              setDeletingItem({
-                                kind: "delivery",
-                                id: row.id,
-                                label: `${row.destination} (${row.deliveryDate})`,
-                              })
-                            }
-                          >
-                            <Trash2Icon />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                        </div>
+                      ),
+                    },
+                    {
+                      id: "labours",
+                      header: "Labours",
+                      filterValue: (r) => r.labours ?? "",
+                      className: "max-w-44 text-xs text-muted-foreground",
+                      cell: (row) => row.labours || "—",
+                    },
+                    {
+                      id: "total",
+                      header: "Total",
+                      sortValue: (r) => r.totalAmount,
+                      className: "font-mono",
+                      cell: (row) => formatMoney(row.totalAmount),
+                    },
+                  ]}
+                  getViewDetails={(row) => ({
+                    title: `Delivery — ${row.destination} (${row.deliveryDate})`,
+                    fields: [
+                      { label: "Date", value: row.deliveryDate },
+                      { label: "Destination", value: row.destination },
+                      { label: "Brick Type", value: row.brickType },
+                      { label: "Quantity", value: `${row.quantity.toLocaleString()} pcs` },
+                      { label: "Rate / Brick", value: formatMoney(row.ratePerBrick) },
+                      { label: "Labours", value: row.labours || "—" },
+                      { label: "Total Amount", value: formatMoney(row.totalAmount) },
+                      { label: "Notes", value: row.notes || "—" },
+                    ],
+                  })}
+                  onDelete={(row) =>
+                    setDeletingItem({
+                      kind: "delivery",
+                      id: row.id,
+                      label: `${row.destination} (${row.deliveryDate})`,
+                    })
+                  }
+                />
               )}
             </CardContent>
           </Card>
@@ -799,48 +848,69 @@ export function ManufacturingManager() {
                   </EmptyHeader>
                 </Empty>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Worker</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead>Days</TableHead>
-                      <TableHead>Total</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {labourWorks.map((row) => (
-                      <TableRow key={row.id}>
-                        <TableCell className="whitespace-nowrap">{row.workDate}</TableCell>
-                        <TableCell className="font-medium">{row.workerName}</TableCell>
-                        <TableCell>
-                          <Badge variant="info">{row.labourRole}</Badge>
-                        </TableCell>
-                        <TableCell className="font-mono">{row.daysWorked}</TableCell>
-                        <TableCell className="font-mono">{formatMoney(row.totalAmount)}</TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Delete labour work ${row.workerName}`}
-                            onClick={() =>
-                              setDeletingItem({
-                                kind: "labour_work",
-                                id: row.id,
-                                label: `${row.workerName} (${row.workDate})`,
-                              })
-                            }
-                          >
-                            <Trash2Icon />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <DataTable
+                  data={labourWorks}
+                  getRowId={(row) => row.id}
+                  searchPlaceholder="Search worker, role, date..."
+                  columns={[
+                    {
+                      id: "date",
+                      header: "Date",
+                      sortValue: (r) => r.workDate,
+                      filterValue: (r) => r.workDate,
+                      className: "whitespace-nowrap",
+                      cell: (row) => row.workDate,
+                    },
+                    {
+                      id: "worker",
+                      header: "Worker",
+                      sortValue: (r) => r.workerName,
+                      filterValue: (r) => r.workerName,
+                      className: "font-medium",
+                      cell: (row) => row.workerName,
+                    },
+                    {
+                      id: "role",
+                      header: "Role",
+                      sortValue: (r) => r.labourRole,
+                      filterValue: (r) => r.labourRole,
+                      cell: (row) => <Badge variant="info">{row.labourRole}</Badge>,
+                    },
+                    {
+                      id: "days",
+                      header: "Days",
+                      sortValue: (r) => r.daysWorked,
+                      className: "font-mono",
+                      cell: (row) => row.daysWorked,
+                    },
+                    {
+                      id: "total",
+                      header: "Total",
+                      sortValue: (r) => r.totalAmount,
+                      className: "font-mono",
+                      cell: (row) => formatMoney(row.totalAmount),
+                    },
+                  ]}
+                  getViewDetails={(row) => ({
+                    title: `Day-Wage — ${row.workerName} (${row.workDate})`,
+                    fields: [
+                      { label: "Date", value: row.workDate },
+                      { label: "Worker", value: row.workerName },
+                      { label: "Role", value: row.labourRole },
+                      { label: "Days Worked", value: String(row.daysWorked) },
+                      { label: "Rate / Day", value: formatMoney(row.ratePerDay) },
+                      { label: "Total Amount", value: formatMoney(row.totalAmount) },
+                      { label: "Notes", value: row.notes || "—" },
+                    ],
+                  })}
+                  onDelete={(row) =>
+                    setDeletingItem({
+                      kind: "labour_work",
+                      id: row.id,
+                      label: `${row.workerName} (${row.workDate})`,
+                    })
+                  }
+                />
               )}
             </CardContent>
           </Card>
