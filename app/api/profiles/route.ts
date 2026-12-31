@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 
 import { getDb } from "@/db"
 import { user } from "@/db/schema"
+import { getCached, invalidateCache } from "@/lib/db/cache"
 import { parsePagination } from "@/lib/db/pagination"
 import { type ProfileRecord, validateProfileInput } from "@/lib/profiles"
 import { isValidRole } from "@/lib/rbac"
@@ -31,41 +32,53 @@ function serializeUserRow(row: {
   }
 }
 
+const PROFILES_TTL_MS = 60 * 1000 // 1 minute
+
 export async function GET(request: Request) {
   try {
-    const db = getDb()
     const { limit, offset } = parsePagination(request.url)
     const { searchParams } = new URL(request.url)
     const roleParam = searchParams.get("role")
+    const validRole = isValidRole(roleParam) ? roleParam : null
+    const cacheKey = `profiles:${validRole ?? "all"}:${limit}:${offset}`
 
-    const baseQuery = db
-      .select({
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-        linkedEntityId: user.linkedEntityId,
-        isActive: user.isActive,
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt,
-      })
-      .from(user)
+    const payload = await getCached(cacheKey, PROFILES_TTL_MS, async () => {
+      const db = getDb()
+      const baseQuery = db
+        .select({
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          phone: user.phone,
+          role: user.role,
+          linkedEntityId: user.linkedEntityId,
+          isActive: user.isActive,
+          createdAt: user.createdAt,
+          updatedAt: user.updatedAt,
+        })
+        .from(user)
 
-    const rows = isValidRole(roleParam)
-      ? await baseQuery
-          .where(eq(user.role, roleParam))
-          .orderBy(desc(user.createdAt))
-          .limit(limit)
-          .offset(offset)
-      : await baseQuery
-          .orderBy(desc(user.createdAt))
-          .limit(limit)
-          .offset(offset)
+      const rows = validRole
+        ? await baseQuery
+            .where(eq(user.role, validRole))
+            .orderBy(desc(user.createdAt))
+            .limit(limit)
+            .offset(offset)
+        : await baseQuery
+            .orderBy(desc(user.createdAt))
+            .limit(limit)
+            .offset(offset)
 
-    return NextResponse.json({
-      profiles: rows.map(serializeUserRow),
-      pagination: { limit, offset },
+      return {
+        profiles: rows.map(serializeUserRow),
+        pagination: { limit, offset },
+      }
+    })
+
+    return NextResponse.json(payload, {
+      headers: {
+        "Cache-Control": "private, max-age=15, stale-while-revalidate=30",
+      },
     })
   } catch (error) {
     const message =
@@ -112,6 +125,7 @@ export async function POST(request: Request) {
       })
       .returning()
 
+    invalidateCache("profiles:")
     return NextResponse.json(
       { profile: serializeUserRow(created) },
       { status: 201 }
@@ -167,6 +181,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Profile not found." }, { status: 404 })
     }
 
+    invalidateCache("profiles:")
     return NextResponse.json({ profile: serializeUserRow(updated) })
   } catch (error) {
     const message =
@@ -198,6 +213,7 @@ export async function DELETE(request: Request) {
     const db = getDb()
     await db.delete(user).where(eq(user.id, id))
 
+    invalidateCache("profiles:")
     return NextResponse.json({ deleted: true, id })
   } catch (error) {
     const message =

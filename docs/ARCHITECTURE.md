@@ -79,5 +79,7 @@ To keep row reads, row writes, and storage well within Turso's free tier indefin
 
 - **Explicit Column Projections:** API routes select only required columns (`db.select({ ... })`) instead of `SELECT *`.
 - **Bounded Pagination (`lib/db/pagination.ts`):** List endpoints use `parsePagination()` (`DEFAULT_PAGE_SIZE = 50`, `MAX_PAGE_SIZE = 100`) and push filters (such as `role`) down to SQL `WHERE` clauses using indexed columns.
-- **Short-Lived HTTP Caching:** Low-churn configuration endpoints (`/api/settings/brick-costs`) return `Cache-Control: private, max-age=30, stale-while-revalidate=60` to avoid redundant Turso reads on repeat navigation.
+- **In-Isolate TTL Cache (`lib/db/cache.ts`):** `getCached(key, ttlMs, loader)` caches low-churn reads in memory per Cloudflare Worker isolate (`5 min` for Settings, `1 min` for Profiles), and `invalidateCache(prefix)` clears matching keys immediately on `POST`, `PATCH`, and `DELETE`.
+- **Browser HTTP Caching:** Read endpoints return `Cache-Control` (`private, max-age=60, stale-while-revalidate=120` for Settings; `private, max-age=15, stale-while-revalidate=30` for Profiles), and client fetches respect these headers instead of forcing `no-store`.
+- **PWA Asset Caching (`public/sw.js`):** `/_next/static/`, `/icons/`, and `/logos/` use stale-while-revalidate while `/api/*` remains network-only.
 - **Archive-Before-Purge (`lib/db/retention.ts`):** `archiveAndPurgeFieldEntries()` exports older operational rows to Backblaze B2 as CSV, logs the `b2_key` in `export_archives`, and purges raw rows from Turso so database size stays compact forever.

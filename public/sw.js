@@ -1,4 +1,4 @@
-const CACHE_NAME = "atl-desk-shell-v2"
+const CACHE_NAME = "atl-desk-shell-v3"
 const OFFLINE_URL = "/offline"
 
 const PRECACHE_URLS = [
@@ -60,10 +60,11 @@ self.addEventListener("fetch", (event) => {
     return
   }
 
-  // Static Next.js & icon assets: stale-while-revalidate
+  // Static Next.js, icon & logo assets: stale-while-revalidate
   if (
     url.pathname.startsWith("/_next/static/") ||
-    url.pathname.startsWith("/icons/")
+    url.pathname.startsWith("/icons/") ||
+    url.pathname.startsWith("/logos/")
   ) {
     event.respondWith(
       caches.match(request).then((cached) => {

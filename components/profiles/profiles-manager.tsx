@@ -134,7 +134,7 @@ export function ProfilesManager() {
 
     async function loadProfiles() {
       try {
-        const response = await fetch("/api/profiles", { cache: "no-store" })
+        const response = await fetch("/api/profiles")
         const data = (await response.json()) as {
           profiles?: ProfileRecord[]
           error?: string

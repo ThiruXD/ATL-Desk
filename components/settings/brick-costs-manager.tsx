@@ -112,9 +112,7 @@ export function BrickCostsManager() {
 
     async function fetchInitialCosts() {
       try {
-        const response = await fetch("/api/settings/brick-costs", {
-          cache: "no-store",
-        })
+        const response = await fetch("/api/settings/brick-costs")
         const data = (await response.json()) as {
           manufacturing?: BrickCostRecord[]
           delivery?: BrickCostRecord[]

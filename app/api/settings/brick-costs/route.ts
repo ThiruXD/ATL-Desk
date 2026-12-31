@@ -7,6 +7,7 @@ import {
   brickManufacturingCosts,
   labourDayWages,
 } from "@/db/schema"
+import { getCached, invalidateCache } from "@/lib/db/cache"
 import {
   type BrickCostRecord,
   type LabourDayWageRecord,
@@ -45,54 +46,58 @@ function serializeWageRow(row: {
   }
 }
 
+const SETTINGS_CACHE_KEY = "settings:brick-costs"
+const SETTINGS_TTL_MS = 5 * 60 * 1000 // 5 minutes
+
 export async function GET() {
   try {
-    const db = getDb()
-    const [manufacturing, delivery, dayWages] = await Promise.all([
-      db
-        .select({
-          id: brickManufacturingCosts.id,
-          brickType: brickManufacturingCosts.brickType,
-          costPerBrick: brickManufacturingCosts.costPerBrick,
-          isActive: brickManufacturingCosts.isActive,
-          updatedAt: brickManufacturingCosts.updatedAt,
-        })
-        .from(brickManufacturingCosts)
-        .orderBy(asc(brickManufacturingCosts.brickType)),
-      db
-        .select({
-          id: brickDeliveryCosts.id,
-          brickType: brickDeliveryCosts.brickType,
-          costPerBrick: brickDeliveryCosts.costPerBrick,
-          isActive: brickDeliveryCosts.isActive,
-          updatedAt: brickDeliveryCosts.updatedAt,
-        })
-        .from(brickDeliveryCosts)
-        .orderBy(asc(brickDeliveryCosts.brickType)),
-      db
-        .select({
-          id: labourDayWages.id,
-          labourRole: labourDayWages.labourRole,
-          costPerDay: labourDayWages.costPerDay,
-          isActive: labourDayWages.isActive,
-          updatedAt: labourDayWages.updatedAt,
-        })
-        .from(labourDayWages)
-        .orderBy(asc(labourDayWages.labourRole)),
-    ])
+    const payload = await getCached(SETTINGS_CACHE_KEY, SETTINGS_TTL_MS, async () => {
+      const db = getDb()
+      const [manufacturing, delivery, dayWages] = await Promise.all([
+        db
+          .select({
+            id: brickManufacturingCosts.id,
+            brickType: brickManufacturingCosts.brickType,
+            costPerBrick: brickManufacturingCosts.costPerBrick,
+            isActive: brickManufacturingCosts.isActive,
+            updatedAt: brickManufacturingCosts.updatedAt,
+          })
+          .from(brickManufacturingCosts)
+          .orderBy(asc(brickManufacturingCosts.brickType)),
+        db
+          .select({
+            id: brickDeliveryCosts.id,
+            brickType: brickDeliveryCosts.brickType,
+            costPerBrick: brickDeliveryCosts.costPerBrick,
+            isActive: brickDeliveryCosts.isActive,
+            updatedAt: brickDeliveryCosts.updatedAt,
+          })
+          .from(brickDeliveryCosts)
+          .orderBy(asc(brickDeliveryCosts.brickType)),
+        db
+          .select({
+            id: labourDayWages.id,
+            labourRole: labourDayWages.labourRole,
+            costPerDay: labourDayWages.costPerDay,
+            isActive: labourDayWages.isActive,
+            updatedAt: labourDayWages.updatedAt,
+          })
+          .from(labourDayWages)
+          .orderBy(asc(labourDayWages.labourRole)),
+      ])
 
-    return NextResponse.json(
-      {
+      return {
         manufacturing: manufacturing.map(serializeBrickRow),
         delivery: delivery.map(serializeBrickRow),
         dayWages: dayWages.map(serializeWageRow),
-      },
-      {
-        headers: {
-          "Cache-Control": "private, max-age=30, stale-while-revalidate=60",
-        },
       }
-    )
+    })
+
+    return NextResponse.json(payload, {
+      headers: {
+        "Cache-Control": "private, max-age=60, stale-while-revalidate=120",
+      },
+    })
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to load cost settings."
@@ -138,6 +143,7 @@ export async function POST(request: Request) {
         })
         .returning()
 
+      invalidateCache("settings:")
       return NextResponse.json(
         { item: serializeWageRow(created) },
         { status: 201 }
@@ -161,6 +167,7 @@ export async function POST(request: Request) {
       })
       .returning()
 
+    invalidateCache("settings:")
     return NextResponse.json(
       { item: serializeBrickRow(created) },
       { status: 201 }
@@ -214,6 +221,7 @@ export async function PATCH(request: Request) {
         return NextResponse.json({ error: "Entry not found." }, { status: 404 })
       }
 
+      invalidateCache("settings:")
       return NextResponse.json({ item: serializeWageRow(updated) })
     }
 
@@ -237,6 +245,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Entry not found." }, { status: 404 })
     }
 
+    invalidateCache("settings:")
     return NextResponse.json({ item: serializeBrickRow(updated) })
   } catch (error) {
     const message =
@@ -282,6 +291,7 @@ export async function DELETE(request: Request) {
       await db.delete(table).where(eq(table.id, id))
     }
 
+    invalidateCache("settings:")
     return NextResponse.json({ deleted: true, id })
   } catch (error) {
     const message =
