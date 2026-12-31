@@ -880,10 +880,11 @@ export function ConstructionManager() {
                 {pBrickReqs.map((row, idx) => (
                   <div
                     key={idx}
-                    className="grid grid-cols-[1fr_90px_90px_auto] gap-2"
+                    className="grid grid-cols-[1fr_1fr_auto] gap-2 rounded-md border p-2 sm:grid-cols-[1fr_90px_90px_auto] sm:border-0 sm:p-0"
                   >
                     <Input
                       placeholder="Brick type"
+                      className="col-span-3 sm:col-span-1"
                       value={row.brickType}
                       onChange={(e) =>
                         setPBrickReqs((prev) =>
@@ -1007,7 +1008,7 @@ export function ConstructionManager() {
                   </SelectContent>
                 </Select>
               </Field>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="mt-date">Date</FieldLabel>
                   <Input
@@ -1028,7 +1029,7 @@ export function ConstructionManager() {
                   />
                 </Field>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="mt-floor">Floor / Section</FieldLabel>
                   <Input
@@ -1050,7 +1051,7 @@ export function ConstructionManager() {
                   />
                 </Field>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="mt-qty">Quantity (bricks)</FieldLabel>
                   <Input

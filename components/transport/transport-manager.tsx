@@ -995,7 +995,7 @@ export function TransportManager() {
               </FieldGroup>
             ) : (
               <FieldGroup>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field>
                     <FieldLabel htmlFor="tl-date">Date</FieldLabel>
                     <Input
@@ -1082,7 +1082,7 @@ export function TransportManager() {
                         </Select>
                       </Field>
                     )}
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <Field>
                         <FieldLabel htmlFor="tl-btype">Brick Type</FieldLabel>
                         <Input
@@ -1117,7 +1117,7 @@ export function TransportManager() {
                         placeholder="e.g. M-sand, P-sand, 6mm stones, Cement"
                       />
                     </Field>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <Field>
                         <FieldLabel htmlFor="tl-tons">Tons</FieldLabel>
                         <Input
@@ -1143,7 +1143,7 @@ export function TransportManager() {
                   </>
                 )}
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {vehicleSelectItems.length > 0 && (
                     <Field>
                       <FieldLabel htmlFor="tl-veh">Vehicle</FieldLabel>
@@ -1193,7 +1193,7 @@ export function TransportManager() {
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field>
                     <FieldLabel htmlFor="tl-count">Load Count</FieldLabel>
                     <Input
