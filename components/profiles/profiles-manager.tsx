@@ -324,6 +324,7 @@ export function ProfilesManager() {
   async function handleUpdate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!editingProfile || submitLockRef.current || isSubmitting) return
+    setFormError(null)
 
     submitLockRef.current = true
     setIsSubmitting(true)
@@ -356,7 +357,7 @@ export function ProfilesManager() {
       }
 
       if (!response.ok || !data.profile) {
-        setError(data.error ?? "Failed to update profile.")
+        setFormError(data.error ?? "Failed to update profile.")
         return
       }
 
@@ -365,7 +366,7 @@ export function ProfilesManager() {
       )
       setEditingProfile(null)
     } catch {
-      setError("Failed to update profile.")
+      setFormError("Failed to update profile.")
     } finally {
       submitLockRef.current = false
       setIsSubmitting(false)
