@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
+import { useRouter } from "next/navigation"
 import {
   AlertCircleIcon,
   ExternalLinkIcon,
@@ -66,6 +66,7 @@ function getInitials(name: string) {
 }
 
 export function LabourManagerPortal() {
+  const router = useRouter()
   const [labours, setLabours] = React.useState<LabourProfileRow[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
@@ -202,13 +203,12 @@ export function LabourManagerPortal() {
         <CardHeader>
           <CardTitle>Assigned Labours</CardTitle>
           <CardDescription>
-            Labours assigned to you with Aadhar, join date, and individual
-            portal links.
+            Labours assigned to you with join date, status, and portal actions.
           </CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <TableSkeleton columns={5} rows={4} />
+            <TableSkeleton columns={3} rows={4} />
           ) : labours.length === 0 ? (
             <Empty>
               <EmptyHeader>
@@ -259,12 +259,6 @@ export function LabourManagerPortal() {
                   cell: (l) => formatDisplayDate(l.joinedDate),
                 },
                 {
-                  id: "aadhar",
-                  header: "Aadhar",
-                  className: "font-mono text-xs",
-                  cell: (l) => l.aadharNumber ?? "—",
-                },
-                {
                   id: "status",
                   header: "Status",
                   cell: (l) => (
@@ -273,20 +267,12 @@ export function LabourManagerPortal() {
                     </Badge>
                   ),
                 },
+              ]}
+              extraActions={(l) => [
                 {
-                  id: "portal",
-                  header: "Portal",
-                  cell: (l) => (
-                    <Button
-                      nativeButton={false}
-                      render={<Link href={`/labour?labourId=${l.id}`} />}
-                      variant="ghost"
-                      size="xs"
-                    >
-                      <ExternalLinkIcon data-icon="inline-start" />
-                      View
-                    </Button>
-                  ),
+                  label: "View",
+                  icon: <ExternalLinkIcon />,
+                  onClick: () => router.push(`/labour?labourId=${l.id}`),
                 },
               ]}
               onEdit={(l) => openEditEmail(l)}
