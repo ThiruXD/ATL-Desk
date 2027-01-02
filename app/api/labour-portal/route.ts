@@ -3,6 +3,8 @@ import { NextResponse } from "next/server"
 
 import { getDb } from "@/db"
 import {
+  brickDeliveryCosts,
+  brickManufacturingCosts,
   labourAttendance,
   labourLedger,
   manufacturingDeliveries,
@@ -354,6 +356,8 @@ export async function GET(request: Request) {
         candidateDayWages,
         candidateTokens,
         candidateDeliveries,
+        mfgCostRows,
+        deliveryCostRows,
       ] = await Promise.all([
           db
             .select({
@@ -439,31 +443,98 @@ export async function GET(request: Request) {
             .orderBy(desc(manufacturingDeliveries.deliveryDate))
             .limit(limit)
             .offset(offset),
+          db
+            .select({
+              brickType: brickManufacturingCosts.brickType,
+              costPerBrick: brickManufacturingCosts.costPerBrick,
+              isActive: brickManufacturingCosts.isActive,
+            })
+            .from(brickManufacturingCosts),
+          db
+            .select({
+              brickType: brickDeliveryCosts.brickType,
+              workType: brickDeliveryCosts.workType,
+              costPerBrick: brickDeliveryCosts.costPerBrick,
+              isActive: brickDeliveryCosts.isActive,
+            })
+            .from(brickDeliveryCosts),
         ])
+
+      const mfgCostMap = new Map<string, number>()
+      for (const row of mfgCostRows) {
+        const key = row.brickType.trim().toLowerCase()
+        if (row.isActive || !mfgCostMap.has(key)) {
+          mfgCostMap.set(key, row.costPerBrick)
+        }
+      }
+
+      const deliveryCostMap = new Map<string, number>()
+      const deliveryBrickFallbackMap = new Map<string, number>()
+      for (const row of deliveryCostRows) {
+        const brickKey = row.brickType.trim().toLowerCase()
+        const workKey = row.workType.trim().toLowerCase()
+        const fullKey = `${brickKey}::${workKey}`
+        if (row.isActive || !deliveryCostMap.has(fullKey)) {
+          deliveryCostMap.set(fullKey, row.costPerBrick)
+        }
+        if (row.isActive || !deliveryBrickFallbackMap.has(brickKey)) {
+          deliveryBrickFallbackMap.set(brickKey, row.costPerBrick)
+        }
+      }
 
       const ownDayWages = candidateDayWages
         .filter((w) => containsWorkerName(w.workerName, profileRow.name))
-        .map((w) => ({
-          ...w,
-          ownShare:
-            Math.round((w.totalAmount / splitCount(w.workerName)) * 100) / 100,
-        }))
+        .map((w) => {
+          const labourCount = splitCount(w.workerName)
+          return {
+            ...w,
+            labourCount,
+            ownShare:
+              Math.round((w.totalAmount / labourCount) * 100) / 100,
+          }
+        })
 
       const ownTokens = candidateTokens
         .filter((t) => containsWorkerName(t.labours, profileRow.name))
-        .map((t) => ({
-          ...t,
-          ownShare:
-            Math.round((t.totalAmount / splitCount(t.labours)) * 100) / 100,
-        }))
+        .map((t) => {
+          const configuredRate = mfgCostMap.get(
+            t.brickType.trim().toLowerCase()
+          )
+          const ratePerBrick = configuredRate ?? t.ratePerBrick
+          const totalAmount =
+            Math.round(t.quantity * ratePerBrick * 100) / 100
+          const labourCount = splitCount(t.labours)
+          return {
+            ...t,
+            ratePerBrick,
+            totalAmount,
+            labourCount,
+            ownShare: Math.round((totalAmount / labourCount) * 100) / 100,
+          }
+        })
 
       const ownDeliveries = candidateDeliveries
         .filter((d) => containsWorkerName(d.labours, profileRow.name))
-        .map((d) => ({
-          ...d,
-          ownShare:
-            Math.round((d.totalAmount / splitCount(d.labours)) * 100) / 100,
-        }))
+        .map((d) => {
+          const brickKey = d.brickType.trim().toLowerCase()
+          const workKey = (d.deliveryWork ?? "Ground Floor")
+            .trim()
+            .toLowerCase()
+          const configuredRate =
+            deliveryCostMap.get(`${brickKey}::${workKey}`) ??
+            deliveryBrickFallbackMap.get(brickKey)
+          const ratePerBrick = configuredRate ?? d.ratePerBrick
+          const totalAmount =
+            Math.round(d.quantity * ratePerBrick * 100) / 100
+          const labourCount = splitCount(d.labours)
+          return {
+            ...d,
+            ratePerBrick,
+            totalAmount,
+            labourCount,
+            ownShare: Math.round((totalAmount / labourCount) * 100) / 100,
+          }
+        })
 
       const totalPresentDays = attendanceRows.filter(
         (a) => a.status === "present"

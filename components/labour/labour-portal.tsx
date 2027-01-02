@@ -51,6 +51,7 @@ interface OwnWorkRow {
   labourRole: string
   ratePerDay: number
   totalAmount: number
+  labourCount: number
   ownShare: number
   notes: string | null
 }
@@ -66,6 +67,7 @@ interface OwnTokenRow {
   cementBagsUsed: number
   labours: string | null
   notes: string | null
+  labourCount: number
   ownShare: number
 }
 
@@ -82,6 +84,7 @@ interface OwnDeliveryRow {
   vehicle: string | null
   labours: string | null
   notes: string | null
+  labourCount: number
   ownShare: number
 }
 
@@ -465,7 +468,15 @@ export function LabourPortal() {
                       header: "Your Share",
                       sortValue: (t) => t.ownShare,
                       className: "font-mono font-medium",
-                      cell: (t) => formatMoney(t.ownShare),
+                      cell: (t) => (
+                        <div>
+                          <div>{formatMoney(t.ownShare)}</div>
+                          <div className="text-[11px] font-normal text-muted-foreground">
+                            ÷ {t.labourCount}{" "}
+                            {t.labourCount === 1 ? "labour" : "labours"}
+                          </div>
+                        </div>
+                      ),
                     },
                   ]}
                   getViewDetails={(t) => ({
@@ -594,7 +605,15 @@ export function LabourPortal() {
                       header: "Your Share",
                       sortValue: (d) => d.ownShare,
                       className: "font-mono font-medium",
-                      cell: (d) => formatMoney(d.ownShare),
+                      cell: (d) => (
+                        <div>
+                          <div>{formatMoney(d.ownShare)}</div>
+                          <div className="text-[11px] font-normal text-muted-foreground">
+                            ÷ {d.labourCount}{" "}
+                            {d.labourCount === 1 ? "labour" : "labours"}
+                          </div>
+                        </div>
+                      ),
                     },
                   ]}
                   getViewDetails={(d) => ({
@@ -691,7 +710,15 @@ export function LabourPortal() {
                       header: "Your Share",
                       sortValue: (w) => w.ownShare,
                       className: "font-mono font-medium",
-                      cell: (w) => formatMoney(w.ownShare),
+                      cell: (w) => (
+                        <div>
+                          <div>{formatMoney(w.ownShare)}</div>
+                          <div className="text-[11px] font-normal text-muted-foreground">
+                            ÷ {w.labourCount}{" "}
+                            {w.labourCount === 1 ? "labour" : "labours"}
+                          </div>
+                        </div>
+                      ),
                     },
                   ]}
                   getViewDetails={(w) => ({
