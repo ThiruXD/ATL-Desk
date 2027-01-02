@@ -4,8 +4,10 @@ import * as React from "react"
 import {
   AlertCircleIcon,
   ArrowLeftIcon,
+  CheckCircle2Icon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  KeyRoundIcon,
   PlusIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
@@ -18,7 +20,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { FlippableAvatar } from "@/components/ui/flippable-avatar"
-import { useSession } from "@/lib/auth-client"
+import { authClient, useSession } from "@/lib/auth-client"
 import {
   DICEBEAR_STYLES,
   DICEBEAR_VARIANT_SEEDS,
@@ -197,6 +199,10 @@ export function ProfilesManager() {
   const [deletingProfile, setDeletingProfile] =
     React.useState<ProfileRecord | null>(null)
   const [isDeleting, setIsDeleting] = React.useState(false)
+  const [sendingResetId, setSendingResetId] = React.useState<string | null>(
+    null
+  )
+  const [resetNotice, setResetNotice] = React.useState<string | null>(null)
 
   React.useEffect(() => {
     let cancelled = false
@@ -414,6 +420,34 @@ export function ProfilesManager() {
     }
   }
 
+  async function handleSendPasswordReset(profile: ProfileRecord) {
+    if (sendingResetId) return
+    setError(null)
+    setResetNotice(null)
+    setSendingResetId(profile.id)
+    try {
+      const redirectTo =
+        typeof window !== "undefined"
+          ? `${window.location.origin}/reset-password`
+          : "/reset-password"
+      const result = await authClient.requestPasswordReset({
+        email: profile.email,
+        redirectTo,
+      })
+      if (result.error) {
+        setError(result.error.message ?? "Could not send password reset email.")
+        return
+      }
+      setResetNotice(
+        `Password reset email requested for ${profile.name} (${profile.email}).`
+      )
+    } catch {
+      setError("Network error while sending password reset email.")
+    } finally {
+      setSendingResetId(null)
+    }
+  }
+
   const labourManagerOptions = React.useMemo(
     () =>
       profiles
@@ -439,6 +473,14 @@ export function ProfilesManager() {
 
   return (
     <div className="flex flex-col gap-6">
+      {resetNotice && (
+        <Alert>
+          <CheckCircle2Icon />
+          <AlertTitle>Password Reset Sent</AlertTitle>
+          <AlertDescription>{resetNotice}</AlertDescription>
+        </Alert>
+      )}
+
       {error && (
         <Alert variant={setupRequired ? "default" : "destructive"}>
           <AlertCircleIcon />
@@ -697,6 +739,16 @@ export function ProfilesManager() {
                     ],
                   })}
                   onEdit={(profile) => openEditDialog(profile)}
+                  extraActions={(profile) => [
+                    {
+                      label:
+                        sendingResetId === profile.id
+                          ? "Sending Reset..."
+                          : "Reset Password",
+                      icon: <KeyRoundIcon />,
+                      onClick: () => void handleSendPasswordReset(profile),
+                    },
+                  ]}
                   onDelete={(profile) => setDeletingProfile(profile)}
                   onBulkDelete={handleBulkDelete}
                   exportFileName="atl-profiles"

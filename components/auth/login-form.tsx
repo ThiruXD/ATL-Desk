@@ -8,7 +8,6 @@ import {
   CheckCircle2Icon,
   EyeIcon,
   EyeOffIcon,
-  KeyRoundIcon,
   LogInIcon,
   MailIcon,
 } from "lucide-react"

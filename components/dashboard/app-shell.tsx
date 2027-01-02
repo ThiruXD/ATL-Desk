@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
   ChevronsUpDownIcon,
+  KeyRoundIcon,
   LogInIcon,
   LogOutIcon,
   ShieldCheckIcon,
@@ -13,7 +14,7 @@ import {
 
 import { BrandLogo } from "@/components/brand-logo"
 import { ThemeToggle } from "@/components/theme-toggle"
-import { signOut, useSession } from "@/lib/auth-client"
+import { authClient, signOut, useSession } from "@/lib/auth-client"
 import { isValidRole, ROLE_METADATA } from "@/lib/rbac"
 import { Button } from "@/components/ui/button"
 import { FlippableAvatar } from "@/components/ui/flippable-avatar"
@@ -254,6 +255,23 @@ export function AppShell({
                         <ShieldCheckIcon />
                         <span>Role &amp; Permissions</span>
                       </DropdownMenuItem>
+                      {sessionUser?.email && (
+                        <DropdownMenuItem
+                          onClick={() => {
+                            const redirectTo =
+                              typeof window !== "undefined"
+                                ? `${window.location.origin}/reset-password`
+                                : "/reset-password"
+                            void authClient.requestPasswordReset({
+                              email: sessionUser.email!,
+                              redirectTo,
+                            })
+                          }}
+                        >
+                          <KeyRoundIcon />
+                          <span>Reset Password</span>
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuSeparator />
                       {sessionUser ? (
                         <DropdownMenuItem
