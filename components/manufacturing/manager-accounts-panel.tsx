@@ -112,7 +112,7 @@ export function ManagerAccountsPanel({
   const [ledger, setLedger] = React.useState<ManagerLedgerRow[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
-  const [subTab, setSubTab] = React.useState<"accounts" | "ledger">("accounts")
+  const [subTab, setSubTab] = React.useState<"ledger" | "accounts">("ledger")
   const [unwrap, setUnwrap] = React.useState<Record<string, boolean>>({})
   const [filteredManagers, setFilteredManagers] = React.useState<
     readonly ManagerAccountRow[] | null
@@ -591,18 +591,18 @@ export function ManagerAccountsPanel({
 
       <Tabs
         value={subTab}
-        onValueChange={(v) => setSubTab(v as "accounts" | "ledger")}
+        onValueChange={(v) => setSubTab(v as "ledger" | "accounts")}
         className="flex flex-col gap-4"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <TabsList className="grid h-auto w-full grid-cols-2 sm:inline-flex sm:h-8 sm:w-fit">
+            <TabsTrigger value="ledger" className="min-w-0 px-2 py-1.5 sm:px-3">
+              <WalletIcon className="hidden sm:block" />
+              <span className="truncate">Payout Ledger</span>
+            </TabsTrigger>
             <TabsTrigger value="accounts" className="min-w-0 px-2 py-1.5 sm:px-3">
               <UsersIcon className="hidden sm:block" />
               <span className="truncate">Labour Manager Accounts</span>
-            </TabsTrigger>
-            <TabsTrigger value="ledger" className="min-w-0 px-2 py-1.5 sm:px-3">
-              <WalletIcon className="hidden sm:block" />
-              <span className="truncate">Manager Payout &amp; Advance Ledger</span>
             </TabsTrigger>
           </TabsList>
 
@@ -805,6 +805,11 @@ export function ManagerAccountsPanel({
               data={ledger}
               getRowId={(r) => r.id}
               getDateValue={(r) => r.entryDate}
+              filterOptions={managers.map((m) => ({
+                value: m.id,
+                label: m.name,
+              }))}
+              getFilterCategory={(r) => r.managerId}
               columns={[
                 {
                   id: "date",
