@@ -841,10 +841,12 @@ export function ManufacturingManager({
         qty: prevType.qty + d.quantity,
         pay: Math.round((prevType.pay + d.totalAmount) * 100) / 100,
       })
-      if (d.driver && d.driver.toLowerCase() !== "none") {
-        totalLoads += 1
-        byDriver.set(d.driver, (byDriver.get(d.driver) ?? 0) + 1)
-      }
+      const driverLabel =
+        d.driver && d.driver.trim() && d.driver.trim().toLowerCase() !== "none"
+          ? d.driver.trim()
+          : "None"
+      totalLoads += 1
+      byDriver.set(driverLabel, (byDriver.get(driverLabel) ?? 0) + 1)
     }
     return {
       totalBricks,
@@ -862,9 +864,9 @@ export function ManufacturingManager({
     for (const w of rows) {
       const workerCount = w.workerName
         ? w.workerName
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean).length || 1
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean).length || 1
         : 1
       totalShifts += workerCount
       totalPay += w.totalAmount
@@ -1642,11 +1644,11 @@ export function ManufacturingManager({
                   onDelete={
                     canWrite
                       ? (row) =>
-                          setDeletingItem({
-                            kind: "token",
-                            id: row.id,
-                            label: `${row.brickType} (${formatDisplayDate(row.workDate)})`,
-                          })
+                        setDeletingItem({
+                          kind: "token",
+                          id: row.id,
+                          label: `${row.brickType} (${formatDisplayDate(row.workDate)})`,
+                        })
                       : undefined
                   }
                   onBulkDelete={
@@ -1794,22 +1796,22 @@ export function ManufacturingManager({
                   extraActions={
                     canWrite
                       ? (row) => [
-                          {
-                            label: "Duplicate",
-                            icon: <CopyIcon />,
-                            onClick: () => setDuplicateTarget(row),
-                          },
-                        ]
+                        {
+                          label: "Duplicate",
+                          icon: <CopyIcon />,
+                          onClick: () => setDuplicateTarget(row),
+                        },
+                      ]
                       : undefined
                   }
                   onDelete={
                     canWrite
                       ? (row) =>
-                          setDeletingItem({
-                            kind: "delivery",
-                            id: row.id,
-                            label: `${row.destination} (${formatDisplayDate(row.deliveryDate)})`,
-                          })
+                        setDeletingItem({
+                          kind: "delivery",
+                          id: row.id,
+                          label: `${row.destination} (${formatDisplayDate(row.deliveryDate)})`,
+                        })
                       : undefined
                   }
                   onBulkDelete={
@@ -1934,11 +1936,11 @@ export function ManufacturingManager({
                   onDelete={
                     canWrite
                       ? (row) =>
-                          setDeletingItem({
-                            kind: "labour_work",
-                            id: row.id,
-                            label: `${row.workerName} (${formatDisplayDate(row.workDate)})`,
-                          })
+                        setDeletingItem({
+                          kind: "labour_work",
+                          id: row.id,
+                          label: `${row.workerName} (${formatDisplayDate(row.workDate)})`,
+                        })
                       : undefined
                   }
                   onBulkDelete={
