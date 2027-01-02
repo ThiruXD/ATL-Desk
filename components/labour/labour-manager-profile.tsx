@@ -123,61 +123,68 @@ export function LabourManagerProfile() {
         profile && (
           <>
             <Card>
-              <CardContent className="flex flex-col items-center gap-5 pt-8 pb-6 text-center">
-                <FlippableAvatar
-                  size="2xl"
-                  className="rounded-full ring-2 ring-border ring-offset-2 ring-offset-background"
-                  image={profile.image}
-                  dicebearUrl={profile.dicebearUrl}
-                  seed={profile.email || profile.name}
-                  name={profile.name}
-                  initials={getInitials(profile.name)}
-                />
+              <CardContent className="flex flex-col items-center gap-6 pt-8 pb-6 text-center md:flex-row md:items-center md:justify-between md:py-6 md:text-left">
+                <div className="flex flex-col items-center gap-5 md:flex-row md:items-center md:gap-6">
+                  <FlippableAvatar
+                    size="2xl"
+                    className="rounded-full ring-2 ring-border ring-offset-2 ring-offset-background"
+                    image={profile.image}
+                    dicebearUrl={profile.dicebearUrl}
+                    seed={profile.email || profile.name}
+                    name={profile.name}
+                    initials={getInitials(profile.name)}
+                  />
 
-                <div className="flex max-w-md flex-col items-center gap-1.5">
-                  <h2 className="text-xl font-semibold tracking-tight">
-                    {profile.name}
-                  </h2>
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <Badge variant="info">{roleMeta.label}</Badge>
-                    <Badge
-                      variant={profile.isActive ? "success" : "secondary"}
-                    >
-                      {profile.isActive ? "Active" : "Inactive"}
-                    </Badge>
+                  <div className="flex flex-col items-center gap-3 md:items-start">
+                    <div className="flex flex-col items-center gap-1.5 md:items-start">
+                      <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
+                        <h2 className="text-xl font-semibold tracking-tight">
+                          {profile.name}
+                        </h2>
+                        <Badge variant="info">{roleMeta.label}</Badge>
+                        <Badge
+                          variant={profile.isActive ? "success" : "secondary"}
+                        >
+                          {profile.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {profile.email}
+                        {profile.phone ? ` · ${profile.phone}` : ""}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setAvatarDialogOpen(true)}
+                      >
+                        <SparklesIcon data-icon="inline-start" />
+                        Edit Avatar
+                      </Button>
+                      {profile.image?.trim() && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            void downloadProfileImage(
+                              profile.image!,
+                              profile.name
+                            )
+                          }
+                        >
+                          <DownloadIcon data-icon="inline-start" />
+                          Download Photo
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    {profile.email}
-                    {profile.phone ? ` · ${profile.phone}` : ""}
-                  </p>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setAvatarDialogOpen(true)}
-                  >
-                    <SparklesIcon data-icon="inline-start" />
-                    Edit Avatar
-                  </Button>
-                  {profile.image?.trim() && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        void downloadProfileImage(profile.image!, profile.name)
-                      }
-                    >
-                      <DownloadIcon data-icon="inline-start" />
-                      Download Photo
-                    </Button>
-                  )}
-                </div>
-
-                <div className="grid w-full max-w-lg grid-cols-2 gap-4 border-t pt-4 text-xs sm:grid-cols-3">
+                <div className="grid w-full max-w-lg grid-cols-2 gap-4 border-t pt-4 text-xs sm:grid-cols-3 md:w-auto md:max-w-none md:grid-cols-3 md:gap-6 md:border-t-0 md:border-l md:pt-0 md:pl-8">
                   <div>
                     <div className="text-muted-foreground">Assigned Labours</div>
                     <div className="mt-0.5 font-medium">

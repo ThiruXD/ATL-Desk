@@ -74,7 +74,7 @@ export function FlippableAvatar({
             ? "size-6"
             : "size-8"
   const avatarSize =
-    size === "2xl" || size === "xl" ? "lg" : size
+    size === "2xl" || size === "xl" ? "full" : size
 
   return (
     <span
