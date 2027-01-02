@@ -54,10 +54,6 @@ export function LoginForm() {
         : getDefaultRouteForRole(signedInSessionUser.role)
     window.location.replace(destination)
   }, [isSessionPending, signedInSessionUser])
-
-  if (!isSessionPending && signedInSessionUser?.id) {
-    return null
-  }
   const [error, setError] = React.useState<string | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
 
@@ -164,6 +160,10 @@ export function LoginForm() {
       submitLockRef.current = false
       setIsSubmitting(false)
     }
+  }
+
+  if (!isSessionPending && signedInSessionUser?.id) {
+    return null
   }
 
   return (
