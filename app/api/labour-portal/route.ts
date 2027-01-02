@@ -56,9 +56,84 @@ export async function GET(request: Request) {
     const currentUserId = sessionUser.id
 
     const { searchParams } = new URL(request.url)
-    const scope = searchParams.get("scope") === "labour" ? "labour" : "manager"
+    const scopeParam = searchParams.get("scope")
+    const scope =
+      scopeParam === "labour"
+        ? "labour"
+        : scopeParam === "profile"
+          ? "profile"
+          : "manager"
     const { limit, offset } = parsePagination(request.url)
     const userRole = sessionUser.role ?? "labour"
+
+    if (scope === "profile") {
+      if (!MANAGER_ROLES.has(userRole)) {
+        return NextResponse.json(
+          { error: "Only Labour Manager or Admin can access this profile." },
+          { status: 403 }
+        )
+      }
+
+      const cacheKey = `labour-portal:profile:${currentUserId}`
+      const payload = await getCached(
+        cacheKey,
+        LABOUR_PORTAL_TTL_MS,
+        async () => {
+          const db = getDb()
+          const [profileRow] = await db
+            .select({
+              id: user.id,
+              name: user.name,
+              email: user.email,
+              phone: user.phone,
+              image: user.image,
+              dicebearUrl: user.dicebearUrl,
+              role: user.role,
+              joinedDate: user.joinedDate,
+              aadharNumber: user.aadharNumber,
+              isActive: user.isActive,
+              createdAt: user.createdAt,
+            })
+            .from(user)
+            .where(eq(user.id, currentUserId))
+            .limit(1)
+
+          if (!profileRow) return null
+
+          const assignedRows = await db
+            .select({ isActive: user.isActive })
+            .from(user)
+            .where(
+              and(
+                eq(user.role, "labour"),
+                eq(user.labourManagerId, currentUserId)
+              )
+            )
+
+          return {
+            profile: {
+              ...profileRow,
+              createdAt: profileRow.createdAt.toISOString(),
+            },
+            assignedLaboursCount: assignedRows.length,
+            activeLaboursCount: assignedRows.filter((r) => r.isActive).length,
+          }
+        }
+      )
+
+      if (!payload) {
+        return NextResponse.json(
+          { error: "Profile not found." },
+          { status: 404 }
+        )
+      }
+
+      return NextResponse.json(payload, {
+        headers: {
+          "Cache-Control": "private, max-age=15, stale-while-revalidate=30",
+        },
+      })
+    }
 
     if (scope === "manager") {
       if (!MANAGER_ROLES.has(userRole)) {
