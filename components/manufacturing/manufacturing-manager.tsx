@@ -26,6 +26,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import { FlippableAvatar } from "@/components/ui/flippable-avatar"
+import { ManagerAccountsPanel } from "@/components/manufacturing/manager-accounts-panel"
 import { useSession } from "@/lib/auth-client"
 import { hasPermission } from "@/lib/rbac"
 import { formatDisplayDate } from "@/lib/utils"
@@ -72,6 +73,7 @@ import type {
 } from "@/lib/settings/brick-costs"
 
 type ManufacturingKind = "token" | "delivery" | "labour_work"
+type ManufacturingTab = ManufacturingKind | "manager_accounts"
 
 interface TokenRow {
   id: string
@@ -165,7 +167,8 @@ export function ManufacturingManager({
   const canWrite =
     !readOnly && (!sessionRole || hasPermission(sessionRole, "manufacturing:write"))
 
-  const [activeTab, setActiveTab] = React.useState<ManufacturingKind>("token")
+  const [activeTab, setActiveTab] =
+    React.useState<ManufacturingTab>("token")
   const [tokens, setTokens] = React.useState<TokenRow[]>([])
   const [deliveries, setDeliveries] = React.useState<DeliveryRow[]>([])
   const [labourWorks, setLabourWorks] = React.useState<LabourWorkRow[]>([])
@@ -1023,6 +1026,7 @@ export function ManufacturingManager({
       </div>
 
       {showStats &&
+        activeTab !== "manager_accounts" &&
         (isLoading ? (
           <div
             className={
@@ -1480,10 +1484,10 @@ export function ManufacturingManager({
       <Tabs
         value={activeTab}
         className="flex flex-col gap-4"
-        onValueChange={(v) => setActiveTab(v as ManufacturingKind)}
+        onValueChange={(v) => setActiveTab(v as ManufacturingTab)}
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <TabsList className="grid h-auto w-full grid-cols-3 sm:inline-flex sm:h-8 sm:w-fit">
+          <TabsList className="grid h-auto w-full grid-cols-4 sm:inline-flex sm:h-8 sm:w-fit">
             <TabsTrigger value="token" className="min-w-0 px-2 py-1.5 sm:px-3">
               <FactoryIcon className="hidden sm:block" />
               <span className="truncate">Tokens</span>
@@ -1496,9 +1500,13 @@ export function ManufacturingManager({
               <CalendarClockIcon className="hidden sm:block" />
               <span className="truncate">Day-Wages</span>
             </TabsTrigger>
+            <TabsTrigger value="manager_accounts" className="min-w-0 px-2 py-1.5 sm:px-3">
+              <UsersIcon className="hidden sm:block" />
+              <span className="truncate">Manager Accounts</span>
+            </TabsTrigger>
           </TabsList>
 
-          {canWrite && (
+          {canWrite && activeTab !== "manager_accounts" && (
             <Button type="button" disabled={isLoading} onClick={openAddDialog}>
               <PlusIcon data-icon="inline-start" />
               {activeTab === "token"
@@ -1951,6 +1959,10 @@ export function ManufacturingManager({
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="manager_accounts">
+          <ManagerAccountsPanel canWrite={canWrite} showStats={showStats} />
         </TabsContent>
       </Tabs>
 
