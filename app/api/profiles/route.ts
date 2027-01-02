@@ -48,20 +48,36 @@ const PROFILES_TTL_MS = 60 * 1000 // 1 minute
 
 export async function GET(request: Request) {
   try {
+    const session = await getAuth().api.getSession({
+      headers: request.headers,
+    })
+    const sessionUser = session?.user as
+      | { id?: string; role?: string }
+      | undefined
+    const isLabourManager = sessionUser?.role === "labour_manager"
+
     const { limit, offset } = parsePagination(request.url)
     const { searchParams } = new URL(request.url)
     const roleParam = searchParams.get("role")
     const compact = searchParams.get("compact") === "1"
     const validRole = isValidRole(roleParam) ? roleParam : null
-    const cacheKey = `profiles:${validRole ?? "all"}:${compact ? "compact" : "full"}:${limit}:${offset}`
+    const managerScope = isLabourManager && sessionUser?.id ? sessionUser.id : "all"
+    const cacheKey = `profiles:${managerScope}:${validRole ?? "all"}:${compact ? "compact" : "full"}:${limit}:${offset}`
 
     const payload = await getCached(cacheKey, PROFILES_TTL_MS, async () => {
       const db = getDb()
 
       if (compact) {
-        const whereClause = validRole
-          ? and(eq(user.role, validRole), eq(user.isActive, true))
-          : eq(user.isActive, true)
+        const whereClause =
+          isLabourManager && sessionUser?.id
+            ? and(
+                eq(user.role, "labour"),
+                eq(user.labourManagerId, sessionUser.id),
+                eq(user.isActive, true)
+              )
+            : validRole
+              ? and(eq(user.role, validRole), eq(user.isActive, true))
+              : eq(user.isActive, true)
 
         const rows = await db
           .select({
@@ -100,16 +116,28 @@ export async function GET(request: Request) {
         })
         .from(user)
 
-      const rows = validRole
-        ? await baseQuery
-            .where(eq(user.role, validRole))
-            .orderBy(desc(user.createdAt))
-            .limit(limit)
-            .offset(offset)
-        : await baseQuery
-            .orderBy(desc(user.createdAt))
-            .limit(limit)
-            .offset(offset)
+      const rows =
+        isLabourManager && sessionUser?.id
+          ? await baseQuery
+              .where(
+                and(
+                  eq(user.role, "labour"),
+                  eq(user.labourManagerId, sessionUser.id)
+                )
+              )
+              .orderBy(desc(user.createdAt))
+              .limit(limit)
+              .offset(offset)
+          : validRole
+            ? await baseQuery
+                .where(eq(user.role, validRole))
+                .orderBy(desc(user.createdAt))
+                .limit(limit)
+                .offset(offset)
+            : await baseQuery
+                .orderBy(desc(user.createdAt))
+                .limit(limit)
+                .offset(offset)
 
       return {
         profiles: rows.map(serializeUserRow),
@@ -142,6 +170,17 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const actorSession = await getAuth().api.getSession({
+      headers: request.headers,
+    })
+    const actorRole = (actorSession?.user as { role?: string } | undefined)?.role
+    if (actorRole === "labour_manager" || actorRole === "labour") {
+      return NextResponse.json(
+        { error: "You do not have permission to manage user profiles." },
+        { status: 403 }
+      )
+    }
+
     const body = await request.json()
     const parsed = validateProfileInput(body, { requireEmail: true })
     if (!parsed.valid) {
@@ -237,6 +276,17 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
+    const actorSession = await getAuth().api.getSession({
+      headers: request.headers,
+    })
+    const actorRole = (actorSession?.user as { role?: string } | undefined)?.role
+    if (actorRole === "labour_manager" || actorRole === "labour") {
+      return NextResponse.json(
+        { error: "You do not have permission to modify user profiles." },
+        { status: 403 }
+      )
+    }
+
     const body = (await request.json()) as Record<string, unknown>
     const id = typeof body?.id === "string" ? body.id : ""
     if (!id) {
@@ -366,6 +416,17 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
+    const actorSession = await getAuth().api.getSession({
+      headers: request.headers,
+    })
+    const actorRole = (actorSession?.user as { role?: string } | undefined)?.role
+    if (actorRole === "labour_manager" || actorRole === "labour") {
+      return NextResponse.json(
+        { error: "You do not have permission to delete user profiles." },
+        { status: 403 }
+      )
+    }
+
     const { searchParams } = new URL(request.url)
     const id = searchParams.get("id")
     if (!id) {

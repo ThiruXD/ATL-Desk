@@ -267,3 +267,39 @@ export function assertPermission(
     throw new Error(`Forbidden: missing permission "${permission}"`)
   }
 }
+
+/**
+ * Returns the default landing route for a given RBAC role.
+ */
+export function getDefaultRouteForRole(role: string | null | undefined): string {
+  if (role === "labour_manager") return "/manufacturing"
+  if (role === "labour") return "/labour"
+  return "/"
+}
+
+/**
+ * Checks whether a role is allowed to access a dashboard route.
+ */
+export function canRoleAccessRoute(
+  role: string | null | undefined,
+  pathname: string
+): boolean {
+  if (!isValidRole(role)) return true
+  if (
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/reset-password")
+  ) {
+    return true
+  }
+  if (role === "labour_manager") {
+    return (
+      pathname.startsWith("/manufacturing") ||
+      pathname.startsWith("/labour-manager") ||
+      pathname.startsWith("/labour")
+    )
+  }
+  if (role === "labour") {
+    return pathname.startsWith("/labour") && !pathname.startsWith("/labour-manager")
+  }
+  return true
+}

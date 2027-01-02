@@ -1,5 +1,6 @@
 "use client"
 
+import * as React from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
@@ -15,7 +16,12 @@ import {
 import { BrandLogo } from "@/components/brand-logo"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { signOut, useSession } from "@/lib/auth-client"
-import { isValidRole, ROLE_METADATA } from "@/lib/rbac"
+import {
+  canRoleAccessRoute,
+  getDefaultRouteForRole,
+  isValidRole,
+  ROLE_METADATA,
+} from "@/lib/rbac"
 import { Button } from "@/components/ui/button"
 import { FlippableAvatar } from "@/components/ui/flippable-avatar"
 import {
@@ -106,9 +112,11 @@ function AppSidebarBrandHeader() {
 function AppSidebarNav({
   pathname,
   isLoading,
+  role,
 }: {
   pathname: string
   isLoading: boolean
+  role: string | null | undefined
 }) {
   const { isMobile, setOpenMobile } = useSidebar()
 
@@ -116,9 +124,13 @@ function AppSidebarNav({
     return <SidebarNavSkeleton items={DASHBOARD_NAV_ITEMS.length} />
   }
 
+  const visibleItems = DASHBOARD_NAV_ITEMS.filter((item) =>
+    canRoleAccessRoute(role, item.href)
+  )
+
   return (
     <SidebarMenu>
-      {DASHBOARD_NAV_ITEMS.map((item) => {
+      {visibleItems.map((item) => {
         const Icon = item.icon
         const isActive =
           item.href === "/"
@@ -171,9 +183,10 @@ export function AppShell({
         dicebearUrl?: string | null
       }
     | undefined
+  const rawRole = sessionUser?.role ?? null
   const userName = sessionUser?.name?.trim() || "ATL Operator"
-  const userRole = isValidRole(sessionUser?.role ?? null)
-    ? ROLE_METADATA[sessionUser!.role as keyof typeof ROLE_METADATA].label
+  const userRole = isValidRole(rawRole)
+    ? ROLE_METADATA[rawRole].label
     : sessionUser
       ? "Operator"
       : "Not signed in"
@@ -182,7 +195,20 @@ export function AppShell({
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase() ?? "")
     .join("") || "AD"
-  const mobileItems = DASHBOARD_NAV_ITEMS.filter((item) => item.mobileNav)
+
+  const allowedNavItems = DASHBOARD_NAV_ITEMS.filter((item) =>
+    canRoleAccessRoute(rawRole, item.href)
+  )
+  const mobileItems =
+    rawRole === "labour_manager" || rawRole === "labour"
+      ? allowedNavItems
+      : allowedNavItems.filter((item) => item.mobileNav)
+
+  React.useEffect(() => {
+    if (sessionUser && !canRoleAccessRoute(rawRole, pathname)) {
+      router.replace(getDefaultRouteForRole(rawRole))
+    }
+  }, [sessionUser, rawRole, pathname, router])
 
   async function handleSignOut() {
     await signOut()
@@ -199,7 +225,11 @@ export function AppShell({
           <SidebarGroup>
             <SidebarGroupLabel>Workspace</SidebarGroupLabel>
             <SidebarGroupContent>
-              <AppSidebarNav pathname={pathname} isLoading={isLoading} />
+              <AppSidebarNav
+                pathname={pathname}
+                isLoading={isLoading}
+                role={rawRole}
+              />
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
@@ -242,19 +272,23 @@ export function AppShell({
                       <DropdownMenuLabel>
                         {sessionUser ? userName : "Operator Account"}
                       </DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onClick={() => router.push("/profiles")}
-                      >
-                        <UserIcon />
-                        <span>Profile</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() => router.push("/profiles")}
-                      >
-                        <ShieldCheckIcon />
-                        <span>Role &amp; Permissions</span>
-                      </DropdownMenuItem>
+                      {canRoleAccessRoute(rawRole, "/profiles") && (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={() => router.push("/profiles")}
+                          >
+                            <UserIcon />
+                            <span>Profile</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => router.push("/profiles")}
+                          >
+                            <ShieldCheckIcon />
+                            <span>Role &amp; Permissions</span>
+                          </DropdownMenuItem>
+                        </>
+                      )}
                       {sessionUser?.email && (
                         <DropdownMenuItem
                           onClick={async () => {

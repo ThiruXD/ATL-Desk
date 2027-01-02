@@ -233,6 +233,13 @@ export async function GET(request: Request) {
         return null
       }
 
+      if (
+        userRole === "labour_manager" &&
+        profileRow.labourManagerId !== currentUserId
+      ) {
+        return "forbidden" as const
+      }
+
       let labourManagerName: string | null = null
       if (profileRow.labourManagerId) {
         const [mgr] = await db
@@ -371,6 +378,13 @@ export async function GET(request: Request) {
         pagination: { limit, offset },
       }
     })
+
+    if (payload === "forbidden") {
+      return NextResponse.json(
+        { error: "You can only view labours assigned to you." },
+        { status: 403 }
+      )
+    }
 
     if (!payload) {
       return NextResponse.json({ error: "Profile not found." }, { status: 404 })
