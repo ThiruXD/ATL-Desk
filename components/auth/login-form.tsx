@@ -24,10 +24,11 @@ import {
 } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { signIn } from "@/lib/auth-client"
+import { signIn, useSession } from "@/lib/auth-client"
 import { canRoleAccessRoute, getDefaultRouteForRole } from "@/lib/rbac"
 
 export function LoginForm() {
+  const { data: session, isPending: isSessionPending } = useSession()
   const [mode, setMode] = React.useState<"signin" | "otp_request" | "otp_verify">(
     "signin"
   )
@@ -39,6 +40,24 @@ export function LoginForm() {
   const [showPassword, setShowPassword] = React.useState(false)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const submitLockRef = React.useRef(false)
+
+  const signedInSessionUser = session?.user as
+    | { id?: string; role?: string }
+    | undefined
+
+  React.useEffect(() => {
+    if (isSessionPending || !signedInSessionUser?.id) return
+    const nextParam = new URLSearchParams(window.location.search).get("next")
+    const destination =
+      nextParam && canRoleAccessRoute(signedInSessionUser.role, nextParam)
+        ? nextParam
+        : getDefaultRouteForRole(signedInSessionUser.role)
+    window.location.replace(destination)
+  }, [isSessionPending, signedInSessionUser])
+
+  if (!isSessionPending && signedInSessionUser?.id) {
+    return null
+  }
   const [error, setError] = React.useState<string | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
 
