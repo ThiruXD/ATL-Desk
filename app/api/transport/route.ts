@@ -9,6 +9,7 @@ import {
   user,
   vehicles,
 } from "@/db/schema"
+import { requireApiAuth } from "@/lib/api-auth"
 import { getCached, invalidateCache } from "@/lib/db/cache"
 import { parsePagination } from "@/lib/db/pagination"
 
@@ -16,10 +17,27 @@ const TRANSPORT_TTL_MS = 60 * 1000
 
 export async function GET(request: Request) {
   try {
-    const { limit, offset } = parsePagination(request.url)
     const { searchParams } = new URL(request.url)
-    const graniteFactoryId = searchParams.get("graniteFactoryId")
     const compact = searchParams.get("compact") === "1"
+    const authResult = await requireApiAuth(
+      request,
+      compact
+        ? [
+            "transport:read",
+            "transport:own_loads",
+            "transport:factory_portal",
+            "manufacturing:read",
+          ]
+        : [
+            "transport:read",
+            "transport:own_loads",
+            "transport:factory_portal",
+          ]
+    )
+    if (!authResult.ok) return authResult.response
+
+    const { limit, offset } = parsePagination(request.url)
+    const graniteFactoryId = searchParams.get("graniteFactoryId")
     const cacheKey = `transport:${compact ? "compact" : "full"}:${graniteFactoryId ?? "all"}:${limit}:${offset}`
 
     const payload = await getCached(cacheKey, TRANSPORT_TTL_MS, async () => {
@@ -211,6 +229,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const authResult = await requireApiAuth(request, "transport:write")
+    if (!authResult.ok) return authResult.response
+
     const body = (await request.json()) as Record<string, unknown>
     const kind = body?.kind
     const db = getDb()
@@ -351,6 +372,9 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
+    const authResult = await requireApiAuth(request, "transport:write")
+    if (!authResult.ok) return authResult.response
+
     const body = (await request.json()) as Record<string, unknown>
     const id = String(body?.id ?? "").trim()
     const kind = body?.kind
@@ -537,6 +561,9 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
+    const authResult = await requireApiAuth(request, "transport:write")
+    if (!authResult.ok) return authResult.response
+
     const { searchParams } = new URL(request.url)
     const id = searchParams.get("id")
     const kind = searchParams.get("kind")

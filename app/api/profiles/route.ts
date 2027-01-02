@@ -4,6 +4,7 @@ import { NextResponse } from "next/server"
 import { getDb } from "@/db"
 import { drivers, graniteFactories, user } from "@/db/schema"
 import { getAuth } from "@/lib/auth"
+import { requireApiAuth } from "@/lib/api-auth"
 import { getCached, invalidateCache } from "@/lib/db/cache"
 import { parsePagination } from "@/lib/db/pagination"
 import { type ProfileRecord, validateProfileInput } from "@/lib/profiles"
@@ -50,20 +51,28 @@ const PROFILES_TTL_MS = 60 * 1000 // 1 minute
 
 export async function GET(request: Request) {
   try {
-    const session = await getAuth().api.getSession({
-      headers: request.headers,
-    })
-    const sessionUser = session?.user as
-      | { id?: string; role?: string }
-      | undefined
-    const isLabourManager = sessionUser?.role === "labour_manager"
+    const { searchParams } = new URL(request.url)
+    const compact = searchParams.get("compact") === "1"
+    const authResult = await requireApiAuth(
+      request,
+      compact
+        ? [
+            "users:manage",
+            "manufacturing:read",
+            "construction:read",
+            "transport:read",
+          ]
+        : "users:manage"
+    )
+    if (!authResult.ok) return authResult.response
+
+    const sessionUser = authResult.user
+    const isLabourManager = sessionUser.role === "labour_manager"
 
     const { limit, offset } = parsePagination(request.url)
-    const { searchParams } = new URL(request.url)
     const roleParam = searchParams.get("role")
-    const compact = searchParams.get("compact") === "1"
     const validRole = isValidRole(roleParam) ? roleParam : null
-    const managerScope = isLabourManager && sessionUser?.id ? sessionUser.id : "all"
+    const managerScope = isLabourManager ? sessionUser.id : "all"
     const cacheKey = `profiles:${managerScope}:${validRole ?? "all"}:${compact ? "compact" : "full"}:${limit}:${offset}`
 
     const payload = await getCached(cacheKey, PROFILES_TTL_MS, async () => {
@@ -173,16 +182,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const actorSession = await getAuth().api.getSession({
-      headers: request.headers,
-    })
-    const actorRole = (actorSession?.user as { role?: string } | undefined)?.role
-    if (actorRole === "labour_manager" || actorRole === "labour") {
-      return NextResponse.json(
-        { error: "You do not have permission to manage user profiles." },
-        { status: 403 }
-      )
-    }
+    const authResult = await requireApiAuth(request, "users:manage")
+    if (!authResult.ok) return authResult.response
 
     const body = await request.json()
     const parsed = validateProfileInput(body, { requireEmail: true })
@@ -282,16 +283,8 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const actorSession = await getAuth().api.getSession({
-      headers: request.headers,
-    })
-    const actorRole = (actorSession?.user as { role?: string } | undefined)?.role
-    if (actorRole === "labour_manager" || actorRole === "labour") {
-      return NextResponse.json(
-        { error: "You do not have permission to modify user profiles." },
-        { status: 403 }
-      )
-    }
+    const authResult = await requireApiAuth(request, "users:manage")
+    if (!authResult.ok) return authResult.response
 
     const body = (await request.json()) as Record<string, unknown>
     const id = typeof body?.id === "string" ? body.id : ""
@@ -425,16 +418,8 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const actorSession = await getAuth().api.getSession({
-      headers: request.headers,
-    })
-    const actorRole = (actorSession?.user as { role?: string } | undefined)?.role
-    if (actorRole === "labour_manager" || actorRole === "labour") {
-      return NextResponse.json(
-        { error: "You do not have permission to delete user profiles." },
-        { status: 403 }
-      )
-    }
+    const authResult = await requireApiAuth(request, "users:manage")
+    if (!authResult.ok) return authResult.response
 
     const { searchParams } = new URL(request.url)
     const id = searchParams.get("id")

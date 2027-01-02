@@ -7,6 +7,7 @@ import {
   masonBricklayingTokens,
   projectBrickRequirements,
 } from "@/db/schema"
+import { requireApiAuth } from "@/lib/api-auth"
 import { getCached, invalidateCache } from "@/lib/db/cache"
 import { parsePagination } from "@/lib/db/pagination"
 
@@ -14,9 +15,17 @@ const CONSTRUCTION_TTL_MS = 60 * 1000
 
 export async function GET(request: Request) {
   try {
-    const { limit, offset } = parsePagination(request.url)
     const { searchParams } = new URL(request.url)
     const compact = searchParams.get("compact") === "1"
+    const authResult = await requireApiAuth(
+      request,
+      compact
+        ? ["construction:read", "manufacturing:read"]
+        : "construction:read"
+    )
+    if (!authResult.ok) return authResult.response
+
+    const { limit, offset } = parsePagination(request.url)
     const statusParam = searchParams.get("status")
     const statusFilter =
       statusParam === "active" || statusParam === "completed"
@@ -175,6 +184,12 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const authResult = await requireApiAuth(request, [
+      "construction:write",
+      "construction:submit_tokens",
+    ])
+    if (!authResult.ok) return authResult.response
+
     const body = (await request.json()) as Record<string, unknown>
     const kind = body?.kind
     const db = getDb()
@@ -344,6 +359,9 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
+    const authResult = await requireApiAuth(request, "construction:write")
+    if (!authResult.ok) return authResult.response
+
     const body = (await request.json()) as Record<string, unknown>
     const kind = body?.kind
     const id = String(body?.id ?? "").trim()
@@ -568,6 +586,9 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
+    const authResult = await requireApiAuth(request, "construction:write")
+    if (!authResult.ok) return authResult.response
+
     const { searchParams } = new URL(request.url)
     const id = searchParams.get("id")
     const kind = searchParams.get("kind")

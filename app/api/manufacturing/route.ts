@@ -14,6 +14,7 @@ import {
   vehicles,
 } from "@/db/schema"
 import { getAuth } from "@/lib/auth"
+import { requireApiAuth } from "@/lib/api-auth"
 import { getCached, invalidateCache } from "@/lib/db/cache"
 import { parsePagination } from "@/lib/db/pagination"
 import { hasPermission } from "@/lib/rbac"
@@ -50,14 +51,12 @@ function hasAssignedLabour(
 
 export async function GET(request: Request) {
   try {
-    const session = await getAuth().api.getSession({
-      headers: request.headers,
-    })
-    const sessionUser = session?.user as
-      | { id?: string; role?: string }
-      | undefined
-    const isLabourManager = sessionUser?.role === "labour_manager"
-    const managerId = isLabourManager && sessionUser?.id ? sessionUser.id : null
+    const authResult = await requireApiAuth(request, "manufacturing:read")
+    if (!authResult.ok) return authResult.response
+
+    const sessionUser = authResult.user
+    const isLabourManager = sessionUser.role === "labour_manager"
+    const managerId = isLabourManager ? sessionUser.id : null
 
     const { limit, offset } = parsePagination(request.url)
     const { searchParams } = new URL(request.url)
