@@ -50,6 +50,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { CardSkeleton, TableSkeleton } from "@/components/ui/skeleton-presets"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatDisplayDate } from "@/lib/utils"
 
 interface ManagerAccountRow {
@@ -111,7 +112,20 @@ export function ManagerAccountsPanel({
   const [ledger, setLedger] = React.useState<ManagerLedgerRow[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
+  const [subTab, setSubTab] = React.useState<"accounts" | "ledger">("accounts")
   const [unwrap, setUnwrap] = React.useState<Record<string, boolean>>({})
+  const [filteredManagers, setFilteredManagers] = React.useState<
+    readonly ManagerAccountRow[] | null
+  >(null)
+  const [selectedManagers, setSelectedManagers] = React.useState<
+    readonly ManagerAccountRow[]
+  >([])
+  const [filteredLedger, setFilteredLedger] = React.useState<
+    readonly ManagerLedgerRow[] | null
+  >(null)
+  const [selectedLedger, setSelectedLedger] = React.useState<
+    readonly ManagerLedgerRow[]
+  >([])
 
   // Add / Edit Payment dialog state
   const [dialogOpen, setDialogOpen] = React.useState(false)
@@ -186,12 +200,19 @@ export function ManagerAccountsPanel({
     }
   }, [])
 
+  const activeManagers =
+    selectedManagers.length > 0
+      ? selectedManagers
+      : (filteredManagers ?? managers)
+  const activeLedger =
+    selectedLedger.length > 0 ? selectedLedger : (filteredLedger ?? ledger)
+
   const stats = React.useMemo(() => {
-    const totalEarned = managers.reduce((s, m) => s + m.totalEarned, 0)
-    const totalPayouts = managers.reduce((s, m) => s + m.totalPayouts, 0)
-    const totalAdvances = managers.reduce((s, m) => s + m.totalAdvances, 0)
+    const totalEarned = activeManagers.reduce((s, m) => s + m.totalEarned, 0)
+    const totalPayouts = activeManagers.reduce((s, m) => s + m.totalPayouts, 0)
+    const totalAdvances = activeManagers.reduce((s, m) => s + m.totalAdvances, 0)
     const totalPaid = totalPayouts + totalAdvances
-    const balanceDue = managers.reduce((s, m) => s + m.balanceDue, 0)
+    const balanceDue = activeManagers.reduce((s, m) => s + m.balanceDue, 0)
     return {
       totalEarned,
       totalPayouts,
@@ -199,7 +220,41 @@ export function ManagerAccountsPanel({
       totalPaid,
       balanceDue,
     }
-  }, [managers])
+  }, [activeManagers])
+
+  const ledgerStats = React.useMemo(() => {
+    let totalAmount = 0
+    let payouts = 0
+    let payoutCount = 0
+    let advances = 0
+    let advanceCount = 0
+    const byManager = new Map<string, number>()
+
+    for (const row of activeLedger) {
+      totalAmount += row.amount
+      byManager.set(
+        row.managerName,
+        Math.round(((byManager.get(row.managerName) ?? 0) + row.amount) * 100) /
+          100
+      )
+      if (row.entryType === "payout") {
+        payouts += row.amount
+        payoutCount += 1
+      } else {
+        advances += row.amount
+        advanceCount += 1
+      }
+    }
+
+    return {
+      totalAmount: Math.round(totalAmount * 100) / 100,
+      payouts: Math.round(payouts * 100) / 100,
+      payoutCount,
+      advances: Math.round(advances * 100) / 100,
+      advanceCount,
+      byManager: Array.from(byManager.entries()),
+    }
+  }, [activeLedger])
 
   function openAddPayment(presetManagerId?: string) {
     setEditingId(null)
@@ -307,12 +362,12 @@ export function ManagerAccountsPanel({
             <CardSkeleton lines={2} />
             <CardSkeleton lines={2} />
           </div>
-        ) : (
+        ) : subTab === "accounts" ? (
           <div className="grid gap-4 sm:grid-cols-3">
             <Card>
               <CardHeader>
                 <CardDescription className="flex items-center justify-between">
-                  <span>Total Earned (All Managers)</span>
+                  <span>Total Earned (Managers)</span>
                   <Button
                     type="button"
                     variant="ghost"
@@ -339,7 +394,7 @@ export function ManagerAccountsPanel({
               <CardContent className="text-xs text-muted-foreground">
                 {unwrap.earned ? (
                   <div className="flex flex-col gap-1">
-                    {managers.map((m) => (
+                    {activeManagers.map((m) => (
                       <div
                         key={m.id}
                         className="flex items-center justify-between"
@@ -353,7 +408,7 @@ export function ManagerAccountsPanel({
                   </div>
                 ) : (
                   <span>
-                    Across {managers.length} manager(s) · Click Unwrap
+                    Across {activeManagers.length} manager(s) · Click Unwrap
                   </span>
                 )}
               </CardContent>
@@ -438,7 +493,7 @@ export function ManagerAccountsPanel({
               <CardContent className="text-xs text-muted-foreground">
                 {unwrap.balance ? (
                   <div className="flex flex-col gap-1">
-                    {managers.map((m) => (
+                    {activeManagers.map((m) => (
                       <div
                         key={m.id}
                         className="flex items-center justify-between"
@@ -456,29 +511,119 @@ export function ManagerAccountsPanel({
               </CardContent>
             </Card>
           </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Card>
+              <CardHeader>
+                <CardDescription className="flex items-center justify-between">
+                  <span>Total Payments</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() =>
+                      setUnwrap((p) => ({ ...p, ledgerTotal: !p.ledgerTotal }))
+                    }
+                  >
+                    {unwrap.ledgerTotal ? (
+                      <>
+                        <ChevronUpIcon data-icon="inline-start" />
+                        Wrap
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDownIcon data-icon="inline-start" />
+                        Unwrap
+                      </>
+                    )}
+                  </Button>
+                </CardDescription>
+                <CardTitle>{formatMoney(ledgerStats.totalAmount)}</CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                {unwrap.ledgerTotal ? (
+                  ledgerStats.byManager.length === 0 ? (
+                    <span>No payments recorded yet.</span>
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      {ledgerStats.byManager.map(([name, amt]) => (
+                        <div
+                          key={name}
+                          className="flex items-center justify-between"
+                        >
+                          <span className="truncate pr-2">{name}</span>
+                          <span className="font-mono font-medium text-foreground">
+                            {formatMoney(amt)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : (
+                  <span>
+                    {activeLedger.length} entry(s) · Click Unwrap
+                  </span>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardDescription>Total Payouts</CardDescription>
+                <CardTitle>{formatMoney(ledgerStats.payouts)}</CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                {ledgerStats.payoutCount} payout entry(s)
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardDescription>Total Advances</CardDescription>
+                <CardTitle>{formatMoney(ledgerStats.advances)}</CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                {ledgerStats.advanceCount} advance entry(s)
+              </CardContent>
+            </Card>
+          </div>
         ))}
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-2">
-          <div>
-            <CardTitle>Labour Manager Accounts</CardTitle>
-            <CardDescription>
-              Direct settlement balances for Labour Managers based on their
-              assigned labours&apos; earnings.
-            </CardDescription>
-          </div>
+      <Tabs
+        value={subTab}
+        onValueChange={(v) => setSubTab(v as "accounts" | "ledger")}
+        className="flex flex-col gap-4"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <TabsList className="grid h-auto w-full grid-cols-2 sm:inline-flex sm:h-8 sm:w-fit">
+            <TabsTrigger value="accounts" className="min-w-0 px-2 py-1.5 sm:px-3">
+              <UsersIcon className="hidden sm:block" />
+              <span className="truncate">Labour Manager Accounts</span>
+            </TabsTrigger>
+            <TabsTrigger value="ledger" className="min-w-0 px-2 py-1.5 sm:px-3">
+              <WalletIcon className="hidden sm:block" />
+              <span className="truncate">Manager Payout &amp; Advance Ledger</span>
+            </TabsTrigger>
+          </TabsList>
+
           {canWrite && managers.length > 0 && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => openAddPayment()}
-            >
+            <Button type="button" onClick={() => openAddPayment()}>
               <PlusIcon data-icon="inline-start" />
               Record Payment
             </Button>
           )}
-        </CardHeader>
-        <CardContent>
+        </div>
+
+        <TabsContent value="accounts">
+          <Card>
+            <CardHeader>
+              <CardTitle>Labour Manager Accounts</CardTitle>
+              <CardDescription>
+                Direct settlement balances for Labour Managers based on their
+                assigned labours&apos; earnings.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
           {isLoading ? (
             <TableSkeleton columns={5} rows={4} />
           ) : managers.length === 0 ? (
@@ -622,20 +767,24 @@ export function ManagerAccountsPanel({
                     ]
                   : undefined
               }
+              onFilteredDataChange={setFilteredManagers}
+              onSelectedRowsChange={setSelectedManagers}
               exportFileName="atl-labour-manager-accounts"
             />
           )}
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Manager Payout &amp; Advance Ledger</CardTitle>
-          <CardDescription>
-            Direct payments and advances paid to Labour Managers.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+        <TabsContent value="ledger">
+          <Card>
+            <CardHeader>
+              <CardTitle>Manager Payout &amp; Advance Ledger</CardTitle>
+              <CardDescription>
+                Direct payments and advances paid to Labour Managers.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
           {isLoading ? (
             <TableSkeleton columns={5} rows={4} />
           ) : ledger.length === 0 ? (
@@ -713,11 +862,15 @@ export function ManagerAccountsPanel({
               onEdit={canWrite ? (r) => openEditPayment(r) : undefined}
               onDelete={canWrite ? (r) => setDeletingEntry(r) : undefined}
               onBulkDelete={canWrite ? handleBulkDelete : undefined}
+              onFilteredDataChange={setFilteredLedger}
+              onSelectedRowsChange={setSelectedLedger}
               exportFileName="atl-manager-payment-ledger"
             />
           )}
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
       <Dialog
         open={dialogOpen}
