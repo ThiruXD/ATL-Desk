@@ -270,9 +270,20 @@ export function assertPermission(
  * Returns the default landing route for a given RBAC role.
  */
 export function getDefaultRouteForRole(role: string | null | undefined): string {
+  if (role === "admin") return "/"
+  if (role === "manufacture_admin") return "/manufacturing"
+  if (role === "construction_admin" || role === "mason") return "/construction"
+  if (
+    role === "transport_admin" ||
+    role === "driver" ||
+    role === "granite_factory"
+  ) {
+    return "/transport"
+  }
+  if (role === "dealers_affiliates_admin") return "/settings"
   if (role === "labour_manager") return "/labour-manager/manufacturing"
   if (role === "labour") return "/labour"
-  return "/"
+  return "/login"
 }
 
 /**
@@ -282,21 +293,43 @@ export function canRoleAccessRoute(
   role: string | null | undefined,
   pathname: string
 ): boolean {
-  if (!isValidRole(role)) return true
   if (
     pathname.startsWith("/login") ||
-    pathname.startsWith("/reset-password")
+    pathname.startsWith("/reset-password") ||
+    pathname.startsWith("/offline")
   ) {
     return true
   }
-  if (role === "labour_manager") {
+  if (!isValidRole(role)) return false
+  if (role === "admin") return true
+
+  if (pathname.startsWith("/labour-manager")) {
+    return role === "labour_manager"
+  }
+  if (pathname.startsWith("/labour")) {
+    return role === "labour_manager" || role === "labour"
+  }
+  if (pathname.startsWith("/manufacturing")) {
+    return hasPermission(role, "manufacturing:read")
+  }
+  if (pathname.startsWith("/construction")) {
+    return hasPermission(role, "construction:read")
+  }
+  if (pathname.startsWith("/transport")) {
     return (
-      pathname.startsWith("/labour-manager") ||
-      pathname.startsWith("/labour")
+      hasPermission(role, "transport:read") ||
+      hasPermission(role, "transport:own_loads") ||
+      hasPermission(role, "transport:factory_portal")
     )
   }
-  if (role === "labour") {
-    return pathname.startsWith("/labour") && !pathname.startsWith("/labour-manager")
+  if (pathname.startsWith("/profiles")) {
+    return hasPermission(role, "users:manage")
   }
-  return true
+  if (pathname.startsWith("/settings")) {
+    return hasPermission(role, "settings:read")
+  }
+  if (pathname === "/") {
+    return hasPermission(role, "overview:pnl")
+  }
+  return false
 }

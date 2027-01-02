@@ -212,19 +212,35 @@ export function AppShell({
     .map((p) => p[0]?.toUpperCase() ?? "")
     .join("") || "AD"
 
-  const allowedNavItems = getNavItemsForRole(navRole)
+  const allowedNavItems = React.useMemo(() => {
+    const items = getNavItemsForRole(navRole)
+    if (!rawRole) return items
+    return items.filter((item) => canRoleAccessRoute(rawRole, item.href))
+  }, [navRole, rawRole])
   const mobileItems = allowedNavItems.filter((item) => item.mobileNav)
 
   React.useEffect(() => {
+    if (!isSessionPending && !sessionUser) {
+      router.replace("/login")
+      return
+    }
     if (sessionUser && !canRoleAccessRoute(rawRole, pathname)) {
       router.replace(getDefaultRouteForRole(rawRole))
     }
-  }, [sessionUser, rawRole, pathname, router])
+  }, [isSessionPending, sessionUser, rawRole, pathname, router])
 
   async function handleSignOut() {
     await signOut()
     router.push("/login")
     router.refresh()
+  }
+
+  if (!isSessionPending && !sessionUser) {
+    return null
+  }
+
+  if (sessionUser && !canRoleAccessRoute(rawRole, pathname)) {
+    return null
   }
 
   return (
