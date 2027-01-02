@@ -254,6 +254,8 @@ export async function POST(request: Request) {
     }
 
     invalidateCache("profiles:")
+    invalidateCache("mfg:")
+    invalidateCache("labour-portal:")
     return NextResponse.json(
       { profile: serializeUserRow(created) },
       { status: 201 }
@@ -397,6 +399,8 @@ export async function PATCH(request: Request) {
     }
 
     invalidateCache("profiles:")
+    invalidateCache("mfg:")
+    invalidateCache("labour-portal:")
     return NextResponse.json({ profile: serializeUserRow(updated) })
   } catch (error) {
     const message =
@@ -450,6 +454,8 @@ export async function DELETE(request: Request) {
     }
 
     invalidateCache("profiles:")
+    invalidateCache("mfg:")
+    invalidateCache("labour-portal:")
     return NextResponse.json({ deleted: true, id })
   } catch (error) {
     const message =

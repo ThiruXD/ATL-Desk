@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm"
+import { and, desc, eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
 
 import { getDb } from "@/db"
@@ -13,13 +13,35 @@ import {
   user,
   vehicles,
 } from "@/db/schema"
+import { getAuth } from "@/lib/auth"
 import { getCached, invalidateCache } from "@/lib/db/cache"
 import { parsePagination } from "@/lib/db/pagination"
 
 const MFG_TTL_MS = 60 * 1000
 
+function hasAssignedLabour(
+  csv: string | null | undefined,
+  assignedNames: Set<string>
+): boolean {
+  if (!csv || assignedNames.size === 0) return false
+  return csv
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+    .some((name) => assignedNames.has(name))
+}
+
 export async function GET(request: Request) {
   try {
+    const session = await getAuth().api.getSession({
+      headers: request.headers,
+    })
+    const sessionUser = session?.user as
+      | { id?: string; role?: string }
+      | undefined
+    const isLabourManager = sessionUser?.role === "labour_manager"
+    const managerId = isLabourManager && sessionUser?.id ? sessionUser.id : null
+
     const { limit, offset } = parsePagination(request.url)
     const { searchParams } = new URL(request.url)
     const kindParam = searchParams.get("kind")
@@ -29,7 +51,7 @@ export async function GET(request: Request) {
       kindParam === "labour_work"
         ? kindParam
         : "all"
-    const cacheKey = `mfg:${kind}:${limit}:${offset}`
+    const cacheKey = `mfg:${managerId ?? "all"}:${kind}:${limit}:${offset}`
 
     const payload = await getCached(cacheKey, MFG_TTL_MS, async () => {
       const db = getDb()
@@ -93,6 +115,30 @@ export async function GET(request: Request) {
               .offset(offset)
           : Promise.resolve([]),
       ])
+
+      if (managerId) {
+        const assignedLabours = await db
+          .select({ name: user.name })
+          .from(user)
+          .where(
+            and(eq(user.role, "labour"), eq(user.labourManagerId, managerId))
+          )
+        const assignedNames = new Set(
+          assignedLabours.map((l) => l.name.trim().toLowerCase())
+        )
+        return {
+          tokens: tokens.filter((t) =>
+            hasAssignedLabour(t.labours, assignedNames)
+          ),
+          deliveries: deliveries.filter((d) =>
+            hasAssignedLabour(d.labours, assignedNames)
+          ),
+          labourWorks: labourWorks.filter((w) =>
+            hasAssignedLabour(w.workerName, assignedNames)
+          ),
+          pagination: { limit, offset },
+        }
+      }
 
       return { tokens, deliveries, labourWorks, pagination: { limit, offset } }
     })
