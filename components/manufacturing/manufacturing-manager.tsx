@@ -167,6 +167,8 @@ export function ManufacturingManager({
   const canWrite =
     !readOnly && (!sessionRole || hasPermission(sessionRole, "manufacturing:write"))
 
+  const showManagerAccountsTab = !readOnly && sessionRole !== "labour_manager"
+
   const [activeTab, setActiveTab] =
     React.useState<ManufacturingTab>("token")
   const [tokens, setTokens] = React.useState<TokenRow[]>([])
@@ -1489,7 +1491,13 @@ export function ManufacturingManager({
         onValueChange={(v) => setActiveTab(v as ManufacturingTab)}
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <TabsList className="grid h-auto w-full grid-cols-4 sm:inline-flex sm:h-8 sm:w-fit">
+          <TabsList
+            className={
+              showManagerAccountsTab
+                ? "grid h-auto w-full grid-cols-4 sm:inline-flex sm:h-8 sm:w-fit"
+                : "grid h-auto w-full grid-cols-3 sm:inline-flex sm:h-8 sm:w-fit"
+            }
+          >
             <TabsTrigger value="token" className="min-w-0 px-2 py-1.5 sm:px-3">
               <FactoryIcon className="hidden sm:block" />
               <span className="truncate">Tokens</span>
@@ -1502,10 +1510,12 @@ export function ManufacturingManager({
               <CalendarClockIcon className="hidden sm:block" />
               <span className="truncate">Day-Wages</span>
             </TabsTrigger>
-            <TabsTrigger value="manager_accounts" className="min-w-0 px-2 py-1.5 sm:px-3">
-              <UsersIcon className="hidden sm:block" />
-              <span className="truncate">Manager Accounts</span>
-            </TabsTrigger>
+            {showManagerAccountsTab && (
+              <TabsTrigger value="manager_accounts" className="min-w-0 px-2 py-1.5 sm:px-3">
+                <UsersIcon className="hidden sm:block" />
+                <span className="truncate">Manager Accounts</span>
+              </TabsTrigger>
+            )}
           </TabsList>
 
           {canWrite && activeTab !== "manager_accounts" && (
@@ -1963,9 +1973,11 @@ export function ManufacturingManager({
           </Card>
         </TabsContent>
 
-        <TabsContent value="manager_accounts">
-          <ManagerAccountsPanel canWrite={canWrite} showStats={showStats} />
-        </TabsContent>
+        {showManagerAccountsTab && (
+          <TabsContent value="manager_accounts">
+            <ManagerAccountsPanel canWrite={canWrite} showStats={showStats} />
+          </TabsContent>
+        )}
       </Tabs>
 
       <Dialog open={isAddOpen} onOpenChange={(open) => !isSubmitting && setIsAddOpen(open)}>

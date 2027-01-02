@@ -8,6 +8,7 @@ import {
   UserCheckIcon,
   UserIcon,
   UsersIcon,
+  WalletIcon,
   type LucideIcon,
 } from "lucide-react"
 
@@ -68,6 +69,12 @@ export const LABOUR_MANAGER_NAV_ITEMS: readonly NavItem[] = [
     title: "Assigned Labours",
     href: "/labour-manager/assigned-labours",
     icon: UsersIcon,
+    mobileNav: true,
+  },
+  {
+    title: "Accounts",
+    href: "/labour-manager/accounts",
+    icon: WalletIcon,
     mobileNav: true,
   },
   {
