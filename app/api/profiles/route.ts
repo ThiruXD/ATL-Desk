@@ -17,6 +17,7 @@ function serializeUserRow(row: {
   image: string | null
   dicebearUrl: string | null
   phone: string | null
+  address: string | null
   joinedDate: string | null
   aadharNumber: string | null
   labourManagerId: string | null
@@ -33,6 +34,7 @@ function serializeUserRow(row: {
     image: row.image,
     dicebearUrl: row.dicebearUrl,
     phone: row.phone,
+    address: row.address,
     joinedDate: row.joinedDate,
     aadharNumber: row.aadharNumber,
     labourManagerId: row.labourManagerId,
@@ -105,6 +107,7 @@ export async function GET(request: Request) {
           image: user.image,
           dicebearUrl: user.dicebearUrl,
           phone: user.phone,
+          address: user.address,
           joinedDate: user.joinedDate,
           aadharNumber: user.aadharNumber,
           labourManagerId: user.labourManagerId,
@@ -215,6 +218,7 @@ export async function POST(request: Request) {
         image: parsed.data.image,
         dicebearUrl: parsed.data.dicebearUrl,
         phone: parsed.data.phone,
+        address: parsed.data.address,
         joinedDate: parsed.data.joinedDate,
         aadharNumber: parsed.data.aadharNumber,
         labourManagerId: parsed.data.labourManagerId,
@@ -339,6 +343,7 @@ export async function PATCH(request: Request) {
         image: parsed.data.image,
         dicebearUrl: parsed.data.dicebearUrl,
         phone: parsed.data.phone,
+        address: parsed.data.address,
         joinedDate: parsed.data.joinedDate,
         aadharNumber: parsed.data.aadharNumber,
         labourManagerId: parsed.data.labourManagerId,

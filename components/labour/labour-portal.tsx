@@ -34,6 +34,7 @@ interface LabourProfile {
   name: string
   email: string
   phone: string | null
+  address: string | null
   image: string | null
   dicebearUrl: string | null
   joinedDate: string | null
@@ -221,7 +222,7 @@ export function LabourPortal() {
                 </div>
               </div>
 
-              <div className="grid w-full max-w-lg grid-cols-2 gap-4 border-t pt-4 text-xs sm:grid-cols-3 md:w-auto md:max-w-none md:grid-cols-3 md:gap-6 md:border-t-0 md:border-l md:pt-0 md:pl-8">
+              <div className="grid w-full max-w-lg grid-cols-2 gap-4 border-t pt-4 text-xs sm:grid-cols-4 md:w-auto md:max-w-none md:gap-6 md:border-t-0 md:border-l md:pt-0 md:pl-8">
                 <div>
                   <div className="text-muted-foreground">Joined Date</div>
                   <div className="mt-0.5 font-medium">
@@ -234,10 +235,16 @@ export function LabourPortal() {
                     {profile.aadharNumber ?? "—"}
                   </div>
                 </div>
-                <div className="col-span-2 sm:col-span-1">
+                <div>
                   <div className="text-muted-foreground">Labour Manager</div>
                   <div className="mt-0.5 font-medium">
                     {profile.labourManagerName ?? "—"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-muted-foreground">Address</div>
+                  <div className="mt-0.5 font-medium">
+                    {profile.address ?? "—"}
                   </div>
                 </div>
               </div>

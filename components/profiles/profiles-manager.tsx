@@ -129,6 +129,7 @@ export function ProfilesManager() {
   const [diceBearStyle, setDiceBearStyle] =
     React.useState<DiceBearStyle>("initials")
   const [phone, setPhone] = React.useState("")
+  const [address, setAddress] = React.useState("")
   const [role, setRole] = React.useState<UserRole>("labour")
   const [joinedDate, setJoinedDate] = React.useState(() =>
     new Date().toISOString().slice(0, 10)
@@ -148,6 +149,7 @@ export function ProfilesManager() {
   const [editDiceBearStyle, setEditDiceBearStyle] =
     React.useState<DiceBearStyle>("initials")
   const [editPhone, setEditPhone] = React.useState("")
+  const [editAddress, setEditAddress] = React.useState("")
   const [editRole, setEditRole] = React.useState<UserRole>("labour")
   const [editJoinedDate, setEditJoinedDate] = React.useState("")
   const [editAadharNumber, setEditAadharNumber] = React.useState("")
@@ -269,6 +271,7 @@ export function ProfilesManager() {
           image: isAdmin ? image.trim() || null : null,
           dicebearUrl: dicebearUrl.trim() || null,
           phone: phone.trim() || null,
+          address: address.trim() || null,
           joinedDate: role === "labour" ? joinedDate : null,
           aadharNumber:
             role === "labour"
@@ -296,6 +299,7 @@ export function ProfilesManager() {
       setImage("")
       setDicebearUrl("")
       setPhone("")
+      setAddress("")
       setJoinedDate(new Date().toISOString().slice(0, 10))
       setAadharNumber("")
       setLabourManagerId("")
@@ -317,6 +321,7 @@ export function ProfilesManager() {
     setEditImage(profile.image ?? "")
     setEditDicebearUrl(profile.dicebearUrl ?? "")
     setEditPhone(profile.phone ?? "")
+    setEditAddress(profile.address ?? "")
     setEditRole(profile.role)
     setEditJoinedDate(
       profile.joinedDate ?? new Date().toISOString().slice(0, 10)
@@ -345,6 +350,7 @@ export function ProfilesManager() {
           image: isAdmin ? editImage.trim() || null : editingProfile.image,
           dicebearUrl: editDicebearUrl.trim() || null,
           phone: editPhone.trim() || null,
+          address: editAddress.trim() || null,
           joinedDate: editRole === "labour" ? editJoinedDate : null,
           aadharNumber:
             editRole === "labour"
@@ -706,6 +712,7 @@ export function ProfilesManager() {
                       { label: "Name", value: profile.name },
                       { label: "Email", value: profile.email },
                       { label: "Phone", value: profile.phone ?? "—" },
+                      { label: "Address", value: profile.address ?? "—" },
                       { label: "Role", value: profile.role },
                       ...(profile.role === "labour"
                         ? [
@@ -872,6 +879,16 @@ export function ProfilesManager() {
                   placeholder="+91 98765 43210"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
+                />
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="profile-address">Address</FieldLabel>
+                <Input
+                  id="profile-address"
+                  placeholder="Street, City, State"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
                 />
               </Field>
 
@@ -1070,6 +1087,15 @@ export function ProfilesManager() {
                   id="edit-profile-phone"
                   value={editPhone}
                   onChange={(e) => setEditPhone(e.target.value)}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="edit-profile-address">Address</FieldLabel>
+                <Input
+                  id="edit-profile-address"
+                  placeholder="Street, City, State"
+                  value={editAddress}
+                  onChange={(e) => setEditAddress(e.target.value)}
                 />
               </Field>
               <Field>

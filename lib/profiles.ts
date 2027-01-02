@@ -7,6 +7,7 @@ export interface ProfileRecord {
   image: string | null
   dicebearUrl: string | null
   phone: string | null
+  address: string | null
   joinedDate: string | null
   aadharNumber: string | null
   labourManagerId: string | null
@@ -23,6 +24,7 @@ export interface ProfileInput {
   image: string | null
   dicebearUrl: string | null
   phone: string | null
+  address: string | null
   joinedDate: string | null
   aadharNumber: string | null
   labourManagerId: string | null
@@ -77,6 +79,11 @@ export function validateProfileInput(
   const phone =
     typeof record.phone === "string" && record.phone.trim()
       ? record.phone.trim()
+      : null
+
+  const address =
+    typeof record.address === "string" && record.address.trim()
+      ? record.address.trim()
       : null
 
   const rawJoinedDate =
@@ -135,6 +142,7 @@ export function validateProfileInput(
       image,
       dicebearUrl,
       phone,
+      address,
       joinedDate,
       aadharNumber,
       labourManagerId,

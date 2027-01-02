@@ -7,6 +7,7 @@ import {
   DownloadIcon,
   IdCardIcon,
   MailIcon,
+  MapPinIcon,
   PhoneIcon,
   ShieldCheckIcon,
   SparklesIcon,
@@ -35,6 +36,7 @@ interface ManagerProfile {
   name: string
   email: string
   phone: string | null
+  address: string | null
   image: string | null
   dicebearUrl: string | null
   role: string
@@ -184,24 +186,13 @@ export function LabourManagerProfile() {
                   </div>
                 </div>
 
-                <div className="grid w-full max-w-lg grid-cols-2 gap-4 border-t pt-4 text-xs sm:grid-cols-3 md:w-auto md:max-w-none md:grid-cols-3 md:gap-6 md:border-t-0 md:border-l md:pt-0 md:pl-8">
-                  <div>
-                    <div className="text-muted-foreground">Assigned Labours</div>
-                    <div className="mt-0.5 font-medium">
-                      {assignedCount} ({activeCount} Active)
-                    </div>
+                <div className="w-full max-w-xs border-t pt-4 text-xs md:w-auto md:max-w-sm md:border-t-0 md:border-l md:pt-0 md:pl-8">
+                  <div className="flex items-center justify-center gap-1.5 text-muted-foreground md:justify-start">
+                    <MapPinIcon className="size-3.5" />
+                    <span>Address</span>
                   </div>
-                  <div>
-                    <div className="text-muted-foreground">Joined Date</div>
-                    <div className="mt-0.5 font-medium">
-                      {formatDisplayDate(profile.joinedDate || profile.createdAt)}
-                    </div>
-                  </div>
-                  <div className="col-span-2 sm:col-span-1">
-                    <div className="text-muted-foreground">Aadhar</div>
-                    <div className="mt-0.5 font-mono font-medium">
-                      {profile.aadharNumber || "—"}
-                    </div>
+                  <div className="mt-1 leading-relaxed font-medium">
+                    {profile.address || "—"}
                   </div>
                 </div>
               </CardContent>

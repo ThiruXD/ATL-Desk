@@ -25,6 +25,7 @@ export const user = sqliteTable(
     image: text("image"),
     dicebearUrl: text("dicebear_url"),
     phone: text("phone"),
+    address: text("address"),
     joinedDate: text("joined_date"),
     aadharNumber: text("aadhar_number"),
     labourManagerId: text("labour_manager_id"),
