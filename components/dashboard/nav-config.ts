@@ -44,18 +44,6 @@ export const DASHBOARD_NAV_ITEMS: readonly NavItem[] = [
     mobileNav: true,
   },
   {
-    title: "Labour Manager",
-    href: "/labour-manager/assigned-labours",
-    icon: UsersIcon,
-    mobileNav: false,
-  },
-  {
-    title: "Labour Portal",
-    href: "/labour",
-    icon: UserCheckIcon,
-    mobileNav: false,
-  },
-  {
     title: "Profiles & Access",
     href: "/profiles",
     icon: ShieldCheckIcon,

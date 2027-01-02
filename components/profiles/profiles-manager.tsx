@@ -9,6 +9,7 @@ import {
   ChevronRightIcon,
   DownloadIcon,
   KeyRoundIcon,
+  LogInIcon,
   PlusIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
@@ -112,8 +113,11 @@ function getInitials(name: string) {
 
 export function ProfilesManager() {
   const { data: session } = useSession()
-  const isAdmin =
-    (session?.user as { role?: string } | undefined)?.role === "admin"
+  const currentUser = session?.user as
+    | { id?: string; role?: string }
+    | undefined
+  const isAdmin = currentUser?.role === "admin"
+  const [loggingInAsId, setLoggingInAsId] = React.useState<string | null>(null)
   const [profiles, setProfiles] = React.useState<ProfileRecord[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
@@ -459,6 +463,32 @@ export function ProfilesManager() {
     }
   }
 
+  async function handleLoginAs(profile: ProfileRecord) {
+    if (loggingInAsId) return
+    setError(null)
+    setLoggingInAsId(profile.id)
+    try {
+      const res = await fetch("/api/profiles/login-as", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: profile.id }),
+      })
+      const result = (await res.json()) as {
+        redirectTo?: string
+        error?: string
+      }
+      if (!res.ok) {
+        setError(result.error ?? "Could not log in as this user.")
+        setLoggingInAsId(null)
+        return
+      }
+      window.location.href = result.redirectTo || "/"
+    } catch {
+      setError("Network error while switching user.")
+      setLoggingInAsId(null)
+    }
+  }
+
   const labourManagerOptions = React.useMemo(
     () =>
       profiles
@@ -757,6 +787,18 @@ export function ProfilesManager() {
                   })}
                   onEdit={(profile) => openEditDialog(profile)}
                   extraActions={(profile) => [
+                    ...(isAdmin && profile.id !== currentUser?.id
+                      ? [
+                          {
+                            label:
+                              loggingInAsId === profile.id
+                                ? "Logging in..."
+                                : "Login As",
+                            icon: <LogInIcon />,
+                            onClick: () => void handleLoginAs(profile),
+                          },
+                        ]
+                      : []),
                     ...(profile.image?.trim() && !isDiceBearUrl(profile.image)
                       ? [
                           {
