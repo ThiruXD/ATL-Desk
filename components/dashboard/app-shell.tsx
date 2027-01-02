@@ -171,7 +171,7 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname()
   const router = useRouter()
-  const { data: session } = useSession()
+  const { data: session, isPending: isSessionPending } = useSession()
   const sessionUser = session?.user as
     | {
         name?: string
@@ -182,6 +182,14 @@ export function AppShell({
       }
     | undefined
   const rawRole = sessionUser?.role ?? null
+  const navRole =
+    rawRole ??
+    (pathname.startsWith("/labour-manager")
+      ? "labour_manager"
+      : pathname.startsWith("/labour")
+        ? "labour"
+        : null)
+  const navLoading = isLoading || (isSessionPending && !navRole)
   const userName = sessionUser?.name?.trim() || "ATL Operator"
   const userRole = isValidRole(rawRole)
     ? ROLE_METADATA[rawRole].label
@@ -194,7 +202,7 @@ export function AppShell({
     .map((p) => p[0]?.toUpperCase() ?? "")
     .join("") || "AD"
 
-  const allowedNavItems = getNavItemsForRole(rawRole)
+  const allowedNavItems = getNavItemsForRole(navRole)
   const mobileItems = allowedNavItems.filter((item) => item.mobileNav)
 
   React.useEffect(() => {
@@ -220,8 +228,8 @@ export function AppShell({
             <SidebarGroupContent>
               <AppSidebarNav
                 pathname={pathname}
-                isLoading={isLoading}
-                role={rawRole}
+                isLoading={navLoading}
+                role={navRole}
               />
             </SidebarGroupContent>
           </SidebarGroup>
@@ -348,7 +356,7 @@ export function AppShell({
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
-        {isLoading ? (
+        {navLoading ? (
           <MobileNavSkeleton items={mobileItems.length} />
         ) : (
           <ul className="grid h-14 grid-cols-4 items-center">
