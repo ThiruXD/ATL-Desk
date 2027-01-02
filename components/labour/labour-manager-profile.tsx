@@ -8,11 +8,13 @@ import {
   MailIcon,
   PhoneIcon,
   ShieldCheckIcon,
+  SparklesIcon,
   UsersIcon,
 } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -20,6 +22,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { DiceBearAvatarDialog } from "@/components/ui/dicebear-avatar-dialog"
 import { FlippableAvatar } from "@/components/ui/flippable-avatar"
 import { CardSkeleton } from "@/components/ui/skeleton-presets"
 import { getRoleMetadata } from "@/lib/rbac"
@@ -56,6 +59,8 @@ export function LabourManagerProfile() {
   const [activeCount, setActiveCount] = React.useState(0)
   const [isLoading, setIsLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
+  const [avatarDialogOpen, setAvatarDialogOpen] = React.useState(false)
+  const [isSavingAvatar, setIsSavingAvatar] = React.useState(false)
 
   React.useEffect(() => {
     let cancelled = false
@@ -144,7 +149,7 @@ export function LabourManagerProfile() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-6 text-xs">
+                <div className="flex flex-wrap items-center gap-6 text-xs">
                   <div>
                     <div className="text-muted-foreground">Assigned Labours</div>
                     <div className="font-medium">
@@ -157,6 +162,15 @@ export function LabourManagerProfile() {
                       {formatDisplayDate(profile.joinedDate || profile.createdAt)}
                     </div>
                   </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setAvatarDialogOpen(true)}
+                  >
+                    <SparklesIcon data-icon="inline-start" />
+                    Edit DiceBear Avatar
+                  </Button>
                 </div>
               </CardContent>
             </Card>
@@ -240,6 +254,34 @@ export function LabourManagerProfile() {
                 </CardContent>
               </Card>
             </div>
+
+            <DiceBearAvatarDialog
+              open={avatarDialogOpen}
+              onOpenChange={setAvatarDialogOpen}
+              name={profile.name}
+              seed={profile.email || profile.name}
+              image={profile.image}
+              dicebearUrl={profile.dicebearUrl ?? ""}
+              isSaving={isSavingAvatar}
+              onSave={async (newUrl) => {
+                setIsSavingAvatar(true)
+                try {
+                  const res = await fetch("/api/profiles/avatar", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ dicebearUrl: newUrl }),
+                  })
+                  if (res.ok) {
+                    setProfile((prev) =>
+                      prev ? { ...prev, dicebearUrl: newUrl } : prev
+                    )
+                    setAvatarDialogOpen(false)
+                  }
+                } finally {
+                  setIsSavingAvatar(false)
+                }
+              }}
+            />
           </>
         )
       )}

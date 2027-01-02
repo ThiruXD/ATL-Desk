@@ -21,13 +21,23 @@ import {
 } from "@/components/ui/card"
 import { DataTable } from "@/components/ui/data-table"
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
+import { Field, FieldLabel } from "@/components/ui/field"
 import { FlippableAvatar } from "@/components/ui/flippable-avatar"
+import { Input } from "@/components/ui/input"
 import { CardSkeleton, TableSkeleton } from "@/components/ui/skeleton-presets"
 import { formatDisplayDate } from "@/lib/utils"
 
@@ -59,6 +69,11 @@ export function LabourManagerPortal() {
   const [labours, setLabours] = React.useState<LabourProfileRow[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
+  const [editingLabour, setEditingLabour] =
+    React.useState<LabourProfileRow | null>(null)
+  const [editEmail, setEditEmail] = React.useState("")
+  const [editError, setEditError] = React.useState<string | null>(null)
+  const [isSavingEmail, setIsSavingEmail] = React.useState(false)
 
   React.useEffect(() => {
     let cancelled = false
@@ -92,6 +107,51 @@ export function LabourManagerPortal() {
   }, [])
 
   const activeCount = labours.filter((l) => l.isActive).length
+
+  function openEditEmail(row: LabourProfileRow) {
+    setEditingLabour(row)
+    setEditEmail(row.email)
+    setEditError(null)
+  }
+
+  async function handleSaveEmail(e: React.FormEvent) {
+    e.preventDefault()
+    if (!editingLabour) return
+    setEditError(null)
+    setIsSavingEmail(true)
+    try {
+      const res = await fetch("/api/labour-portal", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "labour_email",
+          id: editingLabour.id,
+          email: editEmail.trim().toLowerCase(),
+        }),
+      })
+      const data = (await res.json()) as {
+        updated?: { id: string; email: string }
+        error?: string
+      }
+      if (!res.ok) {
+        setEditError(data.error ?? "Failed to update email.")
+        return
+      }
+      if (data.updated) {
+        const updatedEmail = data.updated.email
+        setLabours((prev) =>
+          prev.map((l) =>
+            l.id === editingLabour.id ? { ...l, email: updatedEmail } : l
+          )
+        )
+      }
+      setEditingLabour(null)
+    } catch {
+      setEditError("Network error while updating email.")
+    } finally {
+      setIsSavingEmail(false)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -185,7 +245,8 @@ export function LabourManagerPortal() {
                       <div className="min-w-0">
                         <div className="truncate font-medium">{l.name}</div>
                         <div className="truncate text-xs text-muted-foreground">
-                          {l.phone ?? l.email}
+                          {l.email}
+                          {l.phone ? ` · ${l.phone}` : ""}
                         </div>
                       </div>
                     </div>
@@ -228,11 +289,64 @@ export function LabourManagerPortal() {
                   ),
                 },
               ]}
+              onEdit={(l) => openEditEmail(l)}
               exportFileName="atl-assigned-labours"
             />
           )}
         </CardContent>
       </Card>
+
+      <Dialog
+        open={Boolean(editingLabour)}
+        onOpenChange={(open) => {
+          if (!open && !isSavingEmail) {
+            setEditingLabour(null)
+            setEditError(null)
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Labour Email</DialogTitle>
+            <DialogDescription>
+              Update the login email address for {editingLabour?.name}.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveEmail} className="flex flex-col gap-4">
+            {editError && (
+              <Alert variant="destructive">
+                <AlertCircleIcon />
+                <AlertTitle>Could not update email</AlertTitle>
+                <AlertDescription>{editError}</AlertDescription>
+              </Alert>
+            )}
+            <Field>
+              <FieldLabel htmlFor="labour-edit-email">Email Address</FieldLabel>
+              <Input
+                id="labour-edit-email"
+                type="email"
+                required
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+                placeholder="labour@example.com"
+              />
+            </Field>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isSavingEmail}
+                onClick={() => setEditingLabour(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSavingEmail}>
+                {isSavingEmail ? "Updating..." : "Update Email"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

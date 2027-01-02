@@ -184,7 +184,7 @@ export function SidebarNavSkeleton({ items = 5 }: { items?: number }) {
  */
 export function MobileNavSkeleton({ items = 4 }: { items?: number }) {
   return (
-    <ul className="grid h-14 grid-cols-4 items-center">
+    <ul className="grid h-14 auto-cols-fr grid-flow-col items-center">
       {Array.from({ length: items }).map((_, idx) => (
         <li
           key={idx}

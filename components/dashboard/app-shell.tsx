@@ -9,6 +9,7 @@ import {
   LogInIcon,
   LogOutIcon,
   ShieldCheckIcon,
+  SparklesIcon,
   UserIcon,
   XIcon,
 } from "lucide-react"
@@ -23,6 +24,7 @@ import {
   ROLE_METADATA,
 } from "@/lib/rbac"
 import { Button } from "@/components/ui/button"
+import { DiceBearAvatarDialog } from "@/components/ui/dicebear-avatar-dialog"
 import { FlippableAvatar } from "@/components/ui/flippable-avatar"
 import {
   DropdownMenu,
@@ -171,7 +173,12 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname()
   const router = useRouter()
-  const { data: session, isPending: isSessionPending } = useSession()
+  const { data: session, isPending: isSessionPending, refetch } = useSession()
+  const [avatarDialogOpen, setAvatarDialogOpen] = React.useState(false)
+  const [isSavingAvatar, setIsSavingAvatar] = React.useState(false)
+  const [localDicebearUrl, setLocalDicebearUrl] = React.useState<string | null>(
+    null
+  )
   const sessionUser = session?.user as
     | {
         name?: string
@@ -182,6 +189,7 @@ export function AppShell({
       }
     | undefined
   const rawRole = sessionUser?.role ?? null
+  const activeDicebearUrl = localDicebearUrl ?? sessionUser?.dicebearUrl ?? null
   const navRole =
     rawRole ??
     (pathname.startsWith("/labour-manager")
@@ -255,7 +263,7 @@ export function AppShell({
                   >
                     <FlippableAvatar
                       image={sessionUser?.image}
-                      dicebearUrl={sessionUser?.dicebearUrl}
+                      dicebearUrl={activeDicebearUrl}
                       seed={sessionUser?.email || userName}
                       name={userName}
                       initials={userInitials}
@@ -289,6 +297,14 @@ export function AppShell({
                             <span>Role &amp; Permissions</span>
                           </DropdownMenuItem>
                         </>
+                      )}
+                      {sessionUser && (
+                        <DropdownMenuItem
+                          onClick={() => setAvatarDialogOpen(true)}
+                        >
+                          <SparklesIcon />
+                          <span>Edit DiceBear Avatar</span>
+                        </DropdownMenuItem>
                       )}
                       {sessionUser?.email && (
                         <DropdownMenuItem
@@ -359,7 +375,7 @@ export function AppShell({
         {navLoading ? (
           <MobileNavSkeleton items={mobileItems.length} />
         ) : (
-          <ul className="grid h-14 grid-cols-4 items-center">
+          <ul className="grid h-14 auto-cols-fr grid-flow-col items-center">
             {mobileItems.map((item) => {
               const Icon = item.icon
               const isActive =
@@ -387,6 +403,36 @@ export function AppShell({
           </ul>
         )}
       </nav>
+
+      {sessionUser && (
+        <DiceBearAvatarDialog
+          open={avatarDialogOpen}
+          onOpenChange={setAvatarDialogOpen}
+          name={userName}
+          seed={sessionUser.email || userName}
+          image={sessionUser.image}
+          dicebearUrl={activeDicebearUrl ?? ""}
+          isSaving={isSavingAvatar}
+          onSave={async (newUrl) => {
+            setIsSavingAvatar(true)
+            try {
+              const res = await fetch("/api/profiles/avatar", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ dicebearUrl: newUrl }),
+              })
+              if (res.ok) {
+                setLocalDicebearUrl(newUrl)
+                setAvatarDialogOpen(false)
+                await refetch()
+                router.refresh()
+              }
+            } finally {
+              setIsSavingAvatar(false)
+            }
+          }}
+        />
+      )}
     </SidebarProvider>
   )
 }

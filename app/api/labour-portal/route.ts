@@ -645,6 +645,85 @@ export async function PATCH(request: Request) {
       | { id?: string; role?: string }
       | undefined
 
+    const body = (await request.json()) as Record<string, unknown>
+    const id = String(body?.id ?? "").trim()
+    const kind = body?.kind
+
+    if (kind === "labour_email") {
+      if (!sessionUser?.id || !MANAGER_ROLES.has(sessionUser.role ?? "")) {
+        return NextResponse.json(
+          { error: "Only Labour Manager or Admin can update labour email." },
+          { status: 403 }
+        )
+      }
+
+      if (!id) {
+        return NextResponse.json({ error: "id is required." }, { status: 400 })
+      }
+
+      const email = String(body.email ?? "").trim().toLowerCase()
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return NextResponse.json(
+          { error: "Please enter a valid email address." },
+          { status: 400 }
+        )
+      }
+
+      const db = getDb()
+      const [target] = await db
+        .select({
+          id: user.id,
+          role: user.role,
+          labourManagerId: user.labourManagerId,
+        })
+        .from(user)
+        .where(eq(user.id, id))
+        .limit(1)
+
+      if (!target || target.role !== "labour") {
+        return NextResponse.json(
+          { error: "Labour profile not found." },
+          { status: 404 }
+        )
+      }
+
+      if (
+        sessionUser.role === "labour_manager" &&
+        target.labourManagerId !== sessionUser.id
+      ) {
+        return NextResponse.json(
+          { error: "You can only edit emails for labours assigned to you." },
+          { status: 403 }
+        )
+      }
+
+      try {
+        const [updated] = await db
+          .update(user)
+          .set({ email, updatedAt: new Date() })
+          .where(eq(user.id, id))
+          .returning({ id: user.id, email: user.email })
+
+        invalidateCache("labour-portal:")
+        invalidateCache("profiles:")
+        return NextResponse.json({ updated })
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Failed to update email."
+        const isConflict =
+          msg.toLowerCase().includes("unique") ||
+          msg.toLowerCase().includes("constraint")
+        return NextResponse.json(
+          {
+            error: isConflict
+              ? "A profile with this email address already exists."
+              : msg,
+          },
+          { status: isConflict ? 409 : 500 }
+        )
+      }
+    }
+
     if (!sessionUser?.id || !WRITE_ROLES.has(sessionUser.role ?? "")) {
       return NextResponse.json(
         { error: "Forbidden: read-only access for your role." },
@@ -652,9 +731,6 @@ export async function PATCH(request: Request) {
       )
     }
 
-    const body = (await request.json()) as Record<string, unknown>
-    const id = String(body?.id ?? "").trim()
-    const kind = body?.kind
     if (!id) {
       return NextResponse.json({ error: "id is required." }, { status: 400 })
     }

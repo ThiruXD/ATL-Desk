@@ -6,11 +6,13 @@ import {
   AlertCircleIcon,
   FactoryIcon,
   IndianRupeeIcon,
+  SparklesIcon,
   WalletIcon,
 } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -19,6 +21,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { DataTable } from "@/components/ui/data-table"
+import { DiceBearAvatarDialog } from "@/components/ui/dicebear-avatar-dialog"
 import { FlippableAvatar } from "@/components/ui/flippable-avatar"
 import { CardSkeleton, TableSkeleton } from "@/components/ui/skeleton-presets"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -98,6 +101,8 @@ export function LabourPortal() {
   const [summary, setSummary] = React.useState<LabourSummary | null>(null)
   const [isLoading, setIsLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
+  const [avatarDialogOpen, setAvatarDialogOpen] = React.useState(false)
+  const [isSavingAvatar, setIsSavingAvatar] = React.useState(false)
 
   React.useEffect(() => {
     let cancelled = false
@@ -195,10 +200,51 @@ export function LabourPortal() {
                     {profile.labourManagerName ?? "—"}
                   </div>
                 </div>
+                {!labourIdParam && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setAvatarDialogOpen(true)}
+                  >
+                    <SparklesIcon data-icon="inline-start" />
+                    Edit DiceBear Avatar
+                  </Button>
+                )}
               </div>
             </CardContent>
           </Card>
         )
+      )}
+
+      {profile && !labourIdParam && (
+        <DiceBearAvatarDialog
+          open={avatarDialogOpen}
+          onOpenChange={setAvatarDialogOpen}
+          name={profile.name}
+          seed={profile.email || profile.name}
+          image={profile.image}
+          dicebearUrl={profile.dicebearUrl ?? ""}
+          isSaving={isSavingAvatar}
+          onSave={async (newUrl) => {
+            setIsSavingAvatar(true)
+            try {
+              const res = await fetch("/api/profiles/avatar", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ dicebearUrl: newUrl }),
+              })
+              if (res.ok) {
+                setProfile((prev) =>
+                  prev ? { ...prev, dicebearUrl: newUrl } : prev
+                )
+                setAvatarDialogOpen(false)
+              }
+            } finally {
+              setIsSavingAvatar(false)
+            }
+          }}
+        />
       )}
 
       {isLoading ? (
