@@ -203,10 +203,28 @@ export async function GET(request: Request) {
 
     // scope === "labour"
     const requestedLabourId = searchParams.get("labourId")
-    const targetLabourId =
+    let targetLabourId =
       MANAGER_ROLES.has(userRole) && requestedLabourId
         ? requestedLabourId
         : currentUserId
+
+    if (userRole === "labour_manager" && !requestedLabourId) {
+      const db = getDb()
+      const [firstAssigned] = await db
+        .select({ id: user.id })
+        .from(user)
+        .where(
+          and(
+            eq(user.role, "labour"),
+            eq(user.labourManagerId, currentUserId)
+          )
+        )
+        .orderBy(desc(user.createdAt))
+        .limit(1)
+      if (firstAssigned) {
+        targetLabourId = firstAssigned.id
+      }
+    }
 
     const cacheKey = `labour-portal:labour:${targetLabourId}:${limit}:${offset}`
 
@@ -235,6 +253,7 @@ export async function GET(request: Request) {
 
       if (
         userRole === "labour_manager" &&
+        profileRow.id !== currentUserId &&
         profileRow.labourManagerId !== currentUserId
       ) {
         return "forbidden" as const
