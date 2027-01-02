@@ -272,7 +272,8 @@ export function ProfilesManager() {
           dicebearUrl: dicebearUrl.trim() || null,
           phone: phone.trim() || null,
           address: address.trim() || null,
-          joinedDate: role === "labour" ? joinedDate : null,
+          joinedDate:
+            role === "labour" || role === "labour_manager" ? joinedDate : null,
           aadharNumber:
             role === "labour"
               ? aadharNumber.replace(/[\s-]/g, "").trim()
@@ -351,7 +352,10 @@ export function ProfilesManager() {
           dicebearUrl: editDicebearUrl.trim() || null,
           phone: editPhone.trim() || null,
           address: editAddress.trim() || null,
-          joinedDate: editRole === "labour" ? editJoinedDate : null,
+          joinedDate:
+            editRole === "labour" || editRole === "labour_manager"
+              ? editJoinedDate
+              : null,
           aadharNumber:
             editRole === "labour"
               ? editAadharNumber.replace(/[\s-]/g, "").trim()
@@ -714,12 +718,17 @@ export function ProfilesManager() {
                       { label: "Phone", value: profile.phone ?? "—" },
                       { label: "Address", value: profile.address ?? "—" },
                       { label: "Role", value: profile.role },
-                      ...(profile.role === "labour"
+                      ...(profile.role === "labour" ||
+                      profile.role === "labour_manager"
                         ? [
                             {
                               label: "Joined Date",
                               value: formatDisplayDate(profile.joinedDate),
                             },
+                          ]
+                        : []),
+                      ...(profile.role === "labour"
+                        ? [
                             {
                               label: "Aadhar Number",
                               value: profile.aadharNumber ?? "—",
@@ -952,21 +961,23 @@ export function ProfilesManager() {
                 </Select>
               </Field>
 
+              {(role === "labour" || role === "labour_manager") && (
+                <Field>
+                  <FieldLabel htmlFor="profile-joined-date">
+                    Joined Date
+                  </FieldLabel>
+                  <Input
+                    id="profile-joined-date"
+                    type="date"
+                    value={joinedDate}
+                    onChange={(e) => setJoinedDate(e.target.value)}
+                    required
+                  />
+                </Field>
+              )}
+
               {role === "labour" && (
                 <>
-                  <Field>
-                    <FieldLabel htmlFor="profile-joined-date">
-                      Joined Date
-                    </FieldLabel>
-                    <Input
-                      id="profile-joined-date"
-                      type="date"
-                      value={joinedDate}
-                      onChange={(e) => setJoinedDate(e.target.value)}
-                      required
-                    />
-                  </Field>
-
                   <Field>
                     <FieldLabel htmlFor="profile-aadhar">
                       Aadhar Number
@@ -1159,21 +1170,22 @@ export function ProfilesManager() {
                   </SelectContent>
                 </Select>
               </Field>
+              {(editRole === "labour" || editRole === "labour_manager") && (
+                <Field>
+                  <FieldLabel htmlFor="edit-profile-joined-date">
+                    Joined Date
+                  </FieldLabel>
+                  <Input
+                    id="edit-profile-joined-date"
+                    type="date"
+                    value={editJoinedDate}
+                    onChange={(e) => setEditJoinedDate(e.target.value)}
+                    required
+                  />
+                </Field>
+              )}
               {editRole === "labour" && (
                 <>
-                  <Field>
-                    <FieldLabel htmlFor="edit-profile-joined-date">
-                      Joined Date
-                    </FieldLabel>
-                    <Input
-                      id="edit-profile-joined-date"
-                      type="date"
-                      value={editJoinedDate}
-                      onChange={(e) => setEditJoinedDate(e.target.value)}
-                      required
-                    />
-                  </Field>
-
                   <Field>
                     <FieldLabel htmlFor="edit-profile-aadhar">
                       Aadhar Number

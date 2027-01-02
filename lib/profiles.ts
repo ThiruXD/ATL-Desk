@@ -122,7 +122,8 @@ export function validateProfileInput(
     }
   }
 
-  const joinedDate = role === "labour" ? rawJoinedDate : null
+  const joinedDate =
+    role === "labour" || role === "labour_manager" ? rawJoinedDate : null
   const aadharNumber = role === "labour" ? rawAadhar || null : null
   const labourManagerId = role === "labour" ? rawLabourManagerId : null
 
