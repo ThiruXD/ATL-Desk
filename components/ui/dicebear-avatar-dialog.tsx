@@ -97,7 +97,7 @@ export function DiceBearAvatarDialog({
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Edit DiceBear Avatar</DialogTitle>
+          <DialogTitle>Edit Avatar</DialogTitle>
           <DialogDescription>
             Choose any DiceBear style and avatar variant for your profile.
           </DialogDescription>
@@ -155,11 +155,10 @@ export function DiceBearAvatarDialog({
                       key={variantSeed}
                       type="button"
                       onClick={() => setDraftUrlOverride(url)}
-                      className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-md border p-2 text-xs transition-colors hover:bg-muted/50 ${
-                        isSelected
+                      className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-md border p-2 text-xs transition-colors hover:bg-muted/50 ${isSelected
                           ? "border-primary bg-muted font-medium"
                           : ""
-                      }`}
+                        }`}
                     >
                       <Avatar size="lg">
                         <AvatarImage src={url} alt={variantSeed} />
@@ -217,11 +216,10 @@ export function DiceBearAvatarDialog({
                         setAvatarPage(1)
                         setSelectedStyle(style.value)
                       }}
-                      className={`flex cursor-pointer items-center gap-2 rounded-md border px-2 py-2 text-left text-xs transition-colors hover:bg-muted/50 ${
-                        isSelected
+                      className={`flex cursor-pointer items-center gap-2 rounded-md border px-2 py-2 text-left text-xs transition-colors hover:bg-muted/50 ${isSelected
                           ? "border-primary bg-muted font-medium"
                           : ""
-                      }`}
+                        }`}
                     >
                       <Avatar size="sm">
                         <AvatarImage src={previewUrl} alt={style.label} />

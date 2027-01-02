@@ -171,7 +171,7 @@ export function LabourManagerProfile() {
                     onClick={() => setAvatarDialogOpen(true)}
                   >
                     <SparklesIcon data-icon="inline-start" />
-                    Edit DiceBear Avatar
+                    Edit Avatar
                   </Button>
                   {profile.image?.trim() && (
                     <Button

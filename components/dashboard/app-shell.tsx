@@ -183,12 +183,12 @@ export function AppShell({
   )
   const sessionUser = session?.user as
     | {
-        name?: string
-        email?: string
-        role?: string
-        image?: string | null
-        dicebearUrl?: string | null
-      }
+      name?: string
+      email?: string
+      role?: string
+      image?: string | null
+      dicebearUrl?: string | null
+    }
     | undefined
   const rawRole = sessionUser?.role ?? null
   const activeDicebearUrl = localDicebearUrl ?? sessionUser?.dicebearUrl ?? null
@@ -305,7 +305,7 @@ export function AppShell({
                           onClick={() => setAvatarDialogOpen(true)}
                         >
                           <SparklesIcon />
-                          <span>Edit DiceBear Avatar</span>
+                          <span>Edit Avatar</span>
                         </DropdownMenuItem>
                       )}
                       {sessionUser?.image?.trim() && (
