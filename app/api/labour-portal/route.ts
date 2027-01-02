@@ -5,6 +5,7 @@ import { getDb } from "@/db"
 import {
   labourAttendance,
   labourLedger,
+  manufacturingDeliveries,
   manufacturingLabourWorks,
   manufacturingTokens,
   user,
@@ -347,8 +348,13 @@ export async function GET(request: Request) {
         labourManagerName = mgr?.name ?? null
       }
 
-      const [attendanceRows, ledgerRows, candidateDayWages, candidateTokens] =
-        await Promise.all([
+      const [
+        attendanceRows,
+        ledgerRows,
+        candidateDayWages,
+        candidateTokens,
+        candidateDeliveries,
+      ] = await Promise.all([
           db
             .select({
               id: labourAttendance.id,
@@ -410,6 +416,22 @@ export async function GET(request: Request) {
             .orderBy(desc(manufacturingTokens.workDate))
             .limit(limit)
             .offset(offset),
+          db
+            .select({
+              id: manufacturingDeliveries.id,
+              deliveryDate: manufacturingDeliveries.deliveryDate,
+              destination: manufacturingDeliveries.destination,
+              brickType: manufacturingDeliveries.brickType,
+              deliveryWork: manufacturingDeliveries.deliveryWork,
+              quantity: manufacturingDeliveries.quantity,
+              totalAmount: manufacturingDeliveries.totalAmount,
+              labours: manufacturingDeliveries.labours,
+            })
+            .from(manufacturingDeliveries)
+            .where(like(manufacturingDeliveries.labours, `%${profileRow.name}%`))
+            .orderBy(desc(manufacturingDeliveries.deliveryDate))
+            .limit(limit)
+            .offset(offset),
         ])
 
       const ownDayWages = candidateDayWages
@@ -428,18 +450,30 @@ export async function GET(request: Request) {
             Math.round((t.totalAmount / splitCount(t.labours)) * 100) / 100,
         }))
 
+      const ownDeliveries = candidateDeliveries
+        .filter((d) => containsWorkerName(d.labours, profileRow.name))
+        .map((d) => ({
+          ...d,
+          ownShare:
+            Math.round((d.totalAmount / splitCount(d.labours)) * 100) / 100,
+        }))
+
       const totalPresentDays = attendanceRows.filter(
         (a) => a.status === "present"
       ).length
       const totalHalfDays = attendanceRows.filter(
         (a) => a.status === "half_day"
       ).length
+      const tokensEarned =
+        Math.round(ownTokens.reduce((s, t) => s + t.ownShare, 0) * 100) / 100
+      const deliveriesEarned =
+        Math.round(ownDeliveries.reduce((s, d) => s + d.ownShare, 0) * 100) /
+        100
+      const dayWagesEarned =
+        Math.round(ownDayWages.reduce((s, w) => s + w.ownShare, 0) * 100) / 100
       const totalEarned =
-        Math.round(
-          (ownDayWages.reduce((s, w) => s + w.ownShare, 0) +
-            ownTokens.reduce((s, t) => s + t.ownShare, 0)) *
-            100
-        ) / 100
+        Math.round((tokensEarned + deliveriesEarned + dayWagesEarned) * 100) /
+        100
       const totalAdvances =
         Math.round(
           ledgerRows
@@ -463,10 +497,14 @@ export async function GET(request: Request) {
         attendance: attendanceRows,
         dayWages: ownDayWages,
         tokens: ownTokens,
+        deliveries: ownDeliveries,
         ledger: ledgerRows,
         summary: {
           totalPresentDays,
           totalHalfDays,
+          tokensEarned,
+          deliveriesEarned,
+          dayWagesEarned,
           totalEarned,
           totalAdvances,
           totalPayouts,
