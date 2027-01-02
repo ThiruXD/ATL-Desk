@@ -2,13 +2,13 @@ const RESET_COOLDOWN_MS = 60 * 1000
 const lastSentByEmail = new Map<string, number>()
 
 /**
- * Sends a password-reset email via Resend HTTP API (Cloudflare Workers compatible).
+ * Sends a 6-digit password-reset OTP email via Resend HTTP API (Cloudflare Workers compatible).
  * Enforces a 60-second per-recipient cooldown to conserve Resend free-tier quota.
  */
-export async function sendPasswordResetEmail(params: {
+export async function sendPasswordResetOtpEmail(params: {
   to: string
   name?: string | null
-  resetUrl: string
+  otp: string
 }): Promise<{ sent: boolean; skippedReason?: string }> {
   const apiKey = process.env.RESEND_API_KEY?.trim()
   if (!apiKey) {
@@ -30,15 +30,13 @@ export async function sendPasswordResetEmail(params: {
 
   const html = `
     <div style="font-family:system-ui,-apple-system,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#111827;">
-      <h2 style="margin:0 0 12px;font-size:18px;">ATL Desk — Reset Your Password</h2>
+      <h2 style="margin:0 0 12px;font-size:18px;">ATL Desk — Password Reset OTP</h2>
       <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#374151;">
-        Hi ${displayName}, we received a request to reset your ATL Desk password. Click the button below to set a new password (link expires in 1 hour):
+        Hi ${displayName}, use the 6-digit OTP below to reset your ATL Desk password (expires in 10 minutes):
       </p>
-      <p style="margin:0 0 20px;">
-        <a href="${params.resetUrl}" style="display:inline-block;padding:10px 18px;background:#111827;color:#ffffff;text-decoration:none;border-radius:6px;font-size:14px;font-weight:600;">
-          Reset Password
-        </a>
-      </p>
+      <div style="margin:0 0 20px;padding:14px 20px;background:#f3f4f6;border-radius:8px;text-align:center;font-family:ui-monospace,monospace;font-size:28px;font-weight:700;letter-spacing:6px;color:#111827;">
+        ${params.otp}
+      </div>
       <p style="margin:0;font-size:12px;color:#6b7280;">
         If you did not request this, you can safely ignore this email.
       </p>
@@ -54,16 +52,16 @@ export async function sendPasswordResetEmail(params: {
     body: JSON.stringify({
       from,
       to: [recipient],
-      subject: "ATL Desk — Password Reset Request",
+      subject: `ATL Desk — Password Reset OTP: ${params.otp}`,
       html,
-      text: `Hi ${displayName},\n\nReset your ATL Desk password using this link (expires in 1 hour):\n${params.resetUrl}\n\nIf you did not request this, ignore this email.`,
+      text: `Hi ${displayName},\n\nYour ATL Desk password reset OTP is: ${params.otp}\n\nThis code expires in 10 minutes. If you did not request this, ignore this email.`,
     }),
   })
 
   if (!res.ok) {
     const errText = await res.text().catch(() => res.statusText)
-    console.error("[Resend] Failed to send reset email:", errText)
-    throw new Error("Could not send password reset email.")
+    console.error("[Resend] Failed to send OTP email:", errText)
+    throw new Error("Could not send OTP email.")
   }
 
   return { sent: true }

@@ -20,7 +20,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { FlippableAvatar } from "@/components/ui/flippable-avatar"
-import { authClient, useSession } from "@/lib/auth-client"
+import { useSession } from "@/lib/auth-client"
 import {
   DICEBEAR_STYLES,
   DICEBEAR_VARIANT_SEEDS,
@@ -426,23 +426,21 @@ export function ProfilesManager() {
     setResetNotice(null)
     setSendingResetId(profile.id)
     try {
-      const redirectTo =
-        typeof window !== "undefined"
-          ? `${window.location.origin}/reset-password`
-          : "/reset-password"
-      const result = await authClient.requestPasswordReset({
-        email: profile.email,
-        redirectTo,
+      const res = await fetch("/api/auth/password-reset-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: profile.email }),
       })
-      if (result.error) {
-        setError(result.error.message ?? "Could not send password reset email.")
+      const result = (await res.json()) as { error?: string }
+      if (!res.ok) {
+        setError(result.error ?? "Could not send password reset OTP.")
         return
       }
       setResetNotice(
-        `Password reset email requested for ${profile.name} (${profile.email}).`
+        `6-digit password reset OTP sent to ${profile.name} (${profile.email}).`
       )
     } catch {
-      setError("Network error while sending password reset email.")
+      setError("Network error while sending password reset OTP.")
     } finally {
       setSendingResetId(null)
     }

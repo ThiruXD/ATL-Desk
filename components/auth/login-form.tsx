@@ -8,6 +8,7 @@ import {
   CheckCircle2Icon,
   EyeIcon,
   EyeOffIcon,
+  KeyRoundIcon,
   LogInIcon,
   MailIcon,
 } from "lucide-react"
@@ -24,32 +25,33 @@ import {
 } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { authClient, signIn } from "@/lib/auth-client"
+import { signIn } from "@/lib/auth-client"
 
 export function LoginForm() {
   const router = useRouter()
-  const [mode, setMode] = React.useState<"signin" | "forgot">("signin")
+  const [mode, setMode] = React.useState<"signin" | "otp_request" | "otp_verify">(
+    "signin"
+  )
   const [email, setEmail] = React.useState("")
   const [password, setPassword] = React.useState("")
+  const [otp, setOtp] = React.useState("")
+  const [newPassword, setNewPassword] = React.useState("")
+  const [confirmPassword, setConfirmPassword] = React.useState("")
   const [showPassword, setShowPassword] = React.useState(false)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const submitLockRef = React.useRef(false)
   const [error, setError] = React.useState<string | null>(null)
-  const [resetSent, setResetSent] = React.useState(false)
+  const [notice, setNotice] = React.useState<string | null>(null)
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submitLockRef.current || isSubmitting) return
     setError(null)
-    setResetSent(false)
+    setNotice(null)
 
     const trimmedEmail = email.trim().toLowerCase()
     if (!trimmedEmail) {
       setError("Email is required.")
-      return
-    }
-    if (mode === "signin" && !password) {
-      setError("Email and password are required.")
       return
     }
 
@@ -57,20 +59,61 @@ export function LoginForm() {
     setIsSubmitting(true)
 
     try {
-      if (mode === "forgot") {
-        const redirectTo =
-          typeof window !== "undefined"
-            ? `${window.location.origin}/reset-password`
-            : "/reset-password"
-        const result = await authClient.requestPasswordReset({
-          email: trimmedEmail,
-          redirectTo,
+      if (mode === "otp_request") {
+        const res = await fetch("/api/auth/password-reset-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: trimmedEmail }),
         })
-        if (result.error) {
-          setError(result.error.message ?? "Could not send reset link.")
+        const data = (await res.json()) as { error?: string }
+        if (!res.ok) {
+          setError(data.error ?? "Could not send OTP.")
           return
         }
-        setResetSent(true)
+        setOtp("")
+        setNewPassword("")
+        setConfirmPassword("")
+        setNotice(`6-digit OTP sent to ${trimmedEmail} (if active).`)
+        setMode("otp_verify")
+        return
+      }
+
+      if (mode === "otp_verify") {
+        if (!/^\d{6}$/.test(otp.trim())) {
+          setError("Enter the 6-digit OTP sent to your email.")
+          return
+        }
+        if (newPassword.length < 8) {
+          setError("New password must be at least 8 characters.")
+          return
+        }
+        if (newPassword !== confirmPassword) {
+          setError("Passwords do not match.")
+          return
+        }
+
+        const res = await fetch("/api/auth/password-reset-otp", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: trimmedEmail,
+            otp: otp.trim(),
+            newPassword,
+          }),
+        })
+        const data = (await res.json()) as { error?: string }
+        if (!res.ok) {
+          setError(data.error ?? "Could not reset password.")
+          return
+        }
+        setPassword("")
+        setNotice("Password updated! Sign in with your new password.")
+        setMode("signin")
+        return
+      }
+
+      if (!password) {
+        setError("Email and password are required.")
         return
       }
 
@@ -108,7 +151,9 @@ export function LoginForm() {
         <CardDescription className="pt-1 text-xs">
           {mode === "signin"
             ? "Sign in with the account credentials assigned by your administrator."
-            : "Enter your account email to receive a password reset link."}
+            : mode === "otp_request"
+              ? "Enter your account email to receive a 6-digit OTP."
+              : "Enter the 6-digit OTP from your email and set a new password."}
         </CardDescription>
       </CardHeader>
 
@@ -117,20 +162,17 @@ export function LoginForm() {
           <Alert variant="destructive">
             <AlertCircleIcon />
             <AlertTitle>
-              {mode === "signin" ? "Sign In Failed" : "Reset Request Failed"}
+              {mode === "signin" ? "Sign In Failed" : "Reset Failed"}
             </AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
 
-        {resetSent && (
+        {notice && (
           <Alert>
             <CheckCircle2Icon />
-            <AlertTitle>Check Your Email</AlertTitle>
-            <AlertDescription>
-              If an active account exists for {email.trim().toLowerCase()}, a
-              password reset link has been sent via Resend.
-            </AlertDescription>
+            <AlertTitle>OTP Notification</AlertTitle>
+            <AlertDescription>{notice}</AlertDescription>
           </Alert>
         )}
 
@@ -145,7 +187,7 @@ export function LoginForm() {
                 placeholder="operator@atldesk.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                disabled={isSubmitting}
+                disabled={isSubmitting || mode === "otp_verify"}
                 suppressHydrationWarning
                 required
               />
@@ -158,9 +200,9 @@ export function LoginForm() {
                   <button
                     type="button"
                     onClick={() => {
-                      setMode("forgot")
+                      setMode("otp_request")
                       setError(null)
-                      setResetSent(false)
+                      setNotice(null)
                     }}
                     className="cursor-pointer text-xs text-muted-foreground hover:text-foreground hover:underline"
                   >
@@ -197,6 +239,55 @@ export function LoginForm() {
                 </div>
               </Field>
             )}
+
+            {mode === "otp_verify" && (
+              <>
+                <Field>
+                  <FieldLabel htmlFor="auth-otp">6-Digit OTP</FieldLabel>
+                  <Input
+                    id="auth-otp"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="123456"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value)}
+                    disabled={isSubmitting}
+                    className="font-mono tracking-widest"
+                    required
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="auth-new-password">
+                    New Password
+                  </FieldLabel>
+                  <Input
+                    id="auth-new-password"
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="Minimum 8 characters"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    disabled={isSubmitting}
+                    required
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="auth-confirm-password">
+                    Confirm Password
+                  </FieldLabel>
+                  <Input
+                    id="auth-confirm-password"
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="Re-enter new password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    disabled={isSubmitting}
+                    required
+                  />
+                </Field>
+              </>
+            )}
           </FieldGroup>
 
           <Button type="submit" className="w-full" disabled={isSubmitting}>
@@ -205,15 +296,20 @@ export function LoginForm() {
                 <LogInIcon data-icon="inline-start" />
                 {isSubmitting ? "Signing in..." : "Sign In"}
               </>
-            ) : (
+            ) : mode === "otp_request" ? (
               <>
                 <MailIcon data-icon="inline-start" />
-                {isSubmitting ? "Sending link..." : "Send Reset Link"}
+                {isSubmitting ? "Sending OTP..." : "Send OTP"}
+              </>
+            ) : (
+              <>
+                <KeyRoundIcon data-icon="inline-start" />
+                {isSubmitting ? "Updating..." : "Verify OTP & Reset Password"}
               </>
             )}
           </Button>
 
-          {mode === "forgot" && (
+          {mode !== "signin" && (
             <Button
               type="button"
               variant="ghost"
@@ -222,7 +318,7 @@ export function LoginForm() {
               onClick={() => {
                 setMode("signin")
                 setError(null)
-                setResetSent(false)
+                setNotice(null)
               }}
             >
               <ArrowLeftIcon data-icon="inline-start" />

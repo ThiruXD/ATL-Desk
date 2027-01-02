@@ -9,6 +9,7 @@ import {
   EyeIcon,
   EyeOffIcon,
   KeyRoundIcon,
+  MailIcon,
 } from "lucide-react"
 
 import { BrandLogo } from "@/components/brand-logo"
@@ -23,31 +24,58 @@ import {
 } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { authClient } from "@/lib/auth-client"
 
 export function ResetPasswordForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const token = searchParams.get("token") ?? ""
-  const tokenError = searchParams.get("error")
+  const initialEmail = searchParams.get("email") ?? ""
 
+  const [email, setEmail] = React.useState(initialEmail)
+  const [otp, setOtp] = React.useState("")
   const [newPassword, setNewPassword] = React.useState("")
   const [confirmPassword, setConfirmPassword] = React.useState("")
   const [showPassword, setShowPassword] = React.useState(false)
+  const [otpSent, setOtpSent] = React.useState(Boolean(initialEmail))
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const submitLockRef = React.useRef(false)
-  const [error, setError] = React.useState<string | null>(
-    tokenError ? "This reset link is invalid or has expired." : null
-  )
+  const [error, setError] = React.useState<string | null>(null)
   const [success, setSuccess] = React.useState(false)
+
+  async function handleSendOtp() {
+    const trimmedEmail = email.trim().toLowerCase()
+    if (!trimmedEmail || !trimmedEmail.includes("@")) {
+      setError("Enter a valid email address.")
+      return
+    }
+    setError(null)
+    setIsSubmitting(true)
+    try {
+      const res = await fetch("/api/auth/password-reset-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: trimmedEmail }),
+      })
+      const data = (await res.json()) as { error?: string }
+      if (!res.ok) {
+        setError(data.error ?? "Could not send OTP.")
+        return
+      }
+      setOtpSent(true)
+    } catch {
+      setError("Network error while sending OTP.")
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submitLockRef.current || isSubmitting) return
     setError(null)
 
-    if (!token) {
-      setError("Reset token is missing. Request a new password reset link.")
+    const trimmedEmail = email.trim().toLowerCase()
+    if (!trimmedEmail || !/^\d{6}$/.test(otp.trim())) {
+      setError("Enter your email and the 6-digit OTP.")
       return
     }
     if (newPassword.length < 8) {
@@ -62,12 +90,18 @@ export function ResetPasswordForm() {
     submitLockRef.current = true
     setIsSubmitting(true)
     try {
-      const result = await authClient.resetPassword({
-        newPassword,
-        token,
+      const res = await fetch("/api/auth/password-reset-otp", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: trimmedEmail,
+          otp: otp.trim(),
+          newPassword,
+        }),
       })
-      if (result.error) {
-        setError(result.error.message ?? "Could not reset password.")
+      const data = (await res.json()) as { error?: string }
+      if (!res.ok) {
+        setError(data.error ?? "Could not reset password.")
         return
       }
       setSuccess(true)
@@ -88,7 +122,7 @@ export function ResetPasswordForm() {
         <div className="mb-1 flex items-center justify-center gap-2.5">
           <BrandLogo size={36} />
           <div className="text-left">
-            <CardTitle className="text-base">Reset Password</CardTitle>
+            <CardTitle className="text-base">Reset Password (OTP)</CardTitle>
             <CardDescription className="text-xs">
               ATL Desk Account Security
             </CardDescription>
@@ -116,6 +150,45 @@ export function ResetPasswordForm() {
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="reset-email">Email</FieldLabel>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="reset-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    disabled={isSubmitting}
+                    required
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isSubmitting}
+                    onClick={() => void handleSendOtp()}
+                  >
+                    <MailIcon data-icon="inline-start" />
+                    {otpSent ? "Resend" : "Send OTP"}
+                  </Button>
+                </div>
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="reset-otp">6-Digit OTP</FieldLabel>
+                <Input
+                  id="reset-otp"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="123456"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                  disabled={isSubmitting}
+                  className="font-mono tracking-widest"
+                  required
+                />
+              </Field>
+
               <Field>
                 <FieldLabel htmlFor="reset-new-password">
                   New Password
@@ -168,7 +241,7 @@ export function ResetPasswordForm() {
 
             <Button type="submit" className="w-full" disabled={isSubmitting}>
               <KeyRoundIcon data-icon="inline-start" />
-              {isSubmitting ? "Updating password..." : "Update Password"}
+              {isSubmitting ? "Updating password..." : "Verify OTP & Reset"}
             </Button>
           </form>
         )}
