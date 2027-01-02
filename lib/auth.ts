@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
 
 import { getDb, schema } from "@/db"
+import { sendPasswordResetEmail } from "@/lib/email/resend"
 
 let cachedAuth: ReturnType<typeof createAuth> | null = null
 
@@ -13,6 +14,14 @@ function createAuth() {
     }),
     emailAndPassword: {
       enabled: true,
+      resetPasswordTokenExpiresIn: 3600,
+      async sendResetPassword({ user, url }) {
+        await sendPasswordResetEmail({
+          to: user.email,
+          name: user.name,
+          resetUrl: url,
+        })
+      },
     },
     user: {
       additionalFields: {

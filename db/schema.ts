@@ -398,6 +398,59 @@ export const manufacturingLabourWorks = sqliteTable(
   ]
 )
 
+export const labourAttendance = sqliteTable(
+  "labour_attendance",
+  {
+    id: text("id").primaryKey(),
+    attendanceDate: text("attendance_date").notNull(),
+    labourId: text("labour_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    labourName: text("labour_name").notNull(),
+    shift: text("shift").notNull().default("Day"),
+    status: text("status", {
+      enum: ["present", "half_day", "absent"],
+    })
+      .notNull()
+      .default("present"),
+    tokenRef: text("token_ref"),
+    markedById: text("marked_by_id"),
+    notes: text("notes"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index("labour_attendance_date_idx").on(table.attendanceDate),
+    index("labour_attendance_labour_idx").on(table.labourId),
+  ]
+)
+
+export const labourLedger = sqliteTable(
+  "labour_ledger",
+  {
+    id: text("id").primaryKey(),
+    entryDate: text("entry_date").notNull(),
+    labourId: text("labour_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    labourName: text("labour_name").notNull(),
+    entryType: text("entry_type", {
+      enum: ["advance", "payout"],
+    }).notNull(),
+    amount: real("amount").notNull(),
+    recordedById: text("recorded_by_id"),
+    notes: text("notes"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index("labour_ledger_date_idx").on(table.entryDate),
+    index("labour_ledger_labour_idx").on(table.labourId),
+  ]
+)
+
 // ---------------------------------------------------------------------------
 // 2. Construction Business
 // ---------------------------------------------------------------------------

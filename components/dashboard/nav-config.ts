@@ -5,6 +5,8 @@ import {
   SettingsIcon,
   ShieldCheckIcon,
   TruckIcon,
+  UserCheckIcon,
+  UsersIcon,
   type LucideIcon,
 } from "lucide-react"
 
@@ -39,6 +41,18 @@ export const DASHBOARD_NAV_ITEMS: readonly NavItem[] = [
     href: "/transport",
     icon: TruckIcon,
     mobileNav: true,
+  },
+  {
+    title: "Labour Manager",
+    href: "/labour-manager",
+    icon: UsersIcon,
+    mobileNav: false,
+  },
+  {
+    title: "Labour Portal",
+    href: "/labour",
+    icon: UserCheckIcon,
+    mobileNav: false,
   },
   {
     title: "Profiles & Access",
