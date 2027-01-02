@@ -46,8 +46,11 @@ interface LabourProfile {
 interface OwnWorkRow {
   id: string
   workDate: string
+  workerName: string
   project: string | null
   labourRole: string
+  ratePerDay: number
+  totalAmount: number
   ownShare: number
   notes: string | null
 }
@@ -58,6 +61,11 @@ interface OwnTokenRow {
   shift: string
   brickType: string
   quantity: number
+  ratePerBrick: number
+  totalAmount: number
+  cementBagsUsed: number
+  labours: string | null
+  notes: string | null
   ownShare: number
 }
 
@@ -68,6 +76,12 @@ interface OwnDeliveryRow {
   brickType: string
   deliveryWork: string | null
   quantity: number
+  ratePerBrick: number
+  totalAmount: number
+  driver: string | null
+  vehicle: string | null
+  labours: string | null
+  notes: string | null
   ownShare: number
 }
 
@@ -411,18 +425,79 @@ export function LabourPortal() {
                     },
                     {
                       id: "qty",
-                      header: "Token Bricks",
+                      header: "Bricks",
+                      sortValue: (t) => t.quantity,
                       className: "font-mono",
                       cell: (t) => `${t.quantity.toLocaleString("en-IN")} pcs`,
+                    },
+                    {
+                      id: "cement",
+                      header: "Cement",
+                      sortValue: (t) => t.cementBagsUsed,
+                      className: "font-mono",
+                      cell: (t) => `${t.cementBagsUsed} bags`,
+                    },
+                    {
+                      id: "labours",
+                      header: "Labours",
+                      cell: (t) => (
+                        <span className="line-clamp-2 max-w-[200px] text-xs text-muted-foreground">
+                          {t.labours || "—"}
+                        </span>
+                      ),
+                    },
+                    {
+                      id: "total",
+                      header: "Total Token",
+                      sortValue: (t) => t.totalAmount,
+                      className: "font-mono",
+                      cell: (t) => (
+                        <div>
+                          <div>{formatMoney(t.totalAmount)}</div>
+                          <div className="text-xs text-muted-foreground">
+                            @ ₹{t.ratePerBrick}/pc
+                          </div>
+                        </div>
+                      ),
                     },
                     {
                       id: "share",
                       header: "Your Share",
                       sortValue: (t) => t.ownShare,
-                      className: "font-mono",
+                      className: "font-mono font-medium",
                       cell: (t) => formatMoney(t.ownShare),
                     },
                   ]}
+                  getViewDetails={(t) => ({
+                    title: `${t.brickType} Token (${formatDisplayDate(t.workDate)})`,
+                    fields: [
+                      { label: "Date", value: formatDisplayDate(t.workDate) },
+                      { label: "Shift", value: t.shift },
+                      { label: "Brick Type", value: t.brickType },
+                      {
+                        label: "Quantity",
+                        value: `${t.quantity.toLocaleString("en-IN")} pcs`,
+                      },
+                      {
+                        label: "Rate / Brick",
+                        value: `₹${t.ratePerBrick}`,
+                      },
+                      {
+                        label: "Total Token Amount",
+                        value: formatMoney(t.totalAmount),
+                      },
+                      {
+                        label: "Your Share",
+                        value: formatMoney(t.ownShare),
+                      },
+                      {
+                        label: "Cement Used",
+                        value: `${t.cementBagsUsed} bags`,
+                      },
+                      { label: "Labours", value: t.labours || "—" },
+                      { label: "Notes", value: t.notes || "—" },
+                    ],
+                  })}
                   exportFileName="atl-my-tokens"
                 />
               )}
@@ -460,7 +535,7 @@ export function LabourPortal() {
                     },
                     {
                       id: "brick",
-                      header: "Brick Type",
+                      header: "Brick & Work",
                       cell: (d) => (
                         <div>
                           <div>{d.brickType}</div>
@@ -475,17 +550,79 @@ export function LabourPortal() {
                     {
                       id: "qty",
                       header: "Bricks",
+                      sortValue: (d) => d.quantity,
                       className: "font-mono",
                       cell: (d) => `${d.quantity.toLocaleString("en-IN")} pcs`,
+                    },
+                    {
+                      id: "transport",
+                      header: "Driver / Vehicle",
+                      cell: (d) => (
+                        <div className="text-xs">
+                          <div>{d.driver || "—"}</div>
+                          <div className="text-muted-foreground">
+                            {d.vehicle || "—"}
+                          </div>
+                        </div>
+                      ),
+                    },
+                    {
+                      id: "labours",
+                      header: "Labours",
+                      cell: (d) => (
+                        <span className="line-clamp-2 max-w-[200px] text-xs text-muted-foreground">
+                          {d.labours || "—"}
+                        </span>
+                      ),
+                    },
+                    {
+                      id: "total",
+                      header: "Total Pay",
+                      sortValue: (d) => d.totalAmount,
+                      className: "font-mono",
+                      cell: (d) => (
+                        <div>
+                          <div>{formatMoney(d.totalAmount)}</div>
+                          <div className="text-xs text-muted-foreground">
+                            @ ₹{d.ratePerBrick}/pc
+                          </div>
+                        </div>
+                      ),
                     },
                     {
                       id: "share",
                       header: "Your Share",
                       sortValue: (d) => d.ownShare,
-                      className: "font-mono",
+                      className: "font-mono font-medium",
                       cell: (d) => formatMoney(d.ownShare),
                     },
                   ]}
+                  getViewDetails={(d) => ({
+                    title: `${d.destination} (${formatDisplayDate(d.deliveryDate)})`,
+                    fields: [
+                      {
+                        label: "Date",
+                        value: formatDisplayDate(d.deliveryDate),
+                      },
+                      { label: "Destination", value: d.destination },
+                      { label: "Brick Type", value: d.brickType },
+                      { label: "Unload Work", value: d.deliveryWork || "—" },
+                      {
+                        label: "Quantity",
+                        value: `${d.quantity.toLocaleString("en-IN")} pcs`,
+                      },
+                      { label: "Rate / Brick", value: `₹${d.ratePerBrick}` },
+                      {
+                        label: "Total Amount",
+                        value: formatMoney(d.totalAmount),
+                      },
+                      { label: "Your Share", value: formatMoney(d.ownShare) },
+                      { label: "Driver", value: d.driver || "—" },
+                      { label: "Vehicle", value: d.vehicle || "—" },
+                      { label: "Labours", value: d.labours || "—" },
+                      { label: "Notes", value: d.notes || "—" },
+                    ],
+                  })}
                   exportFileName="atl-my-deliveries"
                 />
               )}
@@ -527,13 +664,52 @@ export function LabourPortal() {
                       cell: (w) => <Badge variant="info">{w.labourRole}</Badge>,
                     },
                     {
+                      id: "workers",
+                      header: "Workers",
+                      cell: (w) => (
+                        <span className="line-clamp-2 max-w-[200px] text-xs text-muted-foreground">
+                          {w.workerName}
+                        </span>
+                      ),
+                    },
+                    {
+                      id: "total",
+                      header: "Total Wage",
+                      sortValue: (w) => w.totalAmount,
+                      className: "font-mono",
+                      cell: (w) => (
+                        <div>
+                          <div>{formatMoney(w.totalAmount)}</div>
+                          <div className="text-xs text-muted-foreground">
+                            @ ₹{w.ratePerDay}/day
+                          </div>
+                        </div>
+                      ),
+                    },
+                    {
                       id: "share",
                       header: "Your Share",
                       sortValue: (w) => w.ownShare,
-                      className: "font-mono",
+                      className: "font-mono font-medium",
                       cell: (w) => formatMoney(w.ownShare),
                     },
                   ]}
+                  getViewDetails={(w) => ({
+                    title: `${w.labourRole} (${formatDisplayDate(w.workDate)})`,
+                    fields: [
+                      { label: "Date", value: formatDisplayDate(w.workDate) },
+                      { label: "Project", value: w.project || "—" },
+                      { label: "Role", value: w.labourRole },
+                      { label: "Workers", value: w.workerName },
+                      { label: "Rate / Day", value: `₹${w.ratePerDay}` },
+                      {
+                        label: "Total Wage",
+                        value: formatMoney(w.totalAmount),
+                      },
+                      { label: "Your Share", value: formatMoney(w.ownShare) },
+                      { label: "Notes", value: w.notes || "—" },
+                    ],
+                  })}
                   exportFileName="atl-my-day-wages"
                 />
               )}

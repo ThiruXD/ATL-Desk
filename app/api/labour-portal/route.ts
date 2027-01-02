@@ -408,8 +408,11 @@ export async function GET(request: Request) {
               shift: manufacturingTokens.shift,
               brickType: manufacturingTokens.brickType,
               quantity: manufacturingTokens.quantity,
+              ratePerBrick: manufacturingTokens.ratePerBrick,
               totalAmount: manufacturingTokens.totalAmount,
+              cementBagsUsed: manufacturingTokens.cementBagsUsed,
               labours: manufacturingTokens.labours,
+              notes: manufacturingTokens.notes,
             })
             .from(manufacturingTokens)
             .where(like(manufacturingTokens.labours, `%${profileRow.name}%`))
@@ -424,8 +427,12 @@ export async function GET(request: Request) {
               brickType: manufacturingDeliveries.brickType,
               deliveryWork: manufacturingDeliveries.deliveryWork,
               quantity: manufacturingDeliveries.quantity,
+              ratePerBrick: manufacturingDeliveries.ratePerBrick,
               totalAmount: manufacturingDeliveries.totalAmount,
+              driver: manufacturingDeliveries.driver,
+              vehicle: manufacturingDeliveries.vehicle,
               labours: manufacturingDeliveries.labours,
+              notes: manufacturingDeliveries.notes,
             })
             .from(manufacturingDeliveries)
             .where(like(manufacturingDeliveries.labours, `%${profileRow.name}%`))
