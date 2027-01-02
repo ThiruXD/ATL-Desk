@@ -27,7 +27,7 @@ import {
 import { DiceBearAvatarDialog } from "@/components/ui/dicebear-avatar-dialog"
 import { FlippableAvatar } from "@/components/ui/flippable-avatar"
 import { CardSkeleton } from "@/components/ui/skeleton-presets"
-import { downloadProfileImage } from "@/lib/avatar"
+import { downloadProfileImage, isDiceBearUrl } from "@/lib/avatar"
 import { getRoleMetadata } from "@/lib/rbac"
 import { formatDisplayDate } from "@/lib/utils"
 
@@ -165,7 +165,8 @@ export function LabourManagerProfile() {
                       <SparklesIcon data-icon="inline-start" />
                       Edit Avatar
                     </Button>
-                    {profile.image?.trim() && (
+                    {profile.image?.trim() &&
+                      !isDiceBearUrl(profile.image) && (
                       <Button
                         type="button"
                         variant="outline"

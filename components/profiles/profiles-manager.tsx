@@ -7,6 +7,7 @@ import {
   CheckCircle2Icon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  DownloadIcon,
   KeyRoundIcon,
   PlusIcon,
   ShieldCheckIcon,
@@ -25,7 +26,9 @@ import {
   DICEBEAR_STYLES,
   DICEBEAR_VARIANT_SEEDS,
   type DiceBearStyle,
+  downloadProfileImage,
   getDiceBearAvatarUrl,
+  isDiceBearUrl,
 } from "@/lib/avatar"
 import { formatDisplayDate } from "@/lib/utils"
 import { useUploadThing } from "@/lib/uploadthing"
@@ -754,6 +757,19 @@ export function ProfilesManager() {
                   })}
                   onEdit={(profile) => openEditDialog(profile)}
                   extraActions={(profile) => [
+                    ...(profile.image?.trim() && !isDiceBearUrl(profile.image)
+                      ? [
+                          {
+                            label: "Download Photo",
+                            icon: <DownloadIcon />,
+                            onClick: () =>
+                              void downloadProfileImage(
+                                profile.image!,
+                                profile.name
+                              ),
+                          },
+                        ]
+                      : []),
                     {
                       label:
                         sendingResetId === profile.id
@@ -1562,21 +1578,39 @@ export function ProfilesManager() {
                             : "Upload Real Photo"}
                       </Button>
                       {currentImage && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            if (isEditTarget) {
-                              setEditImage("")
-                            } else {
-                              setImage("")
-                            }
-                          }}
-                        >
-                          <Trash2Icon data-icon="inline-start" />
-                          Remove Photo
-                        </Button>
+                        <>
+                          {!isDiceBearUrl(currentImage) && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                void downloadProfileImage(
+                                  currentImage,
+                                  currentName
+                                )
+                              }
+                            >
+                              <DownloadIcon data-icon="inline-start" />
+                              Download Photo
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              if (isEditTarget) {
+                                setEditImage("")
+                              } else {
+                                setImage("")
+                              }
+                            }}
+                          >
+                            <Trash2Icon data-icon="inline-start" />
+                            Remove Photo
+                          </Button>
+                        </>
                       )}
                     </div>
                   ) : (

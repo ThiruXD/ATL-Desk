@@ -17,7 +17,7 @@ import {
 
 import { BrandLogo } from "@/components/brand-logo"
 import { ThemeToggle } from "@/components/theme-toggle"
-import { downloadProfileImage } from "@/lib/avatar"
+import { downloadProfileImage, isDiceBearUrl } from "@/lib/avatar"
 import { signOut, useSession } from "@/lib/auth-client"
 import {
   canRoleAccessRoute,
@@ -308,7 +308,8 @@ export function AppShell({
                           <span>Edit Avatar</span>
                         </DropdownMenuItem>
                       )}
-                      {sessionUser?.image?.trim() && (
+                      {sessionUser?.image?.trim() &&
+                        !isDiceBearUrl(sessionUser.image) && (
                         <DropdownMenuItem
                           onClick={() =>
                             void downloadProfileImage(

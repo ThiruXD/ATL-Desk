@@ -26,7 +26,7 @@ import { DiceBearAvatarDialog } from "@/components/ui/dicebear-avatar-dialog"
 import { FlippableAvatar } from "@/components/ui/flippable-avatar"
 import { CardSkeleton, TableSkeleton } from "@/components/ui/skeleton-presets"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { downloadProfileImage } from "@/lib/avatar"
+import { downloadProfileImage, isDiceBearUrl } from "@/lib/avatar"
 import { formatDisplayDate } from "@/lib/utils"
 
 interface LabourProfile {
@@ -188,7 +188,10 @@ export function LabourPortal() {
                     </p>
                   </div>
 
-                  {(!labourIdParam || Boolean(profile.image?.trim())) && (
+                  {(!labourIdParam ||
+                    Boolean(
+                      profile.image?.trim() && !isDiceBearUrl(profile.image)
+                    )) && (
                     <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
                       {!labourIdParam && (
                         <Button
@@ -201,7 +204,8 @@ export function LabourPortal() {
                           Edit DiceBear Avatar
                         </Button>
                       )}
-                      {profile.image?.trim() && (
+                      {profile.image?.trim() &&
+                        !isDiceBearUrl(profile.image) && (
                         <Button
                           type="button"
                           variant="outline"
