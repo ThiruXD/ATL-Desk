@@ -16,6 +16,7 @@ import { parsePagination } from "@/lib/db/pagination"
 const LABOUR_PORTAL_TTL_MS = 30 * 1000
 
 const MANAGER_ROLES = new Set(["admin", "manufacture_admin", "labour_manager"])
+const WRITE_ROLES = new Set(["admin", "manufacture_admin"])
 
 function containsWorkerName(csv: string | null, targetName: string): boolean {
   if (!csv || !targetName) return false
@@ -430,9 +431,9 @@ export async function POST(request: Request) {
       | { id?: string; role?: string }
       | undefined
 
-    if (!sessionUser?.id || !MANAGER_ROLES.has(sessionUser.role ?? "")) {
+    if (!sessionUser?.id || !WRITE_ROLES.has(sessionUser.role ?? "")) {
       return NextResponse.json(
-        { error: "Only Labour Manager or Admin can record entries." },
+        { error: "Forbidden: read-only access for your role." },
         { status: 403 }
       )
     }
@@ -569,9 +570,9 @@ export async function PATCH(request: Request) {
       | { id?: string; role?: string }
       | undefined
 
-    if (!sessionUser?.id || !MANAGER_ROLES.has(sessionUser.role ?? "")) {
+    if (!sessionUser?.id || !WRITE_ROLES.has(sessionUser.role ?? "")) {
       return NextResponse.json(
-        { error: "Only Labour Manager or Admin can update entries." },
+        { error: "Forbidden: read-only access for your role." },
         { status: 403 }
       )
     }
@@ -677,9 +678,9 @@ export async function DELETE(request: Request) {
       | { id?: string; role?: string }
       | undefined
 
-    if (!sessionUser?.id || !MANAGER_ROLES.has(sessionUser.role ?? "")) {
+    if (!sessionUser?.id || !WRITE_ROLES.has(sessionUser.role ?? "")) {
       return NextResponse.json(
-        { error: "Only Labour Manager or Admin can delete entries." },
+        { error: "Forbidden: read-only access for your role." },
         { status: 403 }
       )
     }

@@ -106,7 +106,7 @@ export const ROLE_METADATA: Record<UserRole, RoleMetadata> = {
     label: "Labour Manager",
     vertical: "Manufacturing",
     scope:
-      "Manufacturing tokens, labour attendance, shift/token mapping & day-wage tracking",
+      "Read and view assigned labours, manufacturing tokens, deliveries, and day-wage records",
     isAdminTier: false,
   },
   labour: {
@@ -114,7 +114,7 @@ export const ROLE_METADATA: Record<UserRole, RoleMetadata> = {
     label: "Labour",
     vertical: "Manufacturing",
     scope:
-      "Own attendance, assigned day-wage works & payout/advance ledger",
+      "Assigned day-wage works, manufacturing token shares & payout/advance ledger",
     isAdminTier: false,
   },
   mason: {
@@ -219,9 +219,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
   ],
   labour_manager: [
     "manufacturing:read",
-    "manufacturing:write",
     "labour_attendance:read",
-    "labour_attendance:write",
     "settings:read",
   ],
   labour: ["labour_ledger:own"],

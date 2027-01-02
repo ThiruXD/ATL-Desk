@@ -16,8 +16,25 @@ import {
 import { getAuth } from "@/lib/auth"
 import { getCached, invalidateCache } from "@/lib/db/cache"
 import { parsePagination } from "@/lib/db/pagination"
+import { hasPermission } from "@/lib/rbac"
 
 const MFG_TTL_MS = 60 * 1000
+
+async function requireManufacturingWrite(request: Request) {
+  const session = await getAuth().api.getSession({
+    headers: request.headers,
+  })
+  const sessionUser = session?.user as
+    | { id?: string; role?: string }
+    | undefined
+  if (!sessionUser?.id || !hasPermission(sessionUser.role, "manufacturing:write")) {
+    return NextResponse.json(
+      { error: "Forbidden: read-only access for your role." },
+      { status: 403 }
+    )
+  }
+  return null
+}
 
 function hasAssignedLabour(
   csv: string | null | undefined,
@@ -157,6 +174,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const forbidden = await requireManufacturingWrite(request)
+    if (forbidden) return forbidden
+
     const body = (await request.json()) as Record<string, unknown>
     const kind = body?.kind
     const db = getDb()
@@ -432,6 +452,9 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
+    const forbidden = await requireManufacturingWrite(request)
+    if (forbidden) return forbidden
+
     const body = (await request.json()) as Record<string, unknown>
     const kind = body?.kind
     const id = String(body?.id ?? "").trim()
@@ -635,6 +658,9 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
+    const forbidden = await requireManufacturingWrite(request)
+    if (forbidden) return forbidden
+
     const { searchParams } = new URL(request.url)
     const id = searchParams.get("id")
     const kind = searchParams.get("kind")

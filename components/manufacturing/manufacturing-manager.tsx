@@ -26,6 +26,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import { FlippableAvatar } from "@/components/ui/flippable-avatar"
+import { useSession } from "@/lib/auth-client"
+import { hasPermission } from "@/lib/rbac"
 import { formatDisplayDate } from "@/lib/utils"
 import { DataTable } from "@/components/ui/data-table"
 import {
@@ -153,7 +155,16 @@ function getRoleBadgeVariant(role: string) {
   return ROLE_BADGE_VARIANTS[hash % ROLE_BADGE_VARIANTS.length]
 }
 
-export function ManufacturingManager() {
+export function ManufacturingManager({
+  readOnly = false,
+}: {
+  readOnly?: boolean
+} = {}) {
+  const { data: session } = useSession()
+  const sessionRole = (session?.user as { role?: string } | undefined)?.role
+  const canWrite =
+    !readOnly && (!sessionRole || hasPermission(sessionRole, "manufacturing:write"))
+
   const [activeTab, setActiveTab] = React.useState<ManufacturingKind>("token")
   const [tokens, setTokens] = React.useState<TokenRow[]>([])
   const [deliveries, setDeliveries] = React.useState<DeliveryRow[]>([])
@@ -1487,14 +1498,16 @@ export function ManufacturingManager() {
             </TabsTrigger>
           </TabsList>
 
-          <Button type="button" disabled={isLoading} onClick={openAddDialog}>
-            <PlusIcon data-icon="inline-start" />
-            {activeTab === "token"
-              ? "Add Token"
-              : activeTab === "delivery"
-                ? "Add Delivery"
-                : "Add Day-Wage"}
-          </Button>
+          {canWrite && (
+            <Button type="button" disabled={isLoading} onClick={openAddDialog}>
+              <PlusIcon data-icon="inline-start" />
+              {activeTab === "token"
+                ? "Add Token"
+                : activeTab === "delivery"
+                  ? "Add Delivery"
+                  : "Add Day-Wage"}
+            </Button>
+          )}
         </div>
 
         <TabsContent value="token">
@@ -1617,15 +1630,22 @@ export function ManufacturingManager() {
                     },
                     amount: row.quantity,
                   })}
-                  onEdit={(row) => openEditToken(row)}
-                  onDelete={(row) =>
-                    setDeletingItem({
-                      kind: "token",
-                      id: row.id,
-                      label: `${row.brickType} (${formatDisplayDate(row.workDate)})`,
-                    })
+                  onEdit={canWrite ? (row) => openEditToken(row) : undefined}
+                  onDelete={
+                    canWrite
+                      ? (row) =>
+                          setDeletingItem({
+                            kind: "token",
+                            id: row.id,
+                            label: `${row.brickType} (${formatDisplayDate(row.workDate)})`,
+                          })
+                      : undefined
                   }
-                  onBulkDelete={(rows) => handleBulkDelete("token", rows)}
+                  onBulkDelete={
+                    canWrite
+                      ? (rows) => handleBulkDelete("token", rows)
+                      : undefined
+                  }
                   onPageSizeChange={(size) =>
                     void handleTabPageSizeChange("token", size)
                   }
@@ -1762,22 +1782,33 @@ export function ManufacturingManager() {
                     },
                     amount: row.quantity,
                   })}
-                  onEdit={(row) => openEditDelivery(row)}
-                  extraActions={(row) => [
-                    {
-                      label: "Duplicate",
-                      icon: <CopyIcon />,
-                      onClick: () => setDuplicateTarget(row),
-                    },
-                  ]}
-                  onDelete={(row) =>
-                    setDeletingItem({
-                      kind: "delivery",
-                      id: row.id,
-                      label: `${row.destination} (${formatDisplayDate(row.deliveryDate)})`,
-                    })
+                  onEdit={canWrite ? (row) => openEditDelivery(row) : undefined}
+                  extraActions={
+                    canWrite
+                      ? (row) => [
+                          {
+                            label: "Duplicate",
+                            icon: <CopyIcon />,
+                            onClick: () => setDuplicateTarget(row),
+                          },
+                        ]
+                      : undefined
                   }
-                  onBulkDelete={(rows) => handleBulkDelete("delivery", rows)}
+                  onDelete={
+                    canWrite
+                      ? (row) =>
+                          setDeletingItem({
+                            kind: "delivery",
+                            id: row.id,
+                            label: `${row.destination} (${formatDisplayDate(row.deliveryDate)})`,
+                          })
+                      : undefined
+                  }
+                  onBulkDelete={
+                    canWrite
+                      ? (rows) => handleBulkDelete("delivery", rows)
+                      : undefined
+                  }
                   onPageSizeChange={(size) =>
                     void handleTabPageSizeChange("delivery", size)
                   }
@@ -1889,15 +1920,24 @@ export function ManufacturingManager() {
                     },
                     amount: 0,
                   })}
-                  onEdit={(row) => openEditLabourWork(row)}
-                  onDelete={(row) =>
-                    setDeletingItem({
-                      kind: "labour_work",
-                      id: row.id,
-                      label: `${row.workerName} (${formatDisplayDate(row.workDate)})`,
-                    })
+                  onEdit={
+                    canWrite ? (row) => openEditLabourWork(row) : undefined
                   }
-                  onBulkDelete={(rows) => handleBulkDelete("labour_work", rows)}
+                  onDelete={
+                    canWrite
+                      ? (row) =>
+                          setDeletingItem({
+                            kind: "labour_work",
+                            id: row.id,
+                            label: `${row.workerName} (${formatDisplayDate(row.workDate)})`,
+                          })
+                      : undefined
+                  }
+                  onBulkDelete={
+                    canWrite
+                      ? (rows) => handleBulkDelete("labour_work", rows)
+                      : undefined
+                  }
                   onPageSizeChange={(size) =>
                     void handleTabPageSizeChange("labour_work", size)
                   }

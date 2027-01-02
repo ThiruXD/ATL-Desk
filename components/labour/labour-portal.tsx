@@ -4,7 +4,6 @@ import * as React from "react"
 import { useSearchParams } from "next/navigation"
 import {
   AlertCircleIcon,
-  CalendarCheckIcon,
   FactoryIcon,
   IndianRupeeIcon,
   WalletIcon,
@@ -37,15 +36,6 @@ interface LabourProfile {
   labourManagerName: string | null
 }
 
-interface OwnAttendanceRow {
-  id: string
-  attendanceDate: string
-  shift: string
-  status: "present" | "half_day" | "absent"
-  tokenRef: string | null
-  notes: string | null
-}
-
 interface OwnWorkRow {
   id: string
   workDate: string
@@ -73,8 +63,6 @@ interface OwnLedgerRow {
 }
 
 interface LabourSummary {
-  totalPresentDays: number
-  totalHalfDays: number
   totalEarned: number
   totalAdvances: number
   totalPayouts: number
@@ -104,7 +92,6 @@ export function LabourPortal() {
   const labourIdParam = searchParams.get("labourId")
 
   const [profile, setProfile] = React.useState<LabourProfile | null>(null)
-  const [attendance, setAttendance] = React.useState<OwnAttendanceRow[]>([])
   const [dayWages, setDayWages] = React.useState<OwnWorkRow[]>([])
   const [tokens, setTokens] = React.useState<OwnTokenRow[]>([])
   const [ledger, setLedger] = React.useState<OwnLedgerRow[]>([])
@@ -123,7 +110,6 @@ export function LabourPortal() {
         const res = await fetch(query)
         const data = (await res.json()) as {
           profile?: LabourProfile
-          attendance?: OwnAttendanceRow[]
           dayWages?: OwnWorkRow[]
           tokens?: OwnTokenRow[]
           ledger?: OwnLedgerRow[]
@@ -136,7 +122,6 @@ export function LabourPortal() {
           return
         }
         setProfile(data.profile ?? null)
-        setAttendance(data.attendance ?? [])
         setDayWages(data.dayWages ?? [])
         setTokens(data.tokens ?? [])
         setLedger(data.ledger ?? [])
@@ -217,27 +202,13 @@ export function LabourPortal() {
       )}
 
       {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-4">
-          <CardSkeleton lines={1} />
+        <div className="grid gap-4 sm:grid-cols-3">
           <CardSkeleton lines={1} />
           <CardSkeleton lines={1} />
           <CardSkeleton lines={1} />
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-4">
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center justify-between">
-                <span>Attendance</span>
-                <CalendarCheckIcon className="text-muted-foreground" />
-              </CardDescription>
-              <CardTitle>{summary?.totalPresentDays ?? 0} Days</CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              {summary?.totalHalfDays ?? 0} half-day(s) logged
-            </CardContent>
-          </Card>
-
+        <div className="grid gap-4 sm:grid-cols-3">
           <Card>
             <CardHeader>
               <CardDescription className="flex items-center justify-between">
@@ -283,11 +254,8 @@ export function LabourPortal() {
         </div>
       )}
 
-      <Tabs defaultValue="attendance" className="flex flex-col gap-4">
-        <TabsList className="grid h-auto w-full grid-cols-3 sm:inline-flex sm:h-8 sm:w-fit">
-          <TabsTrigger value="attendance" className="min-w-0 px-2 py-1.5 sm:px-3">
-            <span className="truncate">Attendance</span>
-          </TabsTrigger>
+      <Tabs defaultValue="works" className="flex flex-col gap-4">
+        <TabsList className="grid h-auto w-full grid-cols-2 sm:inline-flex sm:h-8 sm:w-fit">
           <TabsTrigger value="works" className="min-w-0 px-2 py-1.5 sm:px-3">
             <span className="truncate">Day-Wage &amp; Tokens</span>
           </TabsTrigger>
@@ -295,72 +263,6 @@ export function LabourPortal() {
             <span className="truncate">Payout &amp; Advance</span>
           </TabsTrigger>
         </TabsList>
-
-        <TabsContent value="attendance">
-          <Card>
-            <CardHeader>
-              <CardTitle>My Attendance</CardTitle>
-              <CardDescription>
-                Daily shift attendance marked by your Labour Manager.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {isLoading ? (
-                <TableSkeleton columns={4} rows={4} />
-              ) : (
-                <DataTable
-                  data={attendance}
-                  getRowId={(a) => a.id}
-                  getDateValue={(a) => a.attendanceDate}
-                  columns={[
-                    {
-                      id: "date",
-                      header: "Date",
-                      sortValue: (a) => a.attendanceDate,
-                      cell: (a) => formatDisplayDate(a.attendanceDate),
-                    },
-                    {
-                      id: "shift",
-                      header: "Shift",
-                      cell: (a) => (
-                        <Badge variant={a.shift === "Night" ? "info" : "warning"}>
-                          {a.shift}
-                        </Badge>
-                      ),
-                    },
-                    {
-                      id: "status",
-                      header: "Status",
-                      cell: (a) => (
-                        <Badge
-                          variant={
-                            a.status === "present"
-                              ? "success"
-                              : a.status === "half_day"
-                                ? "warning"
-                                : "destructive"
-                          }
-                        >
-                          {a.status === "half_day"
-                            ? "Half Day"
-                            : a.status === "present"
-                              ? "Present"
-                              : "Absent"}
-                        </Badge>
-                      ),
-                    },
-                    {
-                      id: "token",
-                      header: "Token Ref",
-                      cell: (a) => a.tokenRef || "—",
-                    },
-                  ]}
-                  exportFileName="atl-my-attendance"
-                />
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
 
         <TabsContent value="works">
           <div className="flex flex-col gap-4">

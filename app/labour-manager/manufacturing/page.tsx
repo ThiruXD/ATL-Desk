@@ -4,7 +4,7 @@ import { ManufacturingManager } from "@/components/manufacturing/manufacturing-m
 export default function LabourManagerManufacturingPage() {
   return (
     <AppShell title="Manufacturing">
-      <ManufacturingManager />
+      <ManufacturingManager readOnly />
     </AppShell>
   )
 }
