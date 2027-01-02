@@ -5,9 +5,12 @@ import { useSearchParams } from "next/navigation"
 import {
   AlertCircleIcon,
   CalendarClockIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
   DownloadIcon,
+  EyeIcon,
+  EyeOffIcon,
   FactoryIcon,
-  IndianRupeeIcon,
   SparklesIcon,
   TruckIcon,
 } from "lucide-react"
@@ -88,13 +91,6 @@ interface OwnDeliveryRow {
   ownShare: number
 }
 
-interface LabourSummary {
-  tokensEarned: number
-  deliveriesEarned: number
-  dayWagesEarned: number
-  totalEarned: number
-}
-
 function formatMoney(value: number) {
   return `₹${value.toLocaleString("en-IN", {
     minimumFractionDigits: 2,
@@ -113,15 +109,40 @@ function getInitials(name: string) {
   )
 }
 
+type LabourTab = "tokens" | "deliveries" | "day_wages"
+
 export function LabourPortal() {
   const searchParams = useSearchParams()
   const labourIdParam = searchParams.get("labourId")
+
+  const [activeTab, setActiveTab] = React.useState<LabourTab>("tokens")
+  const [showStats, setShowStats] = React.useState(false)
+  const [unwrapBreakdown, setUnwrapBreakdown] = React.useState<
+    Record<string, boolean>
+  >({})
 
   const [profile, setProfile] = React.useState<LabourProfile | null>(null)
   const [dayWages, setDayWages] = React.useState<OwnWorkRow[]>([])
   const [tokens, setTokens] = React.useState<OwnTokenRow[]>([])
   const [deliveries, setDeliveries] = React.useState<OwnDeliveryRow[]>([])
-  const [summary, setSummary] = React.useState<LabourSummary | null>(null)
+  const [filteredTokens, setFilteredTokens] = React.useState<
+    readonly OwnTokenRow[] | null
+  >(null)
+  const [filteredDeliveries, setFilteredDeliveries] = React.useState<
+    readonly OwnDeliveryRow[] | null
+  >(null)
+  const [filteredDayWages, setFilteredDayWages] = React.useState<
+    readonly OwnWorkRow[] | null
+  >(null)
+  const [selectedTokens, setSelectedTokens] = React.useState<
+    readonly OwnTokenRow[]
+  >([])
+  const [selectedDeliveries, setSelectedDeliveries] = React.useState<
+    readonly OwnDeliveryRow[]
+  >([])
+  const [selectedDayWages, setSelectedDayWages] = React.useState<
+    readonly OwnWorkRow[]
+  >([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
   const [avatarDialogOpen, setAvatarDialogOpen] = React.useState(false)
@@ -141,7 +162,6 @@ export function LabourPortal() {
           dayWages?: OwnWorkRow[]
           tokens?: OwnTokenRow[]
           deliveries?: OwnDeliveryRow[]
-          summary?: LabourSummary
           error?: string
         }
         if (cancelled) return
@@ -153,7 +173,6 @@ export function LabourPortal() {
         setDayWages(data.dayWages ?? [])
         setTokens(data.tokens ?? [])
         setDeliveries(data.deliveries ?? [])
-        setSummary(data.summary ?? null)
       } catch {
         if (!cancelled) setError("Network error while loading Labour Portal.")
       } finally {
@@ -166,6 +185,144 @@ export function LabourPortal() {
       cancelled = true
     }
   }, [labourIdParam])
+
+  function toggleUnwrap(key: string) {
+    setUnwrapBreakdown((prev) => ({ ...prev, [key]: !prev[key] }))
+  }
+
+  const activeTokens =
+    selectedTokens.length > 0 ? selectedTokens : (filteredTokens ?? tokens)
+  const activeDeliveries =
+    selectedDeliveries.length > 0
+      ? selectedDeliveries
+      : (filteredDeliveries ?? deliveries)
+  const activeDayWages =
+    selectedDayWages.length > 0
+      ? selectedDayWages
+      : (filteredDayWages ?? dayWages)
+
+  const overallStats = React.useMemo(() => {
+    const tokenDates = new Set<string>()
+    const deliveryDates = new Set<string>()
+    const dayWageDates = new Set<string>()
+    const allDates = new Set<string>()
+
+    let tokensEarned = 0
+    for (const t of activeTokens) {
+      tokenDates.add(t.workDate)
+      allDates.add(t.workDate)
+      tokensEarned += t.ownShare
+    }
+
+    let deliveriesEarned = 0
+    for (const d of activeDeliveries) {
+      deliveryDates.add(d.deliveryDate)
+      allDates.add(d.deliveryDate)
+      deliveriesEarned += d.ownShare
+    }
+
+    let dayWagesEarned = 0
+    for (const w of activeDayWages) {
+      dayWageDates.add(w.workDate)
+      allDates.add(w.workDate)
+      dayWagesEarned += w.ownShare
+    }
+
+    const totalEarned = tokensEarned + deliveriesEarned + dayWagesEarned
+    const activeDays = allDates.size
+    const avgPerDay = activeDays > 0 ? totalEarned / activeDays : 0
+
+    return {
+      totalEarned,
+      activeDays,
+      avgPerDay,
+      tokenDays: tokenDates.size,
+      deliveryDays: deliveryDates.size,
+      dayWageDays: dayWageDates.size,
+      tokensEarned,
+      deliveriesEarned,
+      dayWagesEarned,
+    }
+  }, [activeTokens, activeDeliveries, activeDayWages])
+
+  const sectionStats = React.useMemo(() => {
+    if (activeTab === "tokens") {
+      const totalShare = activeTokens.reduce((s, t) => s + t.ownShare, 0)
+      const totalBricks = activeTokens.reduce((s, t) => s + t.quantity, 0)
+      const dates = new Set(activeTokens.map((t) => t.workDate))
+      const byCategory = new Map<string, { share: number; count: number; qty: number }>()
+      for (const t of activeTokens) {
+        const cur = byCategory.get(t.brickType) ?? { share: 0, count: 0, qty: 0 }
+        cur.share += t.ownShare
+        cur.count += 1
+        cur.qty += t.quantity
+        byCategory.set(t.brickType, cur)
+      }
+      const activeDays = dates.size
+      return {
+        shareLabel: "Token Earnings (By Brick Type)",
+        bricksLabel: "Bricks Manufactured",
+        totalShare,
+        totalBricks,
+        activeDays,
+        avgPerDay: activeDays > 0 ? totalShare / activeDays : 0,
+        entryCount: activeTokens.length,
+        secondaryText: `${totalBricks.toLocaleString("en-IN")} pcs`,
+        breakdown: Array.from(byCategory.entries()).sort((a, b) => b[1].share - a[1].share),
+      }
+    }
+
+    if (activeTab === "deliveries") {
+      const totalShare = activeDeliveries.reduce((s, d) => s + d.ownShare, 0)
+      const totalBricks = activeDeliveries.reduce((s, d) => s + d.quantity, 0)
+      const dates = new Set(activeDeliveries.map((d) => d.deliveryDate))
+      const byCategory = new Map<string, { share: number; count: number; qty: number }>()
+      for (const d of activeDeliveries) {
+        const key = d.deliveryWork
+          ? `${d.brickType} (${d.deliveryWork})`
+          : d.brickType
+        const cur = byCategory.get(key) ?? { share: 0, count: 0, qty: 0 }
+        cur.share += d.ownShare
+        cur.count += 1
+        cur.qty += d.quantity
+        byCategory.set(key, cur)
+      }
+      const activeDays = dates.size
+      return {
+        shareLabel: "Delivery Earnings (By Brick & Work)",
+        bricksLabel: "Bricks Delivered",
+        totalShare,
+        totalBricks,
+        activeDays,
+        avgPerDay: activeDays > 0 ? totalShare / activeDays : 0,
+        entryCount: activeDeliveries.length,
+        secondaryText: `${totalBricks.toLocaleString("en-IN")} pcs`,
+        breakdown: Array.from(byCategory.entries()).sort((a, b) => b[1].share - a[1].share),
+      }
+    }
+
+    const totalShare = activeDayWages.reduce((s, w) => s + w.ownShare, 0)
+    const dates = new Set(activeDayWages.map((w) => w.workDate))
+    const byCategory = new Map<string, { share: number; count: number; qty: number }>()
+    for (const w of activeDayWages) {
+      const cur = byCategory.get(w.labourRole) ?? { share: 0, count: 0, qty: 0 }
+      cur.share += w.ownShare
+      cur.count += 1
+      byCategory.set(w.labourRole, cur)
+    }
+    const activeDays = dates.size
+    return {
+      shareLabel: "Day-Wage Earnings (By Role)",
+      bricksLabel: null,
+      totalShare,
+      totalBricks: 0,
+      activeDays,
+      avgPerDay: activeDays > 0 ? totalShare / activeDays : 0,
+      entryCount: activeDayWages.length,
+      secondaryText: `${activeDayWages.length} work shift(s)`,
+      breakdown: Array.from(byCategory.entries()).sort((a, b) => b[1].share - a[1].share),
+    }
+  }, [activeTab, activeTokens, activeDeliveries, activeDayWages])
 
   return (
     <div className="flex flex-col gap-6">
@@ -307,72 +464,292 @@ export function LabourPortal() {
         />
       )}
 
-      {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <CardSkeleton lines={1} />
-          <CardSkeleton lines={1} />
-          <CardSkeleton lines={1} />
-          <CardSkeleton lines={1} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowStats((prev) => !prev)}
+          >
+            {showStats ? (
+              <EyeOffIcon data-icon="inline-start" />
+            ) : (
+              <EyeIcon data-icon="inline-start" />
+            )}
+            {showStats ? "Hide Statistics" : "Show Statistics"}
+          </Button>
+          {showStats &&
+            ((activeTab === "tokens" && selectedTokens.length > 0) ||
+              (activeTab === "deliveries" && selectedDeliveries.length > 0) ||
+              (activeTab === "day_wages" && selectedDayWages.length > 0)) && (
+              <Badge variant="info">
+                {activeTab === "tokens"
+                  ? selectedTokens.length
+                  : activeTab === "deliveries"
+                    ? selectedDeliveries.length
+                    : selectedDayWages.length}{" "}
+                selected
+              </Badge>
+            )}
         </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center justify-between">
-                <span>Total Earned</span>
-                <IndianRupeeIcon className="text-muted-foreground" />
-              </CardDescription>
-              <CardTitle>{formatMoney(summary?.totalEarned ?? 0)}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              Tokens + Deliveries + Day-Wage
-            </CardContent>
-          </Card>
+      </div>
 
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center justify-between">
-                <span>Manufacturing Tokens</span>
-                <FactoryIcon className="text-muted-foreground" />
-              </CardDescription>
-              <CardTitle>{formatMoney(summary?.tokensEarned ?? 0)}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              {tokens.length} token(s)
-            </CardContent>
-          </Card>
+      {showStats &&
+        (isLoading ? (
+          <div
+            className={
+              activeTab === "day_wages"
+                ? "grid gap-4 sm:grid-cols-3"
+                : "grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            }
+          >
+            <CardSkeleton lines={2} />
+            <CardSkeleton lines={2} />
+            <CardSkeleton lines={2} />
+            {activeTab !== "day_wages" && <CardSkeleton lines={2} />}
+          </div>
+        ) : (
+          <div
+            className={
+              activeTab === "day_wages"
+                ? "grid gap-4 sm:grid-cols-3"
+                : "grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            }
+          >
+            <Card>
+              <CardHeader>
+                <CardDescription className="flex items-center justify-between">
+                  <span>{sectionStats.shareLabel}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => toggleUnwrap("earnings")}
+                  >
+                    {unwrapBreakdown.earnings ? (
+                      <>
+                        <ChevronUpIcon data-icon="inline-start" />
+                        Wrap
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDownIcon data-icon="inline-start" />
+                        Unwrap
+                      </>
+                    )}
+                  </Button>
+                </CardDescription>
+                <CardTitle>{formatMoney(sectionStats.totalShare)}</CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                {unwrapBreakdown.earnings ? (
+                  sectionStats.breakdown.length === 0 ? (
+                    <span>No earnings recorded in this section.</span>
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      {sectionStats.breakdown.map(([label, stat]) => (
+                        <div
+                          key={label}
+                          className="flex items-center justify-between"
+                        >
+                          <span className="truncate pr-2">{label}</span>
+                          <span className="font-mono font-medium text-foreground">
+                            {formatMoney(stat.share)} ({stat.count})
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : (
+                  <span>
+                    {sectionStats.entryCount} entry(s) · {sectionStats.secondaryText} · Click Unwrap
+                  </span>
+                )}
+              </CardContent>
+            </Card>
 
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center justify-between">
-                <span>Deliveries</span>
-                <TruckIcon className="text-muted-foreground" />
-              </CardDescription>
-              <CardTitle>
-                {formatMoney(summary?.deliveriesEarned ?? 0)}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              {deliveries.length} delivery entry(s)
-            </CardContent>
-          </Card>
+            {sectionStats.bricksLabel && (
+              <Card>
+                <CardHeader>
+                  <CardDescription className="flex items-center justify-between">
+                    <span>{sectionStats.bricksLabel}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => toggleUnwrap("bricks")}
+                    >
+                      {unwrapBreakdown.bricks ? (
+                        <>
+                          <ChevronUpIcon data-icon="inline-start" />
+                          Wrap
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDownIcon data-icon="inline-start" />
+                          Unwrap
+                        </>
+                      )}
+                    </Button>
+                  </CardDescription>
+                  <CardTitle>
+                    {sectionStats.totalBricks.toLocaleString("en-IN")} pcs
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">
+                  {unwrapBreakdown.bricks ? (
+                    sectionStats.breakdown.length === 0 ? (
+                      <span>No bricks logged in this section.</span>
+                    ) : (
+                      <div className="flex flex-col gap-1">
+                        {sectionStats.breakdown.map(([label, stat]) => (
+                          <div
+                            key={label}
+                            className="flex items-center justify-between"
+                          >
+                            <span className="truncate pr-2">{label}</span>
+                            <span className="font-mono font-medium text-foreground">
+                              {stat.qty.toLocaleString("en-IN")} pcs
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )
+                  ) : (
+                    <span>
+                      Across {sectionStats.breakdown.length} type(s) · Click
+                      Unwrap
+                    </span>
+                  )}
+                </CardContent>
+              </Card>
+            )}
 
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center justify-between">
-                <span>Day-Wage Works</span>
-                <CalendarClockIcon className="text-muted-foreground" />
-              </CardDescription>
-              <CardTitle>{formatMoney(summary?.dayWagesEarned ?? 0)}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              {dayWages.length} work entry(s)
-            </CardContent>
-          </Card>
-        </div>
-      )}
+            <Card>
+              <CardHeader>
+                <CardDescription className="flex items-center justify-between">
+                  <span>Total Active Days</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => toggleUnwrap("active_days")}
+                  >
+                    {unwrapBreakdown.active_days ? (
+                      <>
+                        <ChevronUpIcon data-icon="inline-start" />
+                        Wrap
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDownIcon data-icon="inline-start" />
+                        Unwrap
+                      </>
+                    )}
+                  </Button>
+                </CardDescription>
+                <CardTitle>{overallStats.activeDays} Days</CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                {unwrapBreakdown.active_days ? (
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between">
+                      <span>Manufacturing Tokens</span>
+                      <span className="font-mono font-medium text-foreground">
+                        {overallStats.tokenDays} day(s)
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span>Deliveries</span>
+                      <span className="font-mono font-medium text-foreground">
+                        {overallStats.deliveryDays} day(s)
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span>Day-Wage Works</span>
+                      <span className="font-mono font-medium text-foreground">
+                        {overallStats.dayWageDays} day(s)
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <span>
+                    Across Tokens, Deliveries &amp; Day-Wage · Click Unwrap
+                  </span>
+                )}
+              </CardContent>
+            </Card>
 
-      <Tabs defaultValue="tokens" className="flex flex-col gap-4">
+            <Card>
+              <CardHeader>
+                <CardDescription className="flex items-center justify-between">
+                  <span>Average Earned / Day</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => toggleUnwrap("avg_per_day")}
+                  >
+                    {unwrapBreakdown.avg_per_day ? (
+                      <>
+                        <ChevronUpIcon data-icon="inline-start" />
+                        Wrap
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDownIcon data-icon="inline-start" />
+                        Unwrap
+                      </>
+                    )}
+                  </Button>
+                </CardDescription>
+                <CardTitle>{formatMoney(overallStats.avgPerDay)}</CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                {unwrapBreakdown.avg_per_day ? (
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between">
+                      <span>Manufacturing Tokens</span>
+                      <span className="font-mono font-medium text-foreground">
+                        {formatMoney(overallStats.tokensEarned)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span>Deliveries</span>
+                      <span className="font-mono font-medium text-foreground">
+                        {formatMoney(overallStats.deliveriesEarned)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span>Day-Wage Works</span>
+                      <span className="font-mono font-medium text-foreground">
+                        {formatMoney(overallStats.dayWagesEarned)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between border-t pt-1">
+                      <span>Total Earned (All 3)</span>
+                      <span className="font-mono font-medium text-foreground">
+                        {formatMoney(overallStats.totalEarned)}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <span>
+                    Total: {formatMoney(overallStats.totalEarned)} /{" "}
+                    {overallStats.activeDays} day(s) · Click Unwrap
+                  </span>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        ))}
+
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val as LabourTab)}
+        className="flex flex-col gap-4"
+      >
         <TabsList className="grid h-auto w-full grid-cols-3 sm:inline-flex sm:h-8 sm:w-fit">
           <TabsTrigger value="tokens" className="min-w-0 px-2 py-1.5 sm:px-3">
             <FactoryIcon className="hidden sm:block" />
@@ -509,6 +886,8 @@ export function LabourPortal() {
                       { label: "Notes", value: t.notes || "—" },
                     ],
                   })}
+                  onFilteredDataChange={setFilteredTokens}
+                  onSelectedRowsChange={setSelectedTokens}
                   exportFileName="atl-my-tokens"
                 />
               )}
@@ -642,6 +1021,8 @@ export function LabourPortal() {
                       { label: "Notes", value: d.notes || "—" },
                     ],
                   })}
+                  onFilteredDataChange={setFilteredDeliveries}
+                  onSelectedRowsChange={setSelectedDeliveries}
                   exportFileName="atl-my-deliveries"
                 />
               )}
@@ -737,6 +1118,8 @@ export function LabourPortal() {
                       { label: "Notes", value: w.notes || "—" },
                     ],
                   })}
+                  onFilteredDataChange={setFilteredDayWages}
+                  onSelectedRowsChange={setSelectedDayWages}
                   exportFileName="atl-my-day-wages"
                 />
               )}
