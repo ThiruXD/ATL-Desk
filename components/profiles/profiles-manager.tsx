@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useRouter } from "next/navigation"
 import {
   AlertCircleIcon,
   ArrowLeftIcon,
@@ -112,6 +113,7 @@ function getInitials(name: string) {
 }
 
 export function ProfilesManager() {
+  const router = useRouter()
   const { data: session } = useSession()
   const currentUser = session?.user as
     | { id?: string; role?: string }
@@ -785,6 +787,13 @@ export function ProfilesManager() {
                       },
                     ],
                   })}
+                  onView={(profile) => {
+                    if (profile.role === "labour") {
+                      router.push(`/labour?labourId=${profile.id}`)
+                      return true
+                    }
+                    return false
+                  }}
                   onEdit={(profile) => openEditDialog(profile)}
                   extraActions={(profile) => [
                     ...(isAdmin && profile.id !== currentUser?.id

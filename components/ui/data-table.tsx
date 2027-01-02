@@ -131,6 +131,7 @@ interface DataTableProps<T> {
     title: string
     fields: DataTableDetailField[]
   }
+  onView?: (row: T) => boolean | void
   getThermalData?: (row: T) => ThermalPrintData
   onEdit?: (row: T) => void
   onDelete?: (row: T) => void
@@ -161,6 +162,7 @@ export function DataTable<T>({
   getExportSummaryRows,
   emptyState,
   getViewDetails,
+  onView,
   getThermalData,
   onEdit,
   onDelete,
@@ -850,7 +852,10 @@ export function DataTable<T>({
                           <DropdownMenuGroup>
                             {getViewDetails && (
                               <DropdownMenuItem
-                                onClick={() => setViewingRow(row)}
+                                onClick={() => {
+                                  if (onView?.(row)) return
+                                  setViewingRow(row)
+                                }}
                               >
                                 <EyeIcon />
                                 <span>View</span>
