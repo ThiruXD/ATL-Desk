@@ -161,71 +161,76 @@ export function LabourPortal() {
       ) : (
         profile && (
           <Card>
-            <CardContent className="flex flex-col gap-4 pt-6 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3.5">
-                <FlippableAvatar
-                  size="lg"
-                  image={profile.image}
-                  dicebearUrl={profile.dicebearUrl}
-                  seed={profile.email || profile.name}
-                  name={profile.name}
-                  initials={getInitials(profile.name)}
-                />
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="truncate text-base font-semibold">
-                      {profile.name}
-                    </h2>
-                    <Badge variant="info">Labour</Badge>
-                  </div>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {profile.phone || profile.email}
-                  </p>
-                </div>
+            <CardContent className="flex flex-col items-center gap-5 pt-8 pb-6 text-center">
+              <FlippableAvatar
+                size="2xl"
+                className="rounded-full ring-2 ring-border ring-offset-2 ring-offset-background"
+                image={profile.image}
+                dicebearUrl={profile.dicebearUrl}
+                seed={profile.email || profile.name}
+                name={profile.name}
+                initials={getInitials(profile.name)}
+              />
+
+              <div className="flex max-w-md flex-col items-center gap-1.5">
+                <h2 className="text-xl font-semibold tracking-tight">
+                  {profile.name}
+                </h2>
+                <Badge variant="info">Labour</Badge>
+                <p className="text-xs text-muted-foreground">
+                  {profile.email}
+                  {profile.phone ? ` · ${profile.phone}` : ""}
+                </p>
               </div>
-              <div className="grid grid-cols-2 gap-3 text-xs sm:flex sm:items-center sm:gap-6">
+
+              {(!labourIdParam || Boolean(profile.image?.trim())) && (
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {!labourIdParam && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setAvatarDialogOpen(true)}
+                    >
+                      <SparklesIcon data-icon="inline-start" />
+                      Edit DiceBear Avatar
+                    </Button>
+                  )}
+                  {profile.image?.trim() && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        void downloadProfileImage(profile.image!, profile.name)
+                      }
+                    >
+                      <DownloadIcon data-icon="inline-start" />
+                      Download Photo
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              <div className="grid w-full max-w-lg grid-cols-2 gap-4 border-t pt-4 text-xs sm:grid-cols-3">
                 <div>
                   <div className="text-muted-foreground">Joined Date</div>
-                  <div className="font-medium">
+                  <div className="mt-0.5 font-medium">
                     {formatDisplayDate(profile.joinedDate)}
                   </div>
                 </div>
                 <div>
                   <div className="text-muted-foreground">Aadhar</div>
-                  <div className="font-mono font-medium">
+                  <div className="mt-0.5 font-mono font-medium">
                     {profile.aadharNumber ?? "—"}
                   </div>
                 </div>
-                <div>
+                <div className="col-span-2 sm:col-span-1">
                   <div className="text-muted-foreground">Labour Manager</div>
-                  <div className="font-medium">
+                  <div className="mt-0.5 font-medium">
                     {profile.labourManagerName ?? "—"}
                   </div>
                 </div>
-                {!labourIdParam && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setAvatarDialogOpen(true)}
-                  >
-                    <SparklesIcon data-icon="inline-start" />
-                    Edit DiceBear Avatar
-                  </Button>
-                )}
-                {profile.image?.trim() && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      void downloadProfileImage(profile.image!, profile.name)
-                    }
-                  >
-                    <DownloadIcon data-icon="inline-start" />
-                    Download Photo
-                  </Button>
-                )}
               </div>
             </CardContent>
           </Card>

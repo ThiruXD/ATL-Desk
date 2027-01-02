@@ -12,7 +12,7 @@ interface FlippableAvatarProps {
   seed: string
   name: string
   initials: string
-  size?: "sm" | "default" | "lg"
+  size?: "sm" | "default" | "lg" | "xl" | "2xl"
   className?: string
   autoFlip?: boolean
   autoFlipIntervalMs?: number
@@ -64,7 +64,17 @@ export function FlippableAvatar({
   }, [autoFlip, isPaused, autoFlipIntervalMs])
 
   const sizeClass =
-    size === "lg" ? "size-10" : size === "sm" ? "size-6" : "size-8"
+    size === "2xl"
+      ? "size-28 sm:size-32"
+      : size === "xl"
+        ? "size-20"
+        : size === "lg"
+          ? "size-10"
+          : size === "sm"
+            ? "size-6"
+            : "size-8"
+  const avatarSize =
+    size === "2xl" || size === "xl" ? "lg" : size
 
   return (
     <span
@@ -112,7 +122,7 @@ export function FlippableAvatar({
           }}
           className="absolute inset-0 block"
         >
-          <Avatar size={size}>
+          <Avatar size={avatarSize} className="size-full text-xl">
             <AvatarImage src={frontSrc} alt={name} />
             <AvatarFallback>{initials}</AvatarFallback>
           </Avatar>
@@ -125,7 +135,7 @@ export function FlippableAvatar({
           }}
           className="absolute inset-0 block"
         >
-          <Avatar size={size}>
+          <Avatar size={avatarSize} className="size-full text-xl">
             <AvatarImage src={backSrc} alt={`${name} DiceBear`} />
             <AvatarFallback>{initials}</AvatarFallback>
           </Avatar>
