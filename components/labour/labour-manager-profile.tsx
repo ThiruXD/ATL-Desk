@@ -4,6 +4,7 @@ import * as React from "react"
 import {
   AlertCircleIcon,
   CalendarIcon,
+  DownloadIcon,
   IdCardIcon,
   MailIcon,
   PhoneIcon,
@@ -25,6 +26,7 @@ import {
 import { DiceBearAvatarDialog } from "@/components/ui/dicebear-avatar-dialog"
 import { FlippableAvatar } from "@/components/ui/flippable-avatar"
 import { CardSkeleton } from "@/components/ui/skeleton-presets"
+import { downloadProfileImage } from "@/lib/avatar"
 import { getRoleMetadata } from "@/lib/rbac"
 import { formatDisplayDate } from "@/lib/utils"
 
@@ -171,6 +173,19 @@ export function LabourManagerProfile() {
                     <SparklesIcon data-icon="inline-start" />
                     Edit DiceBear Avatar
                   </Button>
+                  {profile.image?.trim() && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        void downloadProfileImage(profile.image!, profile.name)
+                      }
+                    >
+                      <DownloadIcon data-icon="inline-start" />
+                      Download Photo
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>

@@ -5,6 +5,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
   ChevronsUpDownIcon,
+  DownloadIcon,
   KeyRoundIcon,
   LogInIcon,
   LogOutIcon,
@@ -16,6 +17,7 @@ import {
 
 import { BrandLogo } from "@/components/brand-logo"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { downloadProfileImage } from "@/lib/avatar"
 import { signOut, useSession } from "@/lib/auth-client"
 import {
   canRoleAccessRoute,
@@ -304,6 +306,19 @@ export function AppShell({
                         >
                           <SparklesIcon />
                           <span>Edit DiceBear Avatar</span>
+                        </DropdownMenuItem>
+                      )}
+                      {sessionUser?.image?.trim() && (
+                        <DropdownMenuItem
+                          onClick={() =>
+                            void downloadProfileImage(
+                              sessionUser.image!,
+                              userName
+                            )
+                          }
+                        >
+                          <DownloadIcon />
+                          <span>Download Profile Image</span>
                         </DropdownMenuItem>
                       )}
                       {sessionUser?.email && (

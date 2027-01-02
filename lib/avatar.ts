@@ -117,3 +117,46 @@ export function resolveProfileAvatar(
   if (trimmed) return trimmed
   return getDiceBearAvatarUrl(seed, fallbackStyle)
 }
+
+/**
+ * Downloads the user's Super Admin-assigned profile photo to their device.
+ * Falls back to opening the image in a new tab if cross-origin fetch is blocked.
+ */
+export async function downloadProfileImage(
+  url: string,
+  name?: string | null
+): Promise<void> {
+  const trimmed = url.trim()
+  if (!trimmed) return
+
+  const safeSlug =
+    (name ?? "profile")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "profile"
+
+  try {
+    const res = await fetch(trimmed)
+    if (!res.ok) throw new Error("Failed to fetch image")
+    const blob = await res.blob()
+    const ext =
+      blob.type === "image/png"
+        ? "png"
+        : blob.type === "image/webp"
+          ? "webp"
+          : blob.type === "image/svg+xml"
+            ? "svg"
+            : "jpg"
+    const objectUrl = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = objectUrl
+    link.download = `${safeSlug}-photo.${ext}`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(objectUrl)
+  } catch {
+    window.open(trimmed, "_blank", "noopener,noreferrer")
+  }
+}

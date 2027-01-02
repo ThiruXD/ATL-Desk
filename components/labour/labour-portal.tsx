@@ -4,6 +4,7 @@ import * as React from "react"
 import { useSearchParams } from "next/navigation"
 import {
   AlertCircleIcon,
+  DownloadIcon,
   FactoryIcon,
   IndianRupeeIcon,
   SparklesIcon,
@@ -25,6 +26,7 @@ import { DiceBearAvatarDialog } from "@/components/ui/dicebear-avatar-dialog"
 import { FlippableAvatar } from "@/components/ui/flippable-avatar"
 import { CardSkeleton, TableSkeleton } from "@/components/ui/skeleton-presets"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { downloadProfileImage } from "@/lib/avatar"
 import { formatDisplayDate } from "@/lib/utils"
 
 interface LabourProfile {
@@ -209,6 +211,19 @@ export function LabourPortal() {
                   >
                     <SparklesIcon data-icon="inline-start" />
                     Edit DiceBear Avatar
+                  </Button>
+                )}
+                {profile.image?.trim() && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      void downloadProfileImage(profile.image!, profile.name)
+                    }
+                  >
+                    <DownloadIcon data-icon="inline-start" />
+                    Download Photo
                   </Button>
                 )}
               </div>
