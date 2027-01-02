@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { useRouter } from "next/navigation"
 import {
   AlertCircleIcon,
   ArrowLeftIcon,
@@ -26,9 +25,9 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { signIn } from "@/lib/auth-client"
+import { canRoleAccessRoute, getDefaultRouteForRole } from "@/lib/rbac"
 
 export function LoginForm() {
-  const router = useRouter()
   const [mode, setMode] = React.useState<"signin" | "otp_request" | "otp_verify">(
     "signin"
   )
@@ -126,8 +125,20 @@ export function LoginForm() {
         return
       }
 
-      router.push("/")
-      router.refresh()
+      const signedInRole = (
+        result.data?.user as { role?: string } | undefined
+      )?.role
+      const nextParam =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("next")
+          : null
+      const destination =
+        nextParam && canRoleAccessRoute(signedInRole, nextParam)
+          ? nextParam
+          : getDefaultRouteForRole(signedInRole)
+
+      window.location.assign(destination)
+      return
     } catch {
       setError("Network error while authenticating. Please try again.")
     } finally {

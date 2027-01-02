@@ -221,13 +221,23 @@ export function AppShell({
 
   React.useEffect(() => {
     if (!isSessionPending && !sessionUser) {
-      router.replace("/login")
-      return
+      let cancelled = false
+      void refetch().then((res) => {
+        if (cancelled) return
+        const freshUser = (res as { data?: { user?: unknown } } | undefined)
+          ?.data?.user
+        if (!freshUser) {
+          router.replace("/login")
+        }
+      })
+      return () => {
+        cancelled = true
+      }
     }
     if (sessionUser && !canRoleAccessRoute(rawRole, pathname)) {
       router.replace(getDefaultRouteForRole(rawRole))
     }
-  }, [isSessionPending, sessionUser, rawRole, pathname, router])
+  }, [isSessionPending, sessionUser, rawRole, pathname, router, refetch])
 
   async function handleSignOut() {
     await signOut()
