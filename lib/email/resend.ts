@@ -59,9 +59,18 @@ export async function sendPasswordResetOtpEmail(params: {
   })
 
   if (!res.ok) {
-    const errText = await res.text().catch(() => res.statusText)
-    console.error("[Resend] Failed to send OTP email:", errText)
-    throw new Error("Could not send OTP email.")
+    let errMessage = "Could not send OTP email."
+    try {
+      const errBody = (await res.json()) as { message?: string }
+      if (errBody?.message) errMessage = errBody.message
+    } catch {
+      const errText = await res.text().catch(() => res.statusText)
+      if (errText) errMessage = errText
+    }
+    console.error("[Resend] Failed to send OTP email:", errMessage)
+    const err = new Error(errMessage) as Error & { statusCode?: number }
+    err.statusCode = res.status
+    throw err
   }
 
   return { sent: true }

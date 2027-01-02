@@ -64,9 +64,13 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true })
   } catch (error) {
+    const statusCode =
+      typeof (error as { statusCode?: number })?.statusCode === "number"
+        ? (error as { statusCode: number }).statusCode
+        : 500
     const message =
       error instanceof Error ? error.message : "Failed to send OTP."
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json({ error: message }, { status: statusCode })
   }
 }
 
