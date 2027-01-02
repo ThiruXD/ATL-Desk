@@ -58,7 +58,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
-import { DASHBOARD_NAV_ITEMS } from "./nav-config"
+import { DASHBOARD_NAV_ITEMS, getNavItemsForRole } from "./nav-config"
 
 interface AppShellProps {
   children: React.ReactNode
@@ -124,10 +124,7 @@ function AppSidebarNav({
     return <SidebarNavSkeleton items={DASHBOARD_NAV_ITEMS.length} />
   }
 
-  const visibleItems = DASHBOARD_NAV_ITEMS.filter((item) => {
-    if (role === "labour_manager" && item.href === "/labour") return false
-    return canRoleAccessRoute(role, item.href)
-  })
+  const visibleItems = getNavItemsForRole(role)
 
   return (
     <SidebarMenu>
@@ -197,14 +194,8 @@ export function AppShell({
     .map((p) => p[0]?.toUpperCase() ?? "")
     .join("") || "AD"
 
-  const allowedNavItems = DASHBOARD_NAV_ITEMS.filter((item) => {
-    if (rawRole === "labour_manager" && item.href === "/labour") return false
-    return canRoleAccessRoute(rawRole, item.href)
-  })
-  const mobileItems =
-    rawRole === "labour_manager" || rawRole === "labour"
-      ? allowedNavItems
-      : allowedNavItems.filter((item) => item.mobileNav)
+  const allowedNavItems = getNavItemsForRole(rawRole)
+  const mobileItems = allowedNavItems.filter((item) => item.mobileNav)
 
   React.useEffect(() => {
     if (sessionUser && !canRoleAccessRoute(rawRole, pathname)) {

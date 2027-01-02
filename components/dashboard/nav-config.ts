@@ -44,7 +44,7 @@ export const DASHBOARD_NAV_ITEMS: readonly NavItem[] = [
   },
   {
     title: "Labour Manager",
-    href: "/labour-manager",
+    href: "/labour-manager/assigned-labours",
     icon: UsersIcon,
     mobileNav: false,
   },
@@ -67,3 +67,35 @@ export const DASHBOARD_NAV_ITEMS: readonly NavItem[] = [
     mobileNav: false,
   },
 ]
+
+export const LABOUR_MANAGER_NAV_ITEMS: readonly NavItem[] = [
+  {
+    title: "Manufacturing",
+    href: "/labour-manager/manufacturing",
+    icon: FactoryIcon,
+    mobileNav: true,
+  },
+  {
+    title: "Assigned Labours",
+    href: "/labour-manager/assigned-labours",
+    icon: UsersIcon,
+    mobileNav: true,
+  },
+]
+
+export const LABOUR_NAV_ITEMS: readonly NavItem[] = [
+  {
+    title: "Labour Portal",
+    href: "/labour",
+    icon: UserCheckIcon,
+    mobileNav: true,
+  },
+]
+
+export function getNavItemsForRole(
+  role: string | null | undefined
+): readonly NavItem[] {
+  if (role === "labour_manager") return LABOUR_MANAGER_NAV_ITEMS
+  if (role === "labour") return LABOUR_NAV_ITEMS
+  return DASHBOARD_NAV_ITEMS
+}

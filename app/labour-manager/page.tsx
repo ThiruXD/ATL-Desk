@@ -1,10 +1,5 @@
-import { AppShell } from "@/components/dashboard/app-shell"
-import { LabourManagerPortal } from "@/components/labour/labour-manager-portal"
+import { redirect } from "next/navigation"
 
-export default function LabourManagerPage() {
-  return (
-    <AppShell title="Labour Manager Portal">
-      <LabourManagerPortal />
-    </AppShell>
-  )
+export default function LabourManagerIndexPage() {
+  redirect("/labour-manager/assigned-labours")
 }

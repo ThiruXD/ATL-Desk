@@ -272,7 +272,7 @@ export function assertPermission(
  * Returns the default landing route for a given RBAC role.
  */
 export function getDefaultRouteForRole(role: string | null | undefined): string {
-  if (role === "labour_manager") return "/manufacturing"
+  if (role === "labour_manager") return "/labour-manager/manufacturing"
   if (role === "labour") return "/labour"
   return "/"
 }
@@ -293,7 +293,6 @@ export function canRoleAccessRoute(
   }
   if (role === "labour_manager") {
     return (
-      pathname.startsWith("/manufacturing") ||
       pathname.startsWith("/labour-manager") ||
       pathname.startsWith("/labour")
     )
