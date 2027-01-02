@@ -9,6 +9,7 @@ import {
   transportDriverRates,
   vehicles,
 } from "@/db/schema"
+import { requireApiAuth } from "@/lib/api-auth"
 import { getCached, invalidateCache } from "@/lib/db/cache"
 import {
   type BrickCostRecord,
@@ -70,8 +71,16 @@ function serializeTransportRateRow(row: {
 const SETTINGS_CACHE_KEY = "settings:brick-costs"
 const SETTINGS_TTL_MS = 5 * 60 * 1000
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const authResult = await requireApiAuth(request, [
+      "settings:read",
+      "manufacturing:read",
+      "construction:read",
+      "transport:read",
+    ])
+    if (!authResult.ok) return authResult.response
+
     const payload = await getCached(SETTINGS_CACHE_KEY, SETTINGS_TTL_MS, async () => {
       const db = getDb()
       const [manufacturing, delivery, dayWages, transportRates, vehicleRows] =
@@ -169,6 +178,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const authResult = await requireApiAuth(request, "settings:write")
+    if (!authResult.ok) return authResult.response
+
     const body = await request.json()
     const parsed = validateCostSettingInput(body)
     if (!parsed.valid) {
@@ -274,6 +286,9 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
+    const authResult = await requireApiAuth(request, "settings:write")
+    if (!authResult.ok) return authResult.response
+
     const body = (await request.json()) as Record<string, unknown>
     const id = typeof body?.id === "string" ? body.id : ""
     if (!id) {
@@ -385,6 +400,9 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
+    const authResult = await requireApiAuth(request, "settings:write")
+    if (!authResult.ok) return authResult.response
+
     const { searchParams } = new URL(request.url)
     const id = searchParams.get("id")
     const category = searchParams.get("category")
