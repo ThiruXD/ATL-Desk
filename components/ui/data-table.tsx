@@ -714,12 +714,14 @@ export function DataTable<T>({
                     <PrinterIcon />
                     <span>Print Selected</span>
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => handleThermalBluetooth(selectedRows)}
-                  >
-                    <Share2Icon />
-                    <span>Thermal Print</span>
-                  </DropdownMenuItem>
+                  {getThermalData && (
+                    <DropdownMenuItem
+                      onClick={() => handleThermalBluetooth(selectedRows)}
+                    >
+                      <Share2Icon />
+                      <span>Thermal Print</span>
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem onClick={() => handleBulkExport("csv")}>
                     <DownloadIcon />
                     <span>Export CSV</span>
@@ -880,12 +882,16 @@ export function DataTable<T>({
                                   <PrinterIcon />
                                   <span>Print</span>
                                 </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() => handleThermalBluetooth([row])}
-                                >
-                                  <Share2Icon />
-                                  <span>Thermal Print</span>
-                                </DropdownMenuItem>
+                                {getThermalData && (
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      handleThermalBluetooth([row])
+                                    }
+                                  >
+                                    <Share2Icon />
+                                    <span>Thermal Print</span>
+                                  </DropdownMenuItem>
+                                )}
                               </>
                             )}
                             {onEdit && (

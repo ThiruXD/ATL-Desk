@@ -904,20 +904,6 @@ export function ConstructionManager() {
                       { label: "Notes", value: t.notes || "—" },
                     ],
                   })}
-                  getThermalData={(t) => ({
-                    tokenId: t.id.slice(0, 8).toUpperCase(),
-                    tokenType: "Construction",
-                    date: t.workDate,
-                    details: {
-                      Project: projectMap.get(t.projectId)?.name ?? "Project",
-                      Mason: t.masonName,
-                      Section: t.floorSection,
-                      "Brick Type": t.brickType,
-                      Status: t.approvalStatus.toUpperCase(),
-                      Total: formatMoney(t.totalAmount),
-                    },
-                    amount: t.quantity,
-                  })}
                   extraActions={(t) =>
                     t.approvalStatus === "pending"
                       ? [

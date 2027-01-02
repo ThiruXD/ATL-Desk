@@ -166,6 +166,9 @@ export function ManufacturingManager({
   const sessionRole = (session?.user as { role?: string } | undefined)?.role
   const canWrite =
     !readOnly && (!sessionRole || hasPermission(sessionRole, "manufacturing:write"))
+  const canThermalPrint =
+    !readOnly &&
+    (sessionRole === "admin" || sessionRole === "manufacture_admin")
 
   const showManagerAccountsTab = !readOnly && sessionRole !== "labour_manager"
 
@@ -1637,19 +1640,23 @@ export function ManufacturingManager({
                       { label: "Notes", value: row.notes || "—" },
                     ],
                   })}
-                  getThermalData={(row) => ({
-                    tokenId: row.id.slice(0, 8).toUpperCase(),
-                    tokenType: "Manufacturing",
-                    date: row.workDate,
-                    details: {
-                      Shift: row.shift,
-                      "Brick Type": row.brickType,
-                      "Cement Bags": row.cementBagsUsed,
-                      Labours: row.labours || "-",
-                      "Total Amount": formatMoney(row.totalAmount),
-                    },
-                    amount: row.quantity,
-                  })}
+                  getThermalData={
+                    canThermalPrint
+                      ? (row) => ({
+                          tokenId: row.id.slice(0, 8).toUpperCase(),
+                          tokenType: "Manufacturing",
+                          date: row.workDate,
+                          details: {
+                            Shift: row.shift,
+                            "Brick Type": row.brickType,
+                            "Cement Bags": row.cementBagsUsed,
+                            Labours: row.labours || "-",
+                            "Total Amount": formatMoney(row.totalAmount),
+                          },
+                          amount: row.quantity,
+                        })
+                      : undefined
+                  }
                   onEdit={canWrite ? (row) => openEditToken(row) : undefined}
                   onDelete={
                     canWrite
@@ -1787,21 +1794,25 @@ export function ManufacturingManager({
                       { label: "Notes", value: row.notes || "—" },
                     ],
                   })}
-                  getThermalData={(row) => ({
-                    tokenId: row.id.slice(0, 8).toUpperCase(),
-                    tokenType: "Loading",
-                    date: row.deliveryDate,
-                    details: {
-                      Destination: row.destination,
-                      Driver: row.driver || "-",
-                      Vehicle: row.vehicle || "-",
-                      "Brick Type": row.brickType,
-                      "Unload Work": row.deliveryWork || "-",
-                      Labours: row.labours || "-",
-                      "Total Amount": formatMoney(row.totalAmount),
-                    },
-                    amount: row.quantity,
-                  })}
+                  getThermalData={
+                    canThermalPrint
+                      ? (row) => ({
+                          tokenId: row.id.slice(0, 8).toUpperCase(),
+                          tokenType: "Loading",
+                          date: row.deliveryDate,
+                          details: {
+                            Destination: row.destination,
+                            Driver: row.driver || "-",
+                            Vehicle: row.vehicle || "-",
+                            "Brick Type": row.brickType,
+                            "Unload Work": row.deliveryWork || "-",
+                            Labours: row.labours || "-",
+                            "Total Amount": formatMoney(row.totalAmount),
+                          },
+                          amount: row.quantity,
+                        })
+                      : undefined
+                  }
                   onEdit={canWrite ? (row) => openEditDelivery(row) : undefined}
                   extraActions={
                     canWrite
@@ -1928,18 +1939,22 @@ export function ManufacturingManager({
                       { label: "Notes", value: row.notes || "—" },
                     ],
                   })}
-                  getThermalData={(row) => ({
-                    tokenId: row.id.slice(0, 8).toUpperCase(),
-                    tokenType: "Duty",
-                    date: row.workDate,
-                    details: {
-                      Worker: row.workerName,
-                      Project: row.project || "-",
-                      Role: row.labourRole,
-                      "Total Wage": formatMoney(row.totalAmount),
-                    },
-                    amount: 0,
-                  })}
+                  getThermalData={
+                    canThermalPrint
+                      ? (row) => ({
+                          tokenId: row.id.slice(0, 8).toUpperCase(),
+                          tokenType: "Duty",
+                          date: row.workDate,
+                          details: {
+                            Worker: row.workerName,
+                            Project: row.project || "-",
+                            Role: row.labourRole,
+                            "Total Wage": formatMoney(row.totalAmount),
+                          },
+                          amount: 0,
+                        })
+                      : undefined
+                  }
                   onEdit={
                     canWrite ? (row) => openEditLabourWork(row) : undefined
                   }

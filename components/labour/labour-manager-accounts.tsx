@@ -38,8 +38,8 @@ interface OwnManagerAccount {
   deliveriesEarned: number
   dayWagesEarned: number
   totalEarned: number
-  totalAdvances: number
-  totalPayouts: number
+  totalCash: number
+  totalUpi: number
   totalPaid: number
   balanceDue: number
 }
@@ -49,7 +49,7 @@ interface OwnLedgerRow {
   entryDate: string
   managerId: string
   managerName: string
-  entryType: "advance" | "payout"
+  entryType: "cash" | "upi" | "advance" | "payout"
   amount: number
   notes: string | null
 }
@@ -64,6 +64,9 @@ function formatMoney(value: number) {
 export function LabourManagerAccounts() {
   const [account, setAccount] = React.useState<OwnManagerAccount | null>(null)
   const [ledger, setLedger] = React.useState<OwnLedgerRow[]>([])
+  const [selectedLedger, setSelectedLedger] = React.useState<
+    readonly OwnLedgerRow[]
+  >([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
 
@@ -140,8 +143,8 @@ export function LabourManagerAccounts() {
               <CardTitle>{formatMoney(account?.totalPaid ?? 0)}</CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">
-              Payouts: {formatMoney(account?.totalPayouts ?? 0)} · Advances:{" "}
-              {formatMoney(account?.totalAdvances ?? 0)}
+              Cash: {formatMoney(account?.totalCash ?? 0)} · UPI:{" "}
+              {formatMoney(account?.totalUpi ?? 0)}
             </CardContent>
           </Card>
 
@@ -214,11 +217,21 @@ export function LabourManagerAccounts() {
       )}
 
       <Card>
-        <CardHeader>
-          <CardTitle>Payout &amp; Advance History</CardTitle>
-          <CardDescription>
-            Direct payments and advances received from ATL Enterprises.
-          </CardDescription>
+        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>Payout &amp; Advance History</CardTitle>
+            <CardDescription>
+              Direct payments received from ATL Enterprises.
+            </CardDescription>
+          </div>
+          {selectedLedger.length > 0 && (
+            <Badge variant="info" className="w-fit font-mono text-xs">
+              {selectedLedger.length} selected · Sum:{" "}
+              {formatMoney(
+                selectedLedger.reduce((sum, r) => sum + r.amount, 0)
+              )}
+            </Badge>
+          )}
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -252,11 +265,9 @@ export function LabourManagerAccounts() {
                   header: "Type",
                   cell: (r) => (
                     <Badge
-                      variant={
-                        r.entryType === "payout" ? "success" : "warning"
-                      }
+                      variant={r.entryType === "upi" ? "info" : "success"}
                     >
-                      {r.entryType === "payout" ? "Payout" : "Advance"}
+                      {r.entryType === "upi" ? "UPI" : "Cash"}
                     </Badge>
                   ),
                 },
@@ -274,17 +285,18 @@ export function LabourManagerAccounts() {
                 },
               ]}
               getViewDetails={(r) => ({
-                title: `${r.entryType === "payout" ? "Payout" : "Advance"} (${formatDisplayDate(r.entryDate)})`,
+                title: `${r.entryType === "upi" ? "UPI" : "Cash"} (${formatDisplayDate(r.entryDate)})`,
                 fields: [
                   { label: "Date", value: formatDisplayDate(r.entryDate) },
                   {
                     label: "Type",
-                    value: r.entryType === "payout" ? "Payout" : "Advance",
+                    value: r.entryType === "upi" ? "UPI" : "Cash",
                   },
                   { label: "Amount", value: formatMoney(r.amount) },
                   { label: "Notes", value: r.notes || "—" },
                 ],
               })}
+              onSelectedRowsChange={setSelectedLedger}
               exportFileName="atl-my-manager-accounts"
             />
           )}

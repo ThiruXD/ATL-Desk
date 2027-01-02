@@ -67,8 +67,8 @@ interface ManagerAccountRow {
   deliveriesEarned: number
   dayWagesEarned: number
   totalEarned: number
-  totalAdvances: number
-  totalPayouts: number
+  totalCash: number
+  totalUpi: number
   totalPaid: number
   balanceDue: number
 }
@@ -78,7 +78,7 @@ interface ManagerLedgerRow {
   entryDate: string
   managerId: string
   managerName: string
-  entryType: "advance" | "payout"
+  entryType: "cash" | "upi" | "advance" | "payout"
   amount: number
   notes: string | null
 }
@@ -134,9 +134,7 @@ export function ManagerAccountsPanel({
     new Date().toISOString().slice(0, 10)
   )
   const [managerId, setManagerId] = React.useState("")
-  const [entryType, setEntryType] = React.useState<"payout" | "advance">(
-    "payout"
-  )
+  const [entryType, setEntryType] = React.useState<"cash" | "upi">("cash")
   const [amount, setAmount] = React.useState("")
   const [notes, setNotes] = React.useState("")
   const [formError, setFormError] = React.useState<string | null>(null)
@@ -209,14 +207,14 @@ export function ManagerAccountsPanel({
 
   const stats = React.useMemo(() => {
     const totalEarned = activeManagers.reduce((s, m) => s + m.totalEarned, 0)
-    const totalPayouts = activeManagers.reduce((s, m) => s + m.totalPayouts, 0)
-    const totalAdvances = activeManagers.reduce((s, m) => s + m.totalAdvances, 0)
-    const totalPaid = totalPayouts + totalAdvances
+    const totalCash = activeManagers.reduce((s, m) => s + m.totalCash, 0)
+    const totalUpi = activeManagers.reduce((s, m) => s + m.totalUpi, 0)
+    const totalPaid = totalCash + totalUpi
     const balanceDue = activeManagers.reduce((s, m) => s + m.balanceDue, 0)
     return {
       totalEarned,
-      totalPayouts,
-      totalAdvances,
+      totalCash,
+      totalUpi,
       totalPaid,
       balanceDue,
     }
@@ -224,10 +222,10 @@ export function ManagerAccountsPanel({
 
   const ledgerStats = React.useMemo(() => {
     let totalAmount = 0
-    let payouts = 0
-    let payoutCount = 0
-    let advances = 0
-    let advanceCount = 0
+    let cashTotal = 0
+    let cashCount = 0
+    let upiTotal = 0
+    let upiCount = 0
     const byManager = new Map<string, number>()
 
     for (const row of activeLedger) {
@@ -237,21 +235,21 @@ export function ManagerAccountsPanel({
         Math.round(((byManager.get(row.managerName) ?? 0) + row.amount) * 100) /
           100
       )
-      if (row.entryType === "payout") {
-        payouts += row.amount
-        payoutCount += 1
+      if (row.entryType === "upi") {
+        upiTotal += row.amount
+        upiCount += 1
       } else {
-        advances += row.amount
-        advanceCount += 1
+        cashTotal += row.amount
+        cashCount += 1
       }
     }
 
     return {
       totalAmount: Math.round(totalAmount * 100) / 100,
-      payouts: Math.round(payouts * 100) / 100,
-      payoutCount,
-      advances: Math.round(advances * 100) / 100,
-      advanceCount,
+      cashTotal: Math.round(cashTotal * 100) / 100,
+      cashCount,
+      upiTotal: Math.round(upiTotal * 100) / 100,
+      upiCount,
       byManager: Array.from(byManager.entries()),
     }
   }, [activeLedger])
@@ -260,7 +258,7 @@ export function ManagerAccountsPanel({
     setEditingId(null)
     setEntryDate(new Date().toISOString().slice(0, 10))
     setManagerId(presetManagerId || managers[0]?.id || "")
-    setEntryType("payout")
+    setEntryType("cash")
     setAmount("")
     setNotes("")
     setFormError(null)
@@ -271,7 +269,7 @@ export function ManagerAccountsPanel({
     setEditingId(row.id)
     setEntryDate(row.entryDate)
     setManagerId(row.managerId)
-    setEntryType(row.entryType)
+    setEntryType(row.entryType === "upi" ? "upi" : "cash")
     setAmount(String(row.amount))
     setNotes(row.notes ?? "")
     setFormError(null)
@@ -285,6 +283,10 @@ export function ManagerAccountsPanel({
     const numericAmount = Number(amount)
     if (!entryDate || !managerId || !Number.isFinite(numericAmount) || numericAmount <= 0) {
       setFormError("Please select a Labour Manager, date, and positive amount.")
+      return
+    }
+    if (entryType === "upi" && !notes.trim()) {
+      setFormError("Please enter UPI reference/notes when payment type is UPI.")
       return
     }
 
@@ -443,15 +445,15 @@ export function ManagerAccountsPanel({
                 {unwrap.paid ? (
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center justify-between">
-                      <span>Payouts</span>
+                      <span>Cash</span>
                       <span className="font-mono font-medium text-foreground">
-                        {formatMoney(stats.totalPayouts)}
+                        {formatMoney(stats.totalCash)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span>Advances</span>
+                      <span>UPI</span>
                       <span className="font-mono font-medium text-foreground">
-                        {formatMoney(stats.totalAdvances)}
+                        {formatMoney(stats.totalUpi)}
                       </span>
                     </div>
                   </div>
@@ -569,21 +571,21 @@ export function ManagerAccountsPanel({
 
             <Card>
               <CardHeader>
-                <CardDescription>Total Payouts</CardDescription>
-                <CardTitle>{formatMoney(ledgerStats.payouts)}</CardTitle>
+                <CardDescription>Cash Payments</CardDescription>
+                <CardTitle>{formatMoney(ledgerStats.cashTotal)}</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                {ledgerStats.payoutCount} payout entry(s)
+                {ledgerStats.cashCount} cash entry(s)
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader>
-                <CardDescription>Total Advances</CardDescription>
-                <CardTitle>{formatMoney(ledgerStats.advances)}</CardTitle>
+                <CardDescription>UPI Payments</CardDescription>
+                <CardTitle>{formatMoney(ledgerStats.upiTotal)}</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                {ledgerStats.advanceCount} advance entry(s)
+                {ledgerStats.upiCount} UPI entry(s)
               </CardContent>
             </Card>
           </div>
@@ -697,9 +699,9 @@ export function ManagerAccountsPanel({
                   cell: (m) => (
                     <div>
                       <div>{formatMoney(m.totalPaid)}</div>
-                      {m.totalAdvances > 0 && (
+                      {m.totalUpi > 0 && (
                         <div className="text-[11px] text-muted-foreground">
-                          Adv: {formatMoney(m.totalAdvances)}
+                          UPI: {formatMoney(m.totalUpi)}
                         </div>
                       )}
                     </div>
@@ -748,8 +750,8 @@ export function ManagerAccountsPanel({
                     label: "Total Earned",
                     value: formatMoney(m.totalEarned),
                   },
-                  { label: "Payouts", value: formatMoney(m.totalPayouts) },
-                  { label: "Advances", value: formatMoney(m.totalAdvances) },
+                  { label: "Cash Paid", value: formatMoney(m.totalCash) },
+                  { label: "UPI Paid", value: formatMoney(m.totalUpi) },
                   {
                     label: "Balance Due",
                     value: formatMoney(m.balanceDue),
@@ -831,10 +833,10 @@ export function ManagerAccountsPanel({
                   cell: (r) => (
                     <Badge
                       variant={
-                        r.entryType === "payout" ? "success" : "warning"
+                        r.entryType === "upi" ? "info" : "success"
                       }
                     >
-                      {r.entryType === "payout" ? "Payout" : "Advance"}
+                      {r.entryType === "upi" ? "UPI" : "Cash"}
                     </Badge>
                   ),
                 },
@@ -858,7 +860,7 @@ export function ManagerAccountsPanel({
                   { label: "Labour Manager", value: r.managerName },
                   {
                     label: "Type",
-                    value: r.entryType === "payout" ? "Payout" : "Advance",
+                    value: r.entryType === "upi" ? "UPI" : "Cash",
                   },
                   { label: "Amount", value: formatMoney(r.amount) },
                   { label: "Notes", value: r.notes || "—" },
@@ -946,18 +948,18 @@ export function ManagerAccountsPanel({
               <Select
                 value={entryType}
                 onValueChange={(v) =>
-                  setEntryType(v === "advance" ? "advance" : "payout")
+                  setEntryType(v === "upi" ? "upi" : "cash")
                 }
               >
                 <SelectTrigger id="mgr-pay-type" className="w-full">
                   <SelectValue>
-                    {entryType === "advance" ? "Advance" : "Payout"}
+                    {entryType === "upi" ? "UPI" : "Cash"}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="payout">Payout</SelectItem>
-                    <SelectItem value="advance">Advance</SelectItem>
+                    <SelectItem value="cash">Cash</SelectItem>
+                    <SelectItem value="upi">UPI</SelectItem>
                   </SelectGroup>
                 </SelectContent>
               </Select>
@@ -978,10 +980,19 @@ export function ManagerAccountsPanel({
             </Field>
 
             <Field>
-              <FieldLabel htmlFor="mgr-pay-notes">Notes (optional)</FieldLabel>
+              <FieldLabel htmlFor="mgr-pay-notes">
+                {entryType === "upi"
+                  ? "UPI Reference / Notes *"
+                  : "Notes (optional)"}
+              </FieldLabel>
               <Input
                 id="mgr-pay-notes"
-                placeholder="Payment mode, reference, or remarks"
+                required={entryType === "upi"}
+                placeholder={
+                  entryType === "upi"
+                    ? "Enter UPI transaction ID or reference"
+                    : "Payment remarks (optional)"
+                }
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />

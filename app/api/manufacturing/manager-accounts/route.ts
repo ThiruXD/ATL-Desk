@@ -233,20 +233,22 @@ export async function GET(request: Request) {
             ) / 100
 
           const mgrLedger = ledgerRows.filter((l) => l.managerId === mgr.id)
-          const totalAdvances =
+          const totalCash =
             Math.round(
               mgrLedger
-                .filter((l) => l.entryType === "advance")
+                .filter((l) => l.entryType === "cash" || l.entryType === "payout")
                 .reduce((s, l) => s + l.amount, 0) * 100
             ) / 100
-          const totalPayouts =
+          const totalUpi =
             Math.round(
               mgrLedger
-                .filter((l) => l.entryType === "payout")
+                .filter((l) => l.entryType === "upi")
                 .reduce((s, l) => s + l.amount, 0) * 100
             ) / 100
           const totalPaid =
-            Math.round((totalAdvances + totalPayouts) * 100) / 100
+            Math.round(
+              mgrLedger.reduce((s, l) => s + l.amount, 0) * 100
+            ) / 100
           const balanceDue =
             Math.round((totalEarned - totalPaid) * 100) / 100
 
@@ -258,8 +260,8 @@ export async function GET(request: Request) {
             deliveriesEarned,
             dayWagesEarned,
             totalEarned,
-            totalAdvances,
-            totalPayouts,
+            totalCash,
+            totalUpi,
             totalPaid,
             balanceDue,
           }
@@ -294,7 +296,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as Record<string, unknown>
     const entryDate = String(body.entryDate ?? "").trim()
     const managerId = String(body.managerId ?? "").trim()
-    const entryType = body.entryType === "advance" ? "advance" : "payout"
+    const entryType = body.entryType === "upi" ? "upi" : "cash"
     const amount = Number(body.amount)
     const notes = body.notes ? String(body.notes).trim() : null
 
@@ -306,6 +308,13 @@ export async function POST(request: Request) {
     ) {
       return NextResponse.json(
         { error: "Date, Labour Manager, and positive amount are required." },
+        { status: 400 }
+      )
+    }
+
+    if (entryType === "upi" && !notes) {
+      return NextResponse.json(
+        { error: "UPI reference/notes is required when payment type is UPI." },
         { status: 400 }
       )
     }
@@ -371,13 +380,20 @@ export async function PATCH(request: Request) {
     const body = (await request.json()) as Record<string, unknown>
     const id = String(body.id ?? "").trim()
     const entryDate = String(body.entryDate ?? "").trim()
-    const entryType = body.entryType === "advance" ? "advance" : "payout"
+    const entryType = body.entryType === "upi" ? "upi" : "cash"
     const amount = Number(body.amount)
     const notes = body.notes ? String(body.notes).trim() : null
 
     if (!id || !entryDate || !Number.isFinite(amount) || amount <= 0) {
       return NextResponse.json(
         { error: "Valid id, date, and positive amount are required." },
+        { status: 400 }
+      )
+    }
+
+    if (entryType === "upi" && !notes) {
+      return NextResponse.json(
+        { error: "UPI reference/notes is required when payment type is UPI." },
         { status: 400 }
       )
     }

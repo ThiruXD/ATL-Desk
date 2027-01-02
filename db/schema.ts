@@ -437,7 +437,7 @@ export const labourLedger = sqliteTable(
       .references(() => user.id, { onDelete: "cascade" }),
     labourName: text("labour_name").notNull(),
     entryType: text("entry_type", {
-      enum: ["advance", "payout"],
+      enum: ["cash", "upi", "advance", "payout"],
     }).notNull(),
     amount: real("amount").notNull(),
     recordedById: text("recorded_by_id"),
